@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Lugar, buscarChegadas, buscarLinha } from "../_lib/api";
 import { Avisos } from "@/components/avisos";
 import { usePolling } from "../_lib/use-linhas";
-import { dentroDoRio, distanciaM, hora, minutosAPe } from "../_lib/util";
+import { dentroDoRio, distanciaM, hora, minutosAPe, nomeCurto } from "../_lib/util";
 import { IcCheck, IcSinal, IcVoltar } from "./icones";
 import { Linha } from "./linha";
 import { Mapa } from "./mapa";
@@ -50,7 +50,9 @@ export function TelaChegando({
   const aPeMin = minutosAPe(distanciaM(de, ponto));
   const comGps = daLinha.filter((c) => !c.gpsMudo && c.minutos !== null);
   // Follow the first bus the person can still catch on foot (1 min of slack).
-  const proximo: ChegadaApi | undefined = comGps.find((c) => c.minutos! >= aPeMin - 1) ?? comGps[0];
+  const proximo: ChegadaApi | undefined = comGps.find((c) => c.minutos! >= aPeMin - 1);
+  // A bus that reaches the stop before the person does: shown, never promised.
+  const perdido = proximo ? undefined : comGps[0];
   const seguinte = comGps.filter((c) => c !== proximo && c.minutos! >= (proximo?.minutos ?? 0))[0];
   const intervalo = chegadas?.linhas.find((l) => l.shapeId === perna.shapeId)?.intervaloMin ?? null;
   const veiculo = linha?.veiculos.find((v) => v.idVeiculo === proximo?.idVeiculo);
@@ -82,7 +84,7 @@ export function TelaChegando({
 
   let instrucao: string;
   let etapa = 0;
-  if (eta === null) instrucao = chegadas ? "Sem ônibus no GPS agora" : "Procurando o ônibus";
+  if (eta === null) instrucao = !chegadas ? "Procurando o ônibus" : perdido ? "Esse você não alcança" : "Sem ônibus no GPS agora";
   else if (eta <= 1) {
     instrucao = "O ônibus está chegando";
     etapa = 1;
@@ -98,20 +100,20 @@ export function TelaChegando({
   const banda = bandaMin !== null && bandaMax !== null && bandaMax > bandaMin ? `entre ${bandaMin} e ${bandaMax} min` : null;
   const fala =
     eta === null
-      ? `${instrucao}. A linha ${perna.linha} passa a cada ${intervalo ?? "alguns"} minutos no ponto ${ponto.nome}.`
-      : `${instrucao}. Ônibus ${perna.linha} chega em ${eta} minutos no ponto ${ponto.nome}. São ${aPeMin} minutos a pé.`;
+      ? `${instrucao}. A linha ${perna.linha} passa a cada ${intervalo ?? "alguns"} minutos no ponto ${nomeCurto(ponto.nome)}.`
+      : `${instrucao}. Ônibus ${perna.linha} chega em ${eta} minutos no ponto ${nomeCurto(ponto.nome)}. São ${aPeMin} minutos a pé.`;
 
   const origemPe = usuario ?? de;
   // Stable props: the parent re-renders every second (clock), the map must not redraw.
   const embarque = useMemo(
-    () => ({ lat: ponto.lat, lon: ponto.lon, nome: baldeacao ? `Baldeação · ${ponto.nome}` : "Seu ponto" }),
+    () => ({ lat: ponto.lat, lon: ponto.lon, nome: baldeacao ? `Baldeação · ${nomeCurto(ponto.nome)}` : "Seu ponto" }),
     [ponto.lat, ponto.lon, ponto.nome, baldeacao],
   );
   const aPe = useMemo<[number, number][]>(() => [[origemPe.lon, origemPe.lat], [ponto.lon, ponto.lat]], [origemPe.lat, origemPe.lon, ponto.lat, ponto.lon]);
   const usuarioMapa = useMemo(() => ({ lat: origemPe.lat, lon: origemPe.lon }), [origemPe.lat, origemPe.lon]);
   const onibus = useMemo(
-    () => (linha?.veiculos ?? []).map((v) => ({ id: v.idVeiculo, lat: v.lat, lon: v.lon, destaque: v.idVeiculo === proximo?.idVeiculo, mudo: v.gpsMudo })),
-    [linha, proximo?.idVeiculo],
+    () => (linha?.veiculos ?? []).map((v) => ({ id: v.idVeiculo, lat: v.lat, lon: v.lon, destaque: v.idVeiculo === (proximo ?? perdido)?.idVeiculo, mudo: v.gpsMudo })),
+    [linha, proximo?.idVeiculo, perdido?.idVeiculo],
   );
   const enquadrar = useMemo(() => [usuarioMapa, ponto, ...(veiculo ? [veiculo] : [])], [usuarioMapa, ponto, veiculo]);
   return (
@@ -164,7 +166,7 @@ export function TelaChegando({
               <Linha numero={perna.linha} cor={linha?.cor} pequeno />
               {perna.destino ?? ""}
             </b>
-            no ponto {ponto.nome}
+            no ponto {nomeCurto(ponto.nome)}
             <br />
             {aPeMin} min a pé
           </span>
@@ -172,7 +174,9 @@ export function TelaChegando({
         <p className="-mt-1 text-xs text-text-muted">
           {eta !== null && base
             ? `Chega às ${hora(base + eta * 60_000)}${banda ? `, ${banda}` : ""}${seguinte?.minutos != null ? ` · o seguinte em ${seguinte.minutos} min` : ""}`
-            : intervalo
+            : perdido
+              ? `O ${perna.linha} que chega em ${perdido.minutos} min passa antes de você chegar a pé.${intervalo ? ` Pelo horário, passa a cada ${intervalo} min.` : ""}`
+              : intervalo
               ? `Pelo horário planejado, passa a cada ${intervalo} min.`
               : erro ?? "Atualizando…"}
           {proximo && proximo.idadeGpsS > 120 && ` · GPS de ${Math.round(proximo.idadeGpsS / 60)} min atrás`}
