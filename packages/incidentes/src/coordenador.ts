@@ -1,5 +1,5 @@
 import { JANELA_PADRAO_MS, agruparEventos, janelasSeTocam, resumirIncidente } from "./agrupar";
-import { prioridade } from "./prioridade";
+import { prioridade, tipoMaisGrave } from "./prioridade";
 import type { EventoAgrupavel, Incidente } from "./tipos";
 
 /**
@@ -38,9 +38,14 @@ export interface ResultadoCoordenador {
   falhasTriagem: { idIncidente: string; idEvento: string; erro: string }[];
 }
 
-/** The event sent to triage: highest detector confidence, earliest on ties. */
+/**
+ * The event sent to triage: one of the incident's main (most severe) type, so
+ * the triage judges what the operator sees on the card; among those, highest
+ * detector confidence, earliest on ties.
+ */
 export function eventoRepresentativo(evs: EventoAgrupavel[]): EventoAgrupavel {
-  return [...evs].sort(
+  const principal = tipoMaisGrave(evs);
+  return evs.filter((e) => e.tipo === principal).sort(
     (a, b) =>
       b.confianca - a.confianca ||
       a.detectadoEm.getTime() - b.detectadoEm.getTime() ||
