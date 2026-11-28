@@ -15,9 +15,10 @@ type Rede = {
   pontos: { stopId: string; nome: string; lat: number; lon: number }[];
 };
 type Relogio = { instante: string; janela: { inicio: string; fim: string } };
-type Camada = "linhas" | "pontos" | "veiculos" | "lentos" | "falta";
+type Camada = "incidentes" | "linhas" | "pontos" | "veiculos" | "lentos" | "falta";
 
 const NOMES: Record<Camada, string> = {
+  incidentes: "Incidentes abertos",
   veiculos: "Ônibus (replay)",
   lentos: "Lentidão dos ônibus por trecho",
   falta: "Falta de serviço por ponto",
@@ -25,6 +26,7 @@ const NOMES: Record<Camada, string> = {
   pontos: "Pontos",
 };
 const CAMADAS_MAPA: Record<Camada, string[]> = {
+  incidentes: ["incidentes"],
   linhas: ["linhas"],
   pontos: ["pontos"],
   veiculos: ["veiculos"],
@@ -77,6 +79,7 @@ export function MapaOperador() {
   const [dados, setDados] = useState<CamadasDoMapa>();
   const [erro, setErro] = useState<string>();
   const [visiveis, setVisiveis] = useState<Record<Camada, boolean>>({
+    incidentes: true,
     veiculos: true,
     lentos: true,
     falta: true,
@@ -273,6 +276,7 @@ export function MapaOperador() {
                 {NOMES[c]}
                 {dados && c === "lentos" && <span className="text-text-muted">({dados.lentos.length})</span>}
                 {dados && c === "falta" && <span className="text-text-muted">({dados.faltaServico.length})</span>}
+                {dados && c === "incidentes" && <span className="text-text-muted">({dados.incidentes.length})</span>}
                 {dados && c === "veiculos" && <span className="text-text-muted">({dados.veiculos.length})</span>}
               </label>
               {legenda && visiveis[c] && (
