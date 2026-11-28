@@ -32,6 +32,8 @@ export type PropsMapa = {
   embarque?: Ponto & { nome: string };
   desembarque?: Ponto & { nome: string };
   usuario?: Ponto;
+  /** Label of the `usuario` dot: "Você" on the live GPS, "Partida" on a chosen origin. */
+  rotuloUsuario?: string;
   /** Walking path, [lon, lat]. */
   aPe?: [number, number][];
   /** Keep this point in view (the followed bus). */
@@ -260,10 +262,13 @@ export function Mapa(p: PropsMapa) {
     if (p.usuario) {
       const el = document.createElement("div");
       el.className = "usuario-mk";
-      el.innerHTML = '<span class="voce">Você</span>';
+      const rotulo = document.createElement("span");
+      rotulo.className = "voce";
+      rotulo.textContent = p.rotuloUsuario ?? "Você";
+      el.appendChild(rotulo);
       extras.current.push(new maplibregl.Marker({ element: el }).setLngLat([p.usuario.lon, p.usuario.lat]).addTo(m));
     }
-  }, [pronto, p.embarque, p.desembarque, p.usuario]);
+  }, [pronto, p.embarque, p.desembarque, p.usuario, p.rotuloUsuario]);
 
   // Buses: create, move smoothly, remove.
   useEffect(() => {
@@ -325,7 +330,7 @@ export function Mapa(p: PropsMapa) {
   // an absolute wrapper instead of being absolute itself.
   // Legend of what is drawn right now, so the colors read without explanation.
   const legenda = [
-    p.usuario && { chave: "voce", el: <span className="ponto-voce" />, texto: "Você" },
+    p.usuario && { chave: "voce", el: <span className="ponto-voce" />, texto: p.rotuloUsuario ?? "Você" },
     (p.aPe?.length ?? 0) > 1 && { chave: "ape", el: <span className="traco ape" />, texto: "A pé" },
     ((p.trajeto?.length ?? 0) > 1 || (p.proximos?.length ?? 0) > 0) && { chave: "onibus", el: <span className="traco" />, texto: "De ônibus" },
     (p.passado?.length ?? 0) > 1 && { chave: "passado", el: <span className="traco passado" />, texto: "Já percorrido" },
