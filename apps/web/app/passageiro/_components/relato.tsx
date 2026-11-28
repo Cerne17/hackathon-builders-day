@@ -2,7 +2,7 @@
 
 import type { CorpoRelato, RespostaRelato, TipoRelato } from "@repo/shared";
 import { useState } from "react";
-import { IcAviso, IcCheck } from "./icones";
+import { IcCheck, IcRelato } from "./icones";
 import { Ouvir } from "./ouvir";
 
 export type ContextoRelato = Omit<CorpoRelato, "tipo" | "texto">;
@@ -93,7 +93,7 @@ export function GavetaRelato({ contexto, onFechar }: { contexto: ContextoRelato;
                 onClick={() => relatar(c)}
                 className="flex min-h-[76px] flex-col items-start gap-2 rounded-md border border-surface-2 bg-surface p-3 text-left text-[13.5px] font-bold leading-tight"
               >
-                <IcAviso className={`size-5 ${c.risco ? "text-alerta" : "text-text"}`} />
+                <IcRelato tipo={c.tipo} className={`size-6 ${c.risco ? "text-alerta" : "text-text"}`} />
                 {c.rotulo}
               </button>
             ))}
