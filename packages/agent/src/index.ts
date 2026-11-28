@@ -5,4 +5,5 @@ export { INSTRUCOES_TRIAGEM, type ResultadoTriagem, triarEvento } from "./triage
 export * from "./triagem/tipos";
 export { INSTRUCOES_MONITOR, type ResultadoMonitor, investigarEvento } from "./monitor/agente";
 export { GPS_MUDO_S, criarFerramentasMonitor, distanciaM, mediana, resumirHistorico } from "./monitor/ferramentas";
+export { type ResultadoInvestigacao, contextoDoParecer, investigarETriar } from "./monitor/pipeline";
 export * from "./monitor/tipos";
