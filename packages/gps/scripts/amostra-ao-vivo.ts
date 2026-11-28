@@ -4,17 +4,14 @@
  *
  *   pnpm realtime:amostra
  *   FEED_ONIBUS=onibus.pb FEED_BRT=brt.pb pnpm realtime:amostra   # saved responses
- *   GTFS_ARQUIVO=gtfs.zip pnpm realtime:amostra                   # other GTFS
+ *   GTFS_ARQUIVO=gtfs.zip GTFS_SHA256=<hash> pnpm realtime:amostra # reviewed GTFS
  *
  * Counts are a dated sample, not an SLA. A shape match measures compatibility
  * with the planned network, not ETA accuracy.
  */
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { parse } from "csv-parse/sync";
-import { unzipSync } from "fflate";
+import { fileURLToPath } from "node:url";
 import {
-  catalogoDeLinhasGtfs,
   criarIndiceGtfs,
   lerFeedAoVivo,
   normalizarFeed,
@@ -22,21 +19,16 @@ import {
   type FonteAoVivo,
   type LeituraFeed,
 } from "../src/index";
+import { SHA256_GTFS_EVENTO, lerCatalogoGtfs } from "./catalogo-gtfs";
 
-const ZIP = process.env.GTFS_ARQUIVO
-  ? process.env.GTFS_ARQUIVO
-  : new URL("../../../data/builders-day-rio/mobilidade/referencias/gtfs_schedule.zip", import.meta.url).pathname;
+const zipCustomizado = process.env.GTFS_ARQUIVO;
+const ZIP = zipCustomizado ??
+  fileURLToPath(new URL("../../../data/builders-day-rio/mobilidade/referencias/gtfs_schedule.zip", import.meta.url));
 if (!existsSync(ZIP)) throw new Error(`GTFS não encontrado em ${ZIP}. Rode \`pnpm data:fetch\`.`);
 
-const zip = readFileSync(ZIP);
-const versao = createHash("sha256").update(zip).digest("hex").slice(0, 16);
-const nomes = new Set(["routes.txt", "trips.txt", "shapes.txt"]);
-const arquivos = unzipSync(zip, { filter: ({ name }) => nomes.has(name) });
-const ler = (nome: string): Record<string, string>[] =>
-  parse(Buffer.from(arquivos[nome]), { columns: true, bom: true, skip_empty_lines: true, relax_column_count: true });
-const catalogo = catalogoDeLinhasGtfs(versao, { trips: ler("trips.txt"), routes: ler("routes.txt"), shapes: ler("shapes.txt") });
-const indice = criarIndiceGtfs(catalogo);
-console.log(`GTFS ${versao}: ${indice.viagemPorId.size} viagens, ${indice.tracados.size} traçados`);
+const hash = zipCustomizado ? process.env.GTFS_SHA256 : SHA256_GTFS_EVENTO;
+const indice = criarIndiceGtfs(lerCatalogoGtfs(readFileSync(ZIP), hash));
+console.log(`GTFS ${indice.versao}: ${indice.viagemPorId.size} viagens, ${indice.tracados.size} traçados`);
 
 const pct = (n: number, d: number) => (d ? `${((100 * n) / d).toFixed(1)}%` : "-");
 const mediana = (xs: number[]) => {

@@ -82,6 +82,7 @@ function candidato(p: Pick<PosicaoAoVivo, "tripId" | "routeId" | "directionId">,
     if (p.directionId !== null && viagem.directionId !== null && p.directionId !== viagem.directionId) {
       return "linha_incompativel";
     }
+    if (!indice.linhas.has(viagem.routeId)) return "sem_catalogo";
     if (viagem.shapeId && indice.tracados.has(viagem.shapeId)) {
       return { estado: "trip", shapeId: viagem.shapeId, routeId: viagem.routeId, directionId: viagem.directionId };
     }
@@ -105,6 +106,7 @@ export function vincular(
   const c = candidato(p, indice);
   if (typeof c === "string") return { estado: "recusado", motivo: c };
   const { distM, desvioM } = projetar(indice.tracados.get(c.shapeId)!, p.lat, p.lon);
+  if (!Number.isFinite(distM) || !Number.isFinite(desvioM)) return { estado: "recusado", motivo: "sem_catalogo" };
   if (desvioM > DESVIO_MAX_M) return { estado: "recusado", motivo: "longe_do_tracado", shapeId: c.shapeId, desvioM };
   return { ...c, linha: indice.linhas.get(c.routeId) ?? null, distM, desvioM };
 }
