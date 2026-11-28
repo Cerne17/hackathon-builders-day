@@ -100,6 +100,7 @@ export const chegada = z.object({
 export type ChegadaApi = z.infer<typeof chegada>;
 
 export const respostaChegadas = z.object({
+  fonte: z.enum(["demonstracao", "ao_vivo"]).optional(),
   instante: z.string(),
   ponto,
   linhas: z.array(linhaDoPonto.extend({ intervaloMin: z.number().nullable() })),

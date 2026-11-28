@@ -1,11 +1,13 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
 import { diaDaSemana } from "@/lib/janela-texto";
-import { EVENTO_RELOGIO } from "@/lib/relogio-cliente";
+import { EstadoSmtr } from "./estado-smtr";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { EVENTO_RELOGIO, registrarContexto, headersContexto } from "@/lib/relogio-cliente";
 
 type Estado = {
+  fonte?: "demonstracao" | "ao_vivo"; revisao?: number; contextoId?: string;
   instante: string;
   velocidade: number;
   pausado: boolean;
@@ -32,14 +34,18 @@ export function RelogioOperador({ atualizarPagina = false, compacto = false }: {
   const [pendente, setPendente] = useState(false);
   const [erro, setErro] = useState<string>();
   const minuto = useRef<number | undefined>(undefined);
+  const contextoAnterior = useRef<string | undefined>(undefined);
 
-  const aplicar = async (r: Response | null) => {
+  const aplicar = useCallback(async (r: Response | null) => {
     if (!r?.ok) return false;
     const d = (await r.json()) as Omit<Estado, "recebidoEm">;
+    if (!registrarContexto(d)) return false;
+    if (contextoAnterior.current && contextoAnterior.current !== d.contextoId) router.refresh();
+    contextoAnterior.current = d.contextoId;
     setEstado({ ...d, recebidoEm: Date.now() });
     window.dispatchEvent(new CustomEvent(EVENTO_RELOGIO, { detail: d }));
     return true;
-  };
+  }, [router]);
 
   useEffect(() => {
     const sincronizar = () => fetch("/api/replay/relogio", { cache: "no-store" }).catch(() => null).then(aplicar);
@@ -50,7 +56,7 @@ export function RelogioOperador({ atualizarPagina = false, compacto = false }: {
       clearInterval(s);
       clearInterval(tique);
     };
-  }, []);
+  }, [aplicar]);
 
   const fim = estado ? Date.parse(estado.janela.fim) : 0;
   const inicio = estado ? Date.parse(estado.janela.inicio) : 0;
@@ -70,17 +76,20 @@ export function RelogioOperador({ atualizarPagina = false, compacto = false }: {
     setErro(undefined);
     const r = await fetch("/api/replay/relogio", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...headersContexto() },
       body: JSON.stringify(corpo),
     }).catch(() => null);
-    if (!(await aplicar(r))) setErro("Não foi possível mudar o relógio.");
+    if (!r?.ok) {
+      const detalhe = await r?.json().catch(() => null);
+      setErro(detalhe?.erro ?? "Não foi possível mudar a fonte ou o horário.");
+    } else await aplicar(r);
     setPendente(false);
-    if (atualizarPagina) router.refresh();
+    router.refresh();
   }
 
   return (
     <section
-      aria-label="Simulação"
+      aria-label="Fonte e horário da operação"
       className={
         compacto
           ? "flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"
@@ -88,7 +97,7 @@ export function RelogioOperador({ atualizarPagina = false, compacto = false }: {
       }
     >
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-text-muted">{compacto || !estado ? "Simulação" : `Simulação · ${diaDaSemana(inicio)}`}</span>
+        <span className="text-text-muted">{estado?.fonte === "ao_vivo" ? "Ao vivo · SMTR" : compacto || !estado ? "Simulação" : `Simulação · ${diaDaSemana(inicio)}`}</span>
         <span className="font-mono text-xl font-medium" aria-live="off">
           {instante === undefined ? "—" : hora(instante)}
         </span>
@@ -98,7 +107,16 @@ export function RelogioOperador({ atualizarPagina = false, compacto = false }: {
           </span>
         )}
       </div>
-      {estado && instante !== undefined && (
+      {estado && <div className="flex items-center gap-2">
+        <span className="text-xs text-text-muted">Fonte compartilhada</span>
+        {(["demonstracao", "ao_vivo"] as const).map(fonte => <button key={fonte} type="button"
+          disabled={pendente || (estado.fonte ?? "demonstracao") === fonte}
+          onClick={() => comandar({ acao: "fonte", fonte, revisao: estado.revisao ?? 1 })}
+          className="rounded-sm border border-surface-2 px-2 py-1 text-xs font-semibold disabled:opacity-50">
+          {fonte === "ao_vivo" ? "Ao vivo" : "Demonstração"}
+        </button>)}
+      </div>}
+      {estado && estado.fonte !== "ao_vivo" && instante !== undefined && (
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -149,6 +167,7 @@ export function RelogioOperador({ atualizarPagina = false, compacto = false }: {
         </div>
       )}
       {!compacto && <p className="text-xs text-text-muted">O horário vale para operador e passageiros. Voltar ao início preserva as decisões e os avisos registrados.</p>}
+      <EstadoSmtr ativo={estado?.fonte === "ao_vivo"} />
       {erro && (
         <p role="alert" className="text-alerta">
           {erro}

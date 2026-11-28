@@ -1,8 +1,9 @@
-import { dadosDoBanco, dadosMonitorDoBanco, investigarETriar, rastroNoBanco } from "@repo/agent";
+import { dadosOperacao } from "@/lib/dados-operacao";
+import { investigarETriar, rastroNoBanco } from "@repo/agent";
 import { createDb, triagens } from "@repo/db";
 import { coordenar, repositorioNoInstante } from "@repo/incidentes";
 import { repositorioDoBanco } from "@repo/incidentes/db";
-import { contextoDaConsulta } from "@/lib/relogio";
+import { contextoDaConsulta, validarContexto } from "@/lib/relogio";
 import { exigirOperador } from "@/lib/sessao";
 
 // Each incident runs two agent loops (~20 s measured). The coordinator runs
@@ -24,12 +25,15 @@ export async function POST(req: Request) {
   if (negado) return negado;
 
   const db = createDb();
-  const { fonte, instante } = await contextoDaConsulta(db);
-  const dados = { ...dadosDoBanco(db, fonte), ...dadosMonitorDoBanco(db, fonte) };
-  const rastro = rastroNoBanco(db);
+  const contexto = await contextoDaConsulta(db);
+  const conflito = validarContexto(req, contexto);
+  if (conflito) return conflito;
+  const { fonte, instante: T } = contexto;
+  const dados = dadosOperacao(db, contexto);
+  const rastro = rastroNoBanco(db, contexto);
 
   const resultado = await coordenar({
-    repo: repositorioNoInstante(repositorioDoBanco(db, fonte), instante),
+    repo: repositorioNoInstante(repositorioDoBanco(db, fonte), T),
     limiteTriagens: TRIAGENS_POR_EXECUCAO,
     async triar(idEvento) {
       const { monitor, triagem: r } = await investigarETriar({ idEvento, dados, rastro });

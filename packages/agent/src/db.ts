@@ -99,7 +99,8 @@ const paraPosicao = (p: typeof posicoesReplay.$inferSelect): PosicaoReplay => ({
  * replay rows also at `registrado_em`, so nothing after the event leaks in.
  * Stretch normals come from the replay itself until GTFS tables exist (issue #9).
  */
-export function dadosMonitorDoBanco(db: Db, fonte: Fonte): MonitorDados {
+export function dadosMonitorDoBanco(db: Db, fonte: Fonte, lerPosicoes?: (filtro: { servico?: string; idVeiculo?: string }, desde: string, ate: string) => Promise<PosicaoReplay[]>): MonitorDados {
+  if (fonte === "ao_vivo" && !lerPosicoes) throw new Error("Monitor ao vivo exige leitor da mesma fonte");
   const posicoes = async (filtro: ReturnType<typeof eq>, desde: string, ate: string) => {
     const rows = await db
       .select()
@@ -116,14 +117,15 @@ export function dadosMonitorDoBanco(db: Db, fonte: Fonte): MonitorDados {
     return rows.map(paraPosicao);
   };
   const posicoesDaLinha = (servico: string, desde: string, ate: string) =>
-    posicoes(eq(posicoesReplay.servico, servico), desde, ate);
+    lerPosicoes ? lerPosicoes({ servico }, desde, ate) : posicoes(eq(posicoesReplay.servico, servico), desde, ate);
 
   return {
     buscarEvento: dadosDoBanco(db, fonte).buscarEvento,
-    posicoesDoVeiculo: (idVeiculo, desde, ate) => posicoes(eq(posicoesReplay.idVeiculo, idVeiculo), desde, ate),
+    posicoesDoVeiculo: (idVeiculo, desde, ate) => lerPosicoes ? lerPosicoes({ idVeiculo }, desde, ate) : posicoes(eq(posicoesReplay.idVeiculo, idVeiculo), desde, ate),
     posicoesDaLinha,
     async historicoDoTrecho(servico, shapeId, desde, ate) {
-      return resumirHistorico(await posicoesDaLinha(servico, desde, ate), shapeId, desde, ate);
+      const r = resumirHistorico(await posicoesDaLinha(servico, desde, ate), shapeId, desde, ate);
+      return fonte === "ao_vivo" ? { ...r, fonte: "posicoes_ao_vivo" as const, observacao: "Janela recente SMTR; não é normalidade histórica." } : r;
     },
     async tracado(shapeId) {
       const [s] = await db
@@ -167,7 +169,7 @@ export function dadosMonitorDoBanco(db: Db, fonte: Fonte): MonitorDados {
 }
 
 /** Production trace: one `agent_runs` row per run, one `agent_steps` row per step. */
-export function rastroNoBanco(db: Db): Rastro {
+export function rastroNoBanco(db: Db, contexto?: unknown): Rastro {
   const gravarPassos = async (runId: string, passos: Parameters<Rastro["falhar"]>[2]) => {
     if (passos.length) {
       await db.insert(agentSteps).values(passos.map((p) => ({ ...p, runId, payload: p.payload ?? null })));
@@ -175,7 +177,7 @@ export function rastroNoBanco(db: Db): Rastro {
   };
   return {
     async iniciar(agent, model, input) {
-      const [run] = await db.insert(agentRuns).values({ agent, model, input }).returning({ id: agentRuns.id });
+      const [run] = await db.insert(agentRuns).values({ agent, model, input: contexto ? { consulta: input, contexto } : input }).returning({ id: agentRuns.id });
       return run.id;
     },
     async concluir(runId, { output, passos, inputTokens, outputTokens }) {

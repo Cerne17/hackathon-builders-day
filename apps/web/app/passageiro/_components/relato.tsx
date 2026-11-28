@@ -1,5 +1,7 @@
 "use client";
 
+import { headersContexto } from "@/lib/relogio-cliente";
+
 import type { CorpoRelato, RespostaRelato, TipoRelato } from "@repo/shared";
 import { useState } from "react";
 import { IcCheck, IcRelato } from "./icones";
@@ -12,7 +14,7 @@ export type ContextoRelato = Omit<CorpoRelato, "tipo" | "texto">;
 export async function enviarRelato(corpo: CorpoRelato): Promise<RespostaRelato> {
   const r = await fetch("/api/relatos", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headersContexto() },
     body: JSON.stringify(corpo),
   });
   const j = await r.json().catch(() => ({}));

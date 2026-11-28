@@ -14,11 +14,10 @@ import {
   inArray,
   incidentes,
   lte,
-  posicoesReplay,
   sql,
 } from "@repo/db";
 import { type PontoTracado, faixaLocal, projetar } from "@repo/eta";
-import { minutoDoInstante } from "@repo/gps";
+import { leituraPosicoes } from "./posicoes";
 import { type ContextoOperacao, GPS_MUDO_S } from "@repo/shared";
 import { horaLocal, redeEta, trilhasRecentes } from "./passageiro";
 import { tracadosDosVeiculos, vincular } from "./vinculo";
@@ -47,22 +46,14 @@ async function intervalos(db: Db, T: number) {
   return m;
 }
 
-export async function camadasDoMapa(db: Db, { fonte, instante: T }: ContextoOperacao) {
+export async function camadasDoMapa(db: Db, contexto: ContextoOperacao) {
+  const { fonte, instante: T } = contexto;
   const [rede, trilhas, headways, frota, incs] = await Promise.all([
     redeEta(db),
-    trilhasRecentes(db, "todos", T),
+    trilhasRecentes(db, "todos", contexto),
     intervalos(db, T),
-    db
-      .select({
-        idVeiculo: posicoesReplay.idVeiculo,
-        servico: posicoesReplay.servico,
-        shapeId: posicoesReplay.shapeId,
-        lat: posicoesReplay.latitude,
-        lon: posicoesReplay.longitude,
-        idadeS: posicoesReplay.idadeS,
-      })
-      .from(posicoesReplay)
-      .where(eq(posicoesReplay.instante, new Date(minutoDoInstante(T)))),
+    leituraPosicoes(db).frota(contexto).then(ps => ps.map(p => ({ idVeiculo: p.idVeiculo, servico: p.servico,
+      shapeId: p.shapeId, lat: p.latitude, lon: p.longitude, idadeS: p.idadeS }))),
     db
       .select({
         id: incidentes.id,
@@ -104,7 +95,7 @@ export async function camadasDoMapa(db: Db, { fonte, instante: T }: ContextoOper
   const esperas = new Map<string, { shapeId: string; esperaS: number; intervaloS: number; razao: number; fonte: string }[]>();
   // Every shape with planned service now: one with no bus on it at all is the
   // worst lack of service (trip that did not leave), not an absence of data.
-  for (const shapeId of new Set([...porShape.keys(), ...headways.keys()])) {
+  for (const shapeId of fonte === "demonstracao" ? new Set([...porShape.keys(), ...headways.keys()]) : []) {
     const tr = rede.tracado(shapeId);
     if (!tr) continue;
     const vs = porShape.get(shapeId) ?? [];
@@ -170,6 +161,7 @@ export async function camadasDoMapa(db: Db, { fonte, instante: T }: ContextoOper
   });
 
   return {
+    fonte,
     instante: new Date(T).toISOString(),
     veiculos: frota.map((v) => ({ ...v, shapeId: vincular(v, tracadosFrota).shapeId, gpsMudo: v.idadeS > GPS_MUDO_S })),
     lentos,

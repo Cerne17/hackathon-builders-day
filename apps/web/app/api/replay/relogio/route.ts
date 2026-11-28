@@ -3,7 +3,8 @@ import { comandar } from "@repo/gps";
 import { connection } from "next/server";
 import { z } from "zod";
 import { FONTES } from "@repo/shared";
-import { gravarRelogio, janelaDoReplay, lerRelogio, relogioParaJson, trocarFonte } from "@/lib/relogio";
+import { gravarRelogio, janelaDoReplay, lerRelogio, relogioParaJson, trocarFonte, validarContexto } from "@/lib/relogio";
+import { catalogoSmtr } from "@/lib/catalogo-smtr";
 import { exigirOperador } from "@/lib/sessao";
 
 /**
@@ -48,10 +49,18 @@ export async function POST(req: Request) {
   const janela = await janelaDoReplay(db);
   const atual = await lerRelogio(db, () => janela);
   const cmd = parsed.data;
+  const contexto = { fonte: atual.fonte, instante: agora, revisao: atual.revisao ?? 1,
+    gtfsVersao: atual.fonte === "ao_vivo" ? process.env.SMTR_GTFS_VERSION ?? null : null };
+  const conflito = validarContexto(req, contexto);
+  if (conflito) return conflito;
+  if (cmd.acao === "fonte" && cmd.fonte === "ao_vivo") {
+    try { await catalogoSmtr(db, process.env.SMTR_GTFS_VERSION ?? ""); }
+    catch { return Response.json({ erro: "Importe e configure o catálogo GTFS antes de ativar a fonte ao vivo." }, { status: 503 }); }
+  }
   if (cmd.acao !== "fonte" && atual.fonte === "ao_vivo") {
     return Response.json({ erro: "O relógio só pode ser controlado na demonstração" }, { status: 409 });
   }
   const novo = cmd.acao === "fonte" ? trocarFonte(atual, cmd.fonte, janela, agora) : { ...comandar(atual, cmd, janela, agora), fonte: atual.fonte };
-  await gravarRelogio(db, novo);
+  if (!(await gravarRelogio(db, novo, atual))) return Response.json({ erro: "A fonte mudou durante o comando. Atualize a tela." }, { status: 409 });
   return Response.json(relogioParaJson(novo, janela, agora));
 }
