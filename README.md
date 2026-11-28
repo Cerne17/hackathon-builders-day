@@ -10,6 +10,15 @@
 | **Produto** | https://1565.cerne.pro |
 | **Pitch** | https://1565.pitch.cerne.pro |
 
+## Vídeo demo (60 s)
+
+[![Vídeo demo do Monitor da Mobilidade: clique para assistir](docs/video/capa.jpg)](docs/video/monitor-da-mobilidade.mp4)
+
+Clique na imagem para assistir ([arquivo MP4](docs/video/monitor-da-mobilidade.mp4)).
+As telas são capturas do app em produção. O chat do Telegram, o cartão de decisão
+do operador e o aviso ao passageiro foram recriados com a marcação e os textos do
+código, porque gravá-los em produção registraria decisões reais.
+
 > **Os outros apps foram feitos para os dias em que tudo dá certo. O nosso foi feito
 > para os dias em que tudo dá errado.**
 >

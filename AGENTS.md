@@ -49,6 +49,7 @@ docs/
   evento/     # Rules, rubric, challenge docs, delivery CSV templates
   adr/        # Architecture decision records
   fluxos/     # Mermaid flows: passenger, operator, combined, agentic system
+  video/      # 60 s demo video shown in the README, and its recording script
 ```
 
 Rules:
