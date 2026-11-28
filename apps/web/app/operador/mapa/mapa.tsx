@@ -1,7 +1,7 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import { type GeoJSONSource, Map as MapaLibre } from "maplibre-gl";
+import { type GeoJSONSource, Map as MapaLibre, Popup } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { descreverJanela } from "@/lib/janela-texto";
 import { useRelogioSimulado } from "@/lib/relogio-cliente";
@@ -181,8 +181,11 @@ function MapaNoContexto({ relogio }: { relogio: ReturnType<typeof useRelogioSimu
           "icon-size": porZoom(0.45, 0.85) as never,
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
+          "text-field": ["case", ["==", ["get", "modal"], "brt"], "BRT", ""],
+          "text-size": 10,
+          "text-offset": [0, 1.5],
         },
-        paint: { "icon-opacity": 0.9 },
+        paint: { "icon-opacity": 0.9, "text-color": cor("text") },
       });
       m.addLayer({
         id: "falta",
@@ -207,6 +210,14 @@ function MapaNoContexto({ relogio }: { relogio: ReturnType<typeof useRelogioSimu
           "symbol-sort-key": ["case", ["get", "selecionado"], 1, 0],
         },
       });
+      m.on("click", "veiculos", e => {
+        const p = e.features?.[0]?.properties;
+        if (!p) return;
+        const observado = new Date(String(p.registradoEm)).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" });
+        new Popup().setLngLat(e.lngLat).setText(`${p.modal === "brt" ? "BRT" : "Ônibus"} · Linha ${p.servico ?? "não identificada"} · ${p.idVeiculo} · GPS ${observado} (há ${Math.round(Number(p.idadeS))} s)${p.gpsMudo ? " · posição antiga" : ""}${p.vinculo === "ok" ? "" : " · sem trajeto validado, sem previsão"}`).addTo(m);
+      });
+      m.on("mouseenter", "veiculos", () => { m.getCanvas().style.cursor = "pointer"; });
+      m.on("mouseleave", "veiculos", () => { m.getCanvas().style.cursor = ""; });
       setPronto(true);
 
       const r = await fetch("/api/operador/mapa/rede").catch(() => null);
@@ -320,7 +331,7 @@ function MapaNoContexto({ relogio }: { relogio: ReturnType<typeof useRelogioSimu
     for (const v of frota.current) {
       const lido = instante - v.idadeS * 1000;
       const ant = movimentos.current.get(v.idVeiculo);
-      const props = { servico: v.servico, gpsMudo: v.gpsMudo };
+      const props = { servico: v.servico, gpsMudo: v.gpsMudo, idVeiculo: v.idVeiculo, modal: v.modal, idadeS: v.idadeS, registradoEm: v.registradoEm, vinculo: v.vinculo };
       // Same reading as before: keep the glide that is already under way.
       if (ant && ant.lido === lido) {
         novos.set(v.idVeiculo, { ...ant, props });
@@ -443,6 +454,7 @@ function MapaNoContexto({ relogio }: { relogio: ReturnType<typeof useRelogioSimu
           <h2 className="text-sm font-bold">Camadas</h2>
           {relogio?.fonte === "ao_vivo" && <p className="text-xs text-text-muted">Lentidão e falta de serviço aguardam validação da cobertura ao vivo.</p>}
           {(Object.keys(NOMES) as Camada[]).map((c) => {
+            if (relogio?.fonte === "ao_vivo" && (c === "lentos" || c === "falta")) return null;
             const legenda = LEGENDA[c];
             return (
             <div key={c} className="grid gap-1">
@@ -474,9 +486,9 @@ function MapaNoContexto({ relogio }: { relogio: ReturnType<typeof useRelogioSimu
             );
           })}
           <p className="text-xs text-text-muted">
-            Lentidão: tempo dos ônibus no trecho ÷ mediana do histórico, a partir de 1,3×. Falta de serviço: espera
+            {relogio?.fonte === "ao_vivo" ? "GPS cinza: posição antiga há mais de 120 s; retirado após 10 min. Toque no veículo para ver linha, identificação e horário. Ausência de GPS não indica viagem cancelada." : <>Lentidão: tempo dos ônibus no trecho ÷ mediana do histórico, a partir de 1,3×. Falta de serviço: espera
             estimada de 2 intervalos planejados ou mais. Ônibus cinza: GPS sem sinal. Só dados de ônibus; não é trânsito geral
-            nem demanda.
+            nem demanda.</>}
           </p>
         </section>
 

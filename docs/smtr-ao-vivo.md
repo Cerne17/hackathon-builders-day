@@ -94,3 +94,21 @@ A coleta não escreveu no Neon: custo de escrita, armazenamento, limpeza e
 comportamento com duas instâncias no ambiente implantado ainda precisam da
 medição operacional da issue #130. A amostra verifica disponibilidade naquele
 período; não mede cobertura da frota nem precisão de ETA.
+
+## Verificação da ativação — 28/11/2026, 17h20 (Brasília)
+
+O endpoint de status em produção confirmou coleta automática após o deploy:
+ônibus com 1.492 veículos, publicação 31 s atrás e latência 644 ms;
+BRT com 172 veículos, publicação 15 s atrás e latência 109 ms. Ambos sem falhas.
+Consulta somente de leitura ao Neon encontrou 5.109 observações, 1.959 veículos
+únicos e 2.539.520 bytes de tabela + índices, sem observações fora da retenção.
+Havia somente três minutos distintos de coleta (incluindo a rodada inicial
+manual às 17h10); portanto isso ainda não comprova carga contínua por 30 minutos
+nem custo real de escrita. Essa pendência mantém a #130 aberta.
+
+Os mapas do operador e da linha do passageiro seguem o contexto compartilhado,
+identificam ônibus/BRT e exibem horário observado e idade ao tocar no veículo.
+No modo ao vivo, GPS acima de 120 s aparece antigo, e acima de 600 s sai do mapa.
+As posições ficam na última coordenada medida, sem interpolação entre leituras.
+Veículos sem vínculo validado ficam apenas no mapa geral, com aviso sem previsão.
+Lentidão e falta de serviço permanecem ocultas no modo ao vivo até sua validação.
