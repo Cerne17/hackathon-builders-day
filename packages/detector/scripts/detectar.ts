@@ -7,7 +7,7 @@
  *
  * Env alternatives: DETECTOR_GPS, DETECTOR_DADOS.
  */
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { criarLimpador } from "@repo/gps";
@@ -16,6 +16,9 @@ import { criarDetector, eventosParaCsv, type Evento } from "../src/index";
 import { lerGtfs, lerReferencia } from "../src/ler";
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+// Neon credentials from `vercel env pull` in apps/web, when present.
+const envLocal = join(raiz, "apps/web/.env.local");
+if (!process.env.DATABASE_URL && existsSync(envLocal)) process.loadEnvFile(envLocal);
 const arg = (nome: string) => {
   const i = process.argv.indexOf(`--${nome}`);
   return i >= 0 ? process.argv[i + 1] : undefined;
@@ -24,7 +27,7 @@ const arg = (nome: string) => {
 const dados =
   arg("dados") ??
   process.env.DETECTOR_DADOS ??
-  "/Users/bepozzato/Desktop/Projects/hackathon-builders-day/data/builders-day-rio/mobilidade";
+  join(raiz, "data/builders-day-rio/mobilidade");
 const gps = arg("gps") ?? process.env.DETECTOR_GPS ?? join(dados, "caso-principal/gps-sabado-a.jsonl.xz");
 const saida = arg("saida") ?? join(raiz, "entregas/eventos.csv");
 
