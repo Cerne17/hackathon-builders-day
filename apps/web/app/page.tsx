@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import ratoDeOnibus from "@repo/brand/rato-de-onibus/logo-opcao-1.png";
+import ratoDeOnibus from "@repo/brand/rato-de-onibus/roxo/logo.png";
 import { AtalhoModoDev } from "@/components/modo-dev";
 import { operadorSemLoginLigado } from "@/lib/modo-dev";
 
@@ -11,7 +11,7 @@ export default function Home() {
       <h1 className="display">Monitor da mobilidade</h1>
       <div className="relative z-10 flex flex-col gap-4 sm:flex-row">
         <Link href="/passageiro" className="flex w-fit items-center gap-4 rounded-lg border border-surface-2 bg-surface p-3 pr-6">
-          <Image src={ratoDeOnibus} alt="Rato de Ônibus" width={96} className="rounded-md" />
+          <Image src={ratoDeOnibus} alt="Rato de Ônibus" width={168} className="rounded-md" />
           <span className="flex flex-col gap-2">
             <b className="text-lg font-extrabold">App do passageiro</b>
             <span className="btn-cta w-fit">Sou passageiro</span>
