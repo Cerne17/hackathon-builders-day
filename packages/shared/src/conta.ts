@@ -39,6 +39,9 @@ export const trajeto = z.object({
   id: z.string(),
   de: z.string(),
   para: z.string(),
+  /** Readable names: the stop name for a stop_id, "Local no mapa" for coordinates. */
+  deRotulo: z.string(),
+  paraRotulo: z.string(),
   consultadoEm: z.string(),
 });
 export type TrajetoApi = z.infer<typeof trajeto>;
