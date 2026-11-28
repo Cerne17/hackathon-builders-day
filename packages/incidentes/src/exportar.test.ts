@@ -154,3 +154,16 @@ describe("csv helpers", () => {
     expect(escaparCsv("texto", true)).toBe('"texto"');
   });
 });
+
+describe("linhasAcoes", () => {
+  it("lista só as decisões que também notificaram a operadora", async () => {
+    const { linhasAcoes } = await import("./exportar");
+    const t = (id: string, idEvento: string) => ({ id, idEvento }) as never;
+    const d = (triagemId: string, min: number) =>
+      ({ triagemId, decididoEm: new Date(Date.UTC(2026, 10, 28, 17, min)), operador: "Ana", decisaoHumana: "aceitou" }) as never;
+    const linhas = linhasAcoes([t("t1", "ev-1"), t("t2", "ev-2")], [d("t1", 1), d("t2", 2)], new Set(["t2"]));
+    expect(linhas).toEqual([
+      { id_evento: "ev-2", decidido_em: "2026-11-28T17:02:00Z", operador: "Ana", decisao_humana: "aceitou", acao: "notificou_operadora" },
+    ]);
+  });
+});
