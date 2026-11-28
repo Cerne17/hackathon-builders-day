@@ -8,6 +8,20 @@ offline no evento. O `next.config.ts` reescreve `/` para esse arquivo. Por ser
 um template autocontido, ele carrega os tokens de cor em CSS próprio em vez de
 importar `@repo/brand/tokens.css`. Os valores são os mesmos.
 
+## Versão B
+
+`public/deck/versao-b.html`, servida em `/b`. Mesmo motor e identidade, com a
+história reorganizada pela rubrica de julgamento (cada slide mira um critério;
+veja as notas com `N`). Orçamento de 5:30.
+
+- Compara o produto com Google Maps e Moovit (slide 4).
+- Toca o vídeo de 60 s do README (slide 8) e mostra os prints das telas (slide 9).
+  A mídia fica em `public/deck/media/`, servida em `/deck/media/`.
+- Resultados do ETA (slide 10): constante `ETA` com a linha de base e o nosso
+  motor por linha, medidos com o `avaliar_previsao.py` do evento
+  (`packages/eta/README.md`).
+- Plano B se o vídeo não tocar: seguir pelos prints do slide 9.
+
 ## Rodar
 
 ```bash
