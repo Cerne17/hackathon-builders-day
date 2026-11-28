@@ -19,8 +19,9 @@ export async function GET(req: Request) {
   if (!q.success) return erroConsulta(z.treeifyError(q.error));
 
   const db = createDb();
-  const { instante: T, fonte } = await contextoDaConsulta(db, q.data.t);
-  const r = await planejarRotas(db, { de: q.data.de, para: q.data.para, T, fonte, k: q.data.k });
+  const contexto = await contextoDaConsulta(db, q.data.t);
+  const T = contexto.instante;
+  const r = await planejarRotas(db, { de: q.data.de, para: q.data.para, contexto, k: q.data.k });
   if (!r) return Response.json({ erro: "Ponto de origem ou destino não encontrado" }, { status: 404 });
 
   // Signed-in users get the lookup in their history (#22), only when a route

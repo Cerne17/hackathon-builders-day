@@ -3,9 +3,11 @@ import type { RegistroGps } from "./gps";
 import { preverChegada, type Previsao } from "./motor";
 import type { Rede } from "./rede";
 
+type VinculoEta = Pick<Extract<Vinculo, { estado: "trip" | "linha_sentido" }>, "estado" | "shapeId" | "routeId" | "linha" | "directionId">;
+
 export type LeituraEtaAoVivo = {
   posicao: PosicaoAoVivo;
-  vinculo: Vinculo;
+  vinculo: VinculoEta | Extract<Vinculo, { estado: "recusado" }>;
   gtfsSha256: string;
 };
 type Motivo =
@@ -20,7 +22,7 @@ export type ContextoEtaAoVivo = {
   /** An allowlist by source and route, activated only after evaluation. */
   habilitada(fonte: FonteAoVivo, routeId: string): boolean;
   /** Check schedule validity and direction in this exact catalogue. */
-  emServico(vinculo: Extract<Vinculo, { estado: "trip" | "linha_sentido" }>, instante: number): boolean;
+  emServico(vinculo: VinculoEta, instante: number): boolean;
   fonteAtual(fonte: FonteAoVivo): boolean;
 };
 

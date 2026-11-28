@@ -118,7 +118,7 @@ describe("ETA ao vivo", () => {
       routeId: "r1", tripId: "t1", directionId: 0, velocidadeKmh: null, rumo: null,
       observadoEm: T - 30_000, publicadoEm: T - 20_000, recebidoEm: T - 10_000,
     },
-    vinculo: { estado: "trip", shapeId: "s1", routeId: "r1", linha: "999", directionId: 0, distM: 750, desvioM: 0 },
+    vinculo: { estado: "trip", shapeId: "s1", routeId: "r1", linha: "999", directionId: 0 },
     gtfsSha256: sha,
   };
   const pedido = { idVeiculo: "onibus:1", stopId: "P3", uso: "embarque" } as const;
