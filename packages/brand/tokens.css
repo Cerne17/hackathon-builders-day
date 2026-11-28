@@ -1,0 +1,165 @@
+/*
+ * Do Fundo do Poço — "Ascensão" design tokens.
+ * Source of truth: ./README.md. Import after `@import "tailwindcss";`.
+ * Fonts come from next/font in each app, exposed as --font-montserrat and
+ * --font-plex-mono on <html>.
+ */
+
+:root {
+  --ink: #f5f3ed;
+  --surface: #ffffff;
+  --surface-2: #e3ded2;
+  --text: #102c26;
+  --text-muted: #4f5e57;
+  --verde: #0a6e48;
+  --verde-glow: #085a3b;
+  --esmeralda: #16c784;
+  --on-esmeralda: #102c26;
+  --profundo: #102c26;
+  --apoio: #0d4939;
+  --on-profundo: #f5f3ed;
+  --alerta: #b3261e;
+  --info: #1d5fa6;
+
+  --font-display: var(--font-montserrat), system-ui, sans-serif;
+  --font-body: var(--font-montserrat), system-ui, sans-serif;
+  --font-code: var(--font-plex-mono), ui-monospace, monospace;
+
+  --text-display: clamp(2.75rem, 6vw, 5rem);
+  --text-h1: 2.5rem;
+  --text-h2: 1.75rem;
+  --text-h3: 1.25rem;
+  --text-lead: 1.125rem;
+  --text-body: 1rem;
+  --text-small: 0.8rem;
+
+  --tracking-display: -0.01em;
+  --tracking-kicker: 0.5em;
+  --tracking-eyebrow: 0.08em;
+
+  color-scheme: light;
+}
+
+/* Dark theme "fundo do poço": explicit data-theme="dark", or the OS
+   preference unless the page pins data-theme="light". */
+
+[data-theme="dark"] {
+  --ink: #102c26;
+  --surface: #173b33;
+  --surface-2: #24503f;
+  --text: #f5f3ed;
+  --text-muted: #a9bdb3;
+  --verde: #16c784;
+  --verde-glow: #43d79b;
+  --profundo: #0d4939;
+  --alerta: #ff8a7a;
+  --info: #8cbcf5;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ink: #102c26;
+    --surface: #173b33;
+    --surface-2: #24503f;
+    --text: #f5f3ed;
+    --text-muted: #a9bdb3;
+    --verde: #16c784;
+    --verde-glow: #43d79b;
+    --profundo: #0d4939;
+    --alerta: #ff8a7a;
+    --info: #8cbcf5;
+    color-scheme: dark;
+  }
+}
+
+/* Tailwind v4 theme: bg-ink, text-text, text-verde, bg-esmeralda, font-display… */
+@theme inline {
+  --color-ink: var(--ink);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-verde: var(--verde);
+  --color-verde-glow: var(--verde-glow);
+  --color-esmeralda: var(--esmeralda);
+  --color-on-esmeralda: var(--on-esmeralda);
+  --color-profundo: var(--profundo);
+  --color-apoio: var(--apoio);
+  --color-on-profundo: var(--on-profundo);
+  --color-alerta: var(--alerta);
+  --color-info: var(--info);
+
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-code);
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+}
+
+body {
+  background: var(--ink);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
+
+:focus-visible {
+  outline: 2px solid var(--verde);
+  outline-offset: 2px;
+}
+
+@layer components {
+  /* Hero / cover title: Montserrat 800, uppercase, leading 1.0. */
+  .display {
+    font-family: var(--font-display);
+    font-size: var(--text-display);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: var(--tracking-display);
+    text-transform: uppercase;
+  }
+
+  /* "H A C K A T H O N" support line. */
+  .kicker {
+    font-weight: 700;
+    letter-spacing: var(--tracking-kicker);
+    text-transform: uppercase;
+  }
+
+  /* Section eyebrow "01 / ASCENSÃO" with the 56×4 emerald rule below. */
+  .eyebrow {
+    font-family: var(--font-display);
+    font-size: var(--text-small);
+    font-weight: 800;
+    letter-spacing: var(--tracking-eyebrow);
+    text-transform: uppercase;
+  }
+  .eyebrow b {
+    color: var(--verde);
+  }
+  .eyebrow::after {
+    content: "";
+    display: block;
+    width: 56px;
+    height: 4px;
+    margin-top: 12px;
+    background: var(--esmeralda);
+  }
+
+  /* Primary CTA: emerald fill, dark-green text, both themes. */
+  .btn-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-md);
+    background: var(--esmeralda);
+    color: var(--on-esmeralda);
+    font-weight: 700;
+    padding: 0.75rem 1.25rem;
+  }
+}
