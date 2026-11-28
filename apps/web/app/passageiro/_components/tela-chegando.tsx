@@ -4,7 +4,7 @@ import type { ChegadaApi, RotaApi } from "@repo/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Lugar, buscarChegadas, buscarLinha } from "../_lib/api";
 import { Avisos } from "@/components/avisos";
-import { useCaminhada, usePolling } from "../_lib/use-linhas";
+import { useCaminhada, usePolling, useProximasPernas } from "../_lib/use-linhas";
 import { dentroDoRio, distanciaM, hora, minutosAPe, nomeCurto, trechoDaLinha } from "../_lib/util";
 import ratoAtento from "@repo/brand/rato-de-onibus/roxo/atento.png";
 import ratoCorrendo from "@repo/brand/rato-de-onibus/roxo/correndo.png";
@@ -24,12 +24,15 @@ export function TelaChegando({
   de,
   perna,
   baldeacao,
+  seguintes,
   onVoltar,
   onEmbarcou,
 }: {
   de: Lugar;
   perna: PernaOnibus;
   baldeacao: boolean;
+  /** Bus legs after this one (transfers), previewed dashed red on the map. */
+  seguintes?: PernaOnibus[];
   onVoltar: () => void;
   onEmbarcou: (idVeiculo: string | null) => void;
 }) {
@@ -137,6 +140,7 @@ export function TelaChegando({
     () => (linha ? (trechoDaLinha(linha.tracado, ponto, descida) ?? undefined) : undefined),
     [linha, ponto, descida],
   );
+  const proximos = useProximasPernas(seguintes);
   const desembarque = useMemo(
     () => ({ lat: descida.lat, lon: descida.lon, nome: `Desça · ${nomeCurto(descida.nome)}` }),
     [descida],
@@ -150,6 +154,7 @@ export function TelaChegando({
         tracado={trecho}
         percorrido={linha?.tracado}
         trajeto={trajeto}
+        proximos={proximos}
         desembarque={desembarque}
         cor={linha?.cor}
         numeroLinha={perna.linha}

@@ -1,7 +1,7 @@
 "use client";
 
 import type { RespostaRotas, RotaApi } from "@repo/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Lugar, buscarRotas } from "../_lib/api";
 import { dentroDoRio } from "../_lib/util";
 import { iniciarRelogioPessoal } from "../_lib/relogio-pessoal";
@@ -92,6 +92,8 @@ export function AppPassageiro() {
 
   const pernasOnibus = (rota?.pernas.filter((p) => p.tipo === "onibus") ?? []) as PernaOnibus[];
   const atual = pernasOnibus[perna];
+  // Stable across the per-second clock re-render, so the map does not redraw.
+  const seguintes = useMemo(() => pernasOnibus.slice(perna + 1), [rota, perna]); // eslint-disable-line react-hooks/exhaustive-deps
   const deOnde: Lugar | null = !atual ? null : perna === 0 ? origem : { ...pernasOnibus[perna - 1].paradas.at(-1)! };
 
   const embarcou = useCallback((id: string | null) => {
@@ -190,10 +192,10 @@ export function AppPassageiro() {
         />
       )}
       {etapa === "chegando" && atual && deOnde && (
-        <TelaChegando key={`c${perna}`} de={deOnde} perna={atual} baldeacao={perna > 0} onVoltar={() => setEtapa("opcoes")} onEmbarcou={embarcou} />
+        <TelaChegando key={`c${perna}`} de={deOnde} perna={atual} baldeacao={perna > 0} seguintes={seguintes} onVoltar={() => setEtapa("opcoes")} onEmbarcou={embarcou} />
       )}
       {etapa === "viagem" && atual && (
-        <TelaViagem key={`v${perna}`} perna={atual} idVeiculo={idVeiculo} temBaldeacao={perna + 1 < pernasOnibus.length} onDesceu={desceu} />
+        <TelaViagem key={`v${perna}`} perna={atual} idVeiculo={idVeiculo} temBaldeacao={perna + 1 < pernasOnibus.length} seguintes={seguintes} onDesceu={desceu} />
       )}
       {etapa === "fim" && rota && destino && (
         <TelaFim

@@ -18,8 +18,12 @@ export type PropsMapa = {
   tracado?: [number, number][];
   /** Rest of the line, outside what this trip uses (drawn thin and muted). */
   percorrido?: [number, number][];
-  /** Stretch the passenger rides, boarding → alighting (drawn strong red, on top). */
+  /** Stretch the passenger still rides, boarding (or bus) → alighting: strong red, on top. */
   trajeto?: [number, number][];
+  /** Stretch the bus already covered with the passenger on board: green. */
+  passado?: [number, number][];
+  /** Next bus legs of the trip (transfers): dashed red, so the whole way to the destination shows. */
+  proximos?: [number, number][][];
   cor?: string | null;
   onibus?: OnibusNoMapa[];
   numeroLinha?: string;
@@ -53,6 +57,11 @@ const linhaGeo = (coords: [number, number][] | undefined) => ({
   type: "Feature" as const,
   properties: {},
   geometry: { type: "LineString" as const, coordinates: coords && coords.length > 1 ? coords : [] },
+});
+const multiGeo = (linhas: [number, number][][] | undefined) => ({
+  type: "Feature" as const,
+  properties: {},
+  geometry: { type: "MultiLineString" as const, coordinates: (linhas ?? []).filter((l) => l.length > 1) },
 });
 const pontosGeo = (ps: Ponto[] | undefined, ids?: string[]) => ({
   type: "FeatureCollection" as const,
@@ -147,11 +156,20 @@ export function Mapa(p: PropsMapa) {
       m.addSource("tracado", { type: "geojson", data: linhaGeo(undefined) });
       m.addSource("ape", { type: "geojson", data: linhaGeo(undefined) });
       m.addSource("trajeto", { type: "geojson", data: linhaGeo(undefined) });
+      m.addSource("passado", { type: "geojson", data: linhaGeo(undefined) });
+      m.addSource("proximos", { type: "geojson", data: multiGeo(undefined) });
       m.addSource("paradas", { type: "geojson", data: pontosGeo(undefined) });
-      m.addLayer({ id: "percorrido", type: "line", source: "percorrido", paint: { "line-color": cssVar("--text-muted", "gray"), "line-width": 4, "line-opacity": 0.45 }, layout: { "line-cap": "round", "line-join": "round" } });
+      // Rest of the line, outside the trip: dark gray, readable but clearly secondary.
+      m.addLayer({ id: "percorrido", type: "line", source: "percorrido", paint: { "line-color": cssVar("--mapa-resto", "gray"), "line-width": 4, "line-opacity": 0.75 }, layout: { "line-cap": "round", "line-join": "round" } });
+      // Next legs of the trip (transfers): dashed red over a white casing.
+      m.addLayer({ id: "proximos-borda", type: "line", source: "proximos", paint: { "line-color": "white", "line-width": 9, "line-opacity": 0.9 }, layout: { "line-cap": "round", "line-join": "round" } });
+      m.addLayer({ id: "proximos", type: "line", source: "proximos", paint: { "line-color": cssVar("--mapa-trajeto", "red"), "line-width": 5, "line-dasharray": [1.6, 1.2] }, layout: { "line-join": "round" } });
       m.addLayer({ id: "tracado-borda", type: "line", source: "tracado", paint: { "line-color": cssVar("--surface", "white"), "line-width": 10 }, layout: { "line-cap": "round", "line-join": "round" } });
       m.addLayer({ id: "tracado", type: "line", source: "tracado", paint: { "line-color": cor, "line-width": 6 }, layout: { "line-cap": "round", "line-join": "round" } });
       // The ride itself: strong red over a white casing, so the useful stretch stands out from the rest of the line.
+      // Already ridden: green, so the trip "fills in" as the bus moves.
+      m.addLayer({ id: "passado-borda", type: "line", source: "passado", paint: { "line-color": "white", "line-width": 12 }, layout: { "line-cap": "round", "line-join": "round" } });
+      m.addLayer({ id: "passado", type: "line", source: "passado", paint: { "line-color": cssVar("--mapa-passado", "green"), "line-width": 7 }, layout: { "line-cap": "round", "line-join": "round" } });
       m.addLayer({ id: "trajeto-borda", type: "line", source: "trajeto", paint: { "line-color": "white", "line-width": 12 }, layout: { "line-cap": "round", "line-join": "round" } });
       m.addLayer({ id: "trajeto", type: "line", source: "trajeto", paint: { "line-color": cssVar("--mapa-trajeto", "red"), "line-width": 7 }, layout: { "line-cap": "round", "line-join": "round" } });
       // Walking: the basemap is always light, so a dark dotted line over a white casing
@@ -201,11 +219,13 @@ export function Mapa(p: PropsMapa) {
     (m.getSource("percorrido") as GeoJSONSource).setData(linhaGeo(p.percorrido));
     (m.getSource("ape") as GeoJSONSource).setData(linhaGeo(p.aPe));
     (m.getSource("trajeto") as GeoJSONSource).setData(linhaGeo(p.trajeto));
+    (m.getSource("passado") as GeoJSONSource).setData(linhaGeo(p.passado));
+    (m.getSource("proximos") as GeoJSONSource).setData(multiGeo(p.proximos));
     (m.getSource("paradas") as GeoJSONSource).setData(pontosGeo(p.paradas, p.paradasIds));
     (m.getSource("pontos") as GeoJSONSource).setData(pontosGeo(p.pontos, p.pontos?.map((x) => x.stopId)));
     m.setPaintProperty("tracado", "line-color", cor);
     m.setPaintProperty("paradas", "circle-stroke-color", cor);
-  }, [pronto, p.tracado, p.percorrido, p.trajeto, p.aPe, p.paradas, p.paradasIds, p.pontos, cor]);
+  }, [pronto, p.tracado, p.percorrido, p.trajeto, p.passado, p.proximos, p.aPe, p.paradas, p.paradasIds, p.pontos, cor]);
 
   // Boarding / alighting / user markers.
   useEffect(() => {
