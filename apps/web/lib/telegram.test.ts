@@ -270,3 +270,58 @@ test("/start recomeça a conversa", async () => {
   const corpo = await (await receberTelegram(pedido("Maracanã"), segredo, { ...deps, conversas })).json();
   assert.match(corpo.text, /De onde você vai sair/);
 });
+
+function botao(dados: string) {
+  return new Request("http://localhost/api/telegram", {
+    method: "POST",
+    headers: { "x-telegram-bot-api-secret-token": segredo },
+    body: JSON.stringify({ callback_query: { id: "cb", data: dados, message: { chat: { id: 123, type: "private" } } } }),
+  });
+}
+
+test("a rota traz os botões Nova rota e Reportar problema com a linha", async () => {
+  const corpo = await (await receberTelegram(pedido("Da Praça Tiradentes para o Maracanã"), segredo, deps)).json();
+  const botoes = corpo.reply_markup.inline_keyboard.flat();
+  assert.ok(botoes.some((b: { text: string; callback_data?: string }) => b.text === "Nova rota" && b.callback_data === "n"));
+  assert.ok(botoes.some((b: { text: string; callback_data?: string }) => b.text === "Reportar problema" && b.callback_data === "r|238"));
+});
+
+test("Reportar problema mostra os números de emergência e os tipos; um toque grava o relato da linha", async () => {
+  const menu = await (await receberTelegram(botao("r|238"), segredo, deps)).json();
+  assert.match(menu.text, /190 Polícia · 193 Bombeiros · 192 SAMU/);
+  const tiro = menu.reply_markup.inline_keyboard.flat().find((b: { text: string }) => b.text === "Tiroteio ou violência");
+  assert.equal(tiro.callback_data, "c|tiroteio|238");
+
+  const gravados: unknown[] = [];
+  const ok = await (
+    await receberTelegram(botao(tiro.callback_data), segredo, {
+      ...deps,
+      async registrarRelato(r) {
+        gravados.push(r);
+      },
+    })
+  ).json();
+  assert.deepEqual(gravados, [{ tipo: "tiroteio", servico: "238", texto: undefined }]);
+  assert.match(ok.text, /Relato registrado: Tiroteio ou violência na linha 238/);
+  assert.match(ok.text, /Abaixe-se/);
+});
+
+test("Outro pede a descrição e grava o texto digitado depois, mesmo sem responder", async () => {
+  const conversas = memoria();
+  const gravados: { tipo: string; servico?: string; texto?: string }[] = [];
+  const comRelato = { ...deps, conversas, async registrarRelato(r: { tipo: string; servico?: string; texto?: string }) { gravados.push(r); } };
+  const pergunta = await (await receberTelegram(botao("c|outro|238"), segredo, comRelato)).json();
+  assert.match(pergunta.text, /Conte em poucas palavras/);
+  const ok = await (await receberTelegram(pedido("Motorista não abriu a porta de trás"), segredo, comRelato)).json();
+  assert.deepEqual(gravados, [{ tipo: "outro", servico: "238", texto: "Motorista não abriu a porta de trás" }]);
+  assert.match(ok.text, /Relato registrado: Outro na linha 238/);
+});
+
+test("Nova rota limpa a conversa e pergunta de onde vai sair", async () => {
+  const conversas = memoria();
+  await receberTelegram(localizacao(), segredo, { ...deps, conversas });
+  const nova = await (await receberTelegram(botao("n"), segredo, { ...deps, conversas })).json();
+  assert.match(nova.text, /^Nova rota\.\nDe onde você vai sair/);
+  const depois = await (await receberTelegram(pedido("Maracanã"), segredo, { ...deps, conversas })).json();
+  assert.match(depois.text, /De onde você vai sair/);
+});

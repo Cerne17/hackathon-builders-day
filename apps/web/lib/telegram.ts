@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { lugar } from "@repo/shared";
+import { type TipoRelato, lugar } from "@repo/shared";
 import { z } from "zod";
 import type { consultarTrajeto } from "./assistente-trajeto";
 
@@ -24,6 +24,21 @@ const MAX_CALLBACK = 64;
  */
 const MARCA_DESTINO = "Destino: ";
 const MARCA_PARTIDA = "Partida: sua localização ";
+const MARCA_RELATO = "Relato da linha ";
+
+/** Problems a passenger can report from the trip, like the app's report sheet. */
+const CATEGORIAS: { tipo: TipoRelato; rotulo: string; seguranca?: string }[] = [
+  { tipo: "tiroteio", rotulo: "Tiroteio ou violência", seguranca: "Abaixe-se e fique longe das janelas. Ligue 190." },
+  { tipo: "fogo", rotulo: "Ônibus pegando fogo", seguranca: "Saia do ônibus e ligue 193." },
+  { tipo: "acidente", rotulo: "Acidente", seguranca: "Se houver feridos, ligue 192." },
+  { tipo: "quebrou", rotulo: "Ônibus quebrou" },
+  { tipo: "desvio", rotulo: "Mudou o trajeto" },
+  { tipo: "assedio", rotulo: "Assédio", seguranca: "Avise o motorista ou ligue 190." },
+  { tipo: "lotado", rotulo: "Muito cheio" },
+  { tipo: "outro", rotulo: "Outro" },
+];
+const EMERGENCIA = "Em perigo? Primeiro se proteja e ligue: 190 Polícia · 193 Bombeiros · 192 SAMU.";
+const NOVA_ROTA: Botao = { text: "Nova rota", callback_data: "n" };
 
 const chat = z.object({ id: z.number().int(), type: z.string() });
 const mensagem = z.object({
@@ -58,12 +73,21 @@ type Dependencias = {
   buscarOrigem: (nome: string) => Promise<{ id: string; nome: string } | undefined>;
   /** Stops the loading spinner on a tapped button (answerCallbackQuery). Optional: needs the bot token. */
   confirmarBotao?: (callbackId: string) => Promise<void>;
+  /** Saves a passenger report (same `relatos` table as the app). Optional: without it the menu says reports are offline. */
+  registrarRelato?: (relato: { tipo: TipoRelato; servico?: string; texto?: string }) => Promise<void>;
   /** Short-lived state per chat (telegram_conversas). Optional: without it only "Reply" answers are understood. */
   conversas?: Conversas;
 };
 
 /** What the bot already knows in a chat: where the person leaves from, or where they go. */
-export type EstadoConversa = { partida: string | null; nomePartida: string | null; destino: string | null; atualizadoEm: number };
+export type EstadoConversa = {
+  partida: string | null;
+  nomePartida: string | null;
+  destino: string | null;
+  /** Waiting for the description of an "Outro" report on this line ("" = line unknown). */
+  relatoLinha: string | null;
+  atualizadoEm: number;
+};
 export type Conversas = {
   ler(chatId: string): Promise<EstadoConversa | null>;
   gravar(chatId: string, estado: Omit<EstadoConversa, "atualizadoEm"> | null): Promise<void>;
@@ -91,8 +115,12 @@ function comandoDoBotao(dados: string | undefined) {
   return m ? `/ponto ${m[1]} ${m[2]}${m[3] ? ` ${m[3]}` : ""}` : null;
 }
 
+type Acao = { tipo: "nova" } | { tipo: "reportar"; linha: string } | { tipo: "categoria"; categoria: TipoRelato; linha: string };
+
 type Entrada = {
   texto: string;
+  /** Inline button other than a destination choice. */
+  acao?: Acao;
   localizacao?: { lat: number; lon: number };
   /** Text of the bot message the person replied to, if any. */
   respondendoA?: string;
@@ -117,9 +145,15 @@ export async function receberTelegram(req: Request, segredo: string | undefined,
 
   let entrada: Entrada;
   if (toque) {
-    const comando = comandoDoBotao(toque.data);
-    if (comando === null) return new Response(null, { status: 204 });
-    entrada = { texto: comando };
+    const dados = toque.data ?? "";
+    const comando = comandoDoBotao(dados);
+    const categoria = dados.match(/^c\|(\w+)\|(.*)$/);
+    if (comando) entrada = { texto: comando };
+    else if (dados === "n") entrada = { texto: "", acao: { tipo: "nova" } };
+    else if (dados.startsWith("r|")) entrada = { texto: "", acao: { tipo: "reportar", linha: dados.slice(2) } };
+    else if (categoria && CATEGORIAS.some((c) => c.tipo === categoria[1])) {
+      entrada = { texto: "", acao: { tipo: "categoria", categoria: categoria[1] as TipoRelato, linha: categoria[2] } };
+    } else return new Response(null, { status: 204 });
   } else {
     entrada = {
       texto: msg?.text?.trim() ?? "",
@@ -152,12 +186,38 @@ const partidaDaPergunta = (t?: string) =>
 
 async function responderTelegram(
   chatId: string,
-  { texto, localizacao, respondendoA }: Entrada,
+  { texto, localizacao, respondendoA, acao }: Entrada,
   deps: Dependencias,
 ): Promise<Resposta> {
   const salvo = await deps.conversas?.ler(chatId).catch(() => null);
   const estado = salvo && Date.now() - salvo.atualizadoEm < CONVERSA_VALIDA_MS ? salvo : null;
-  const gravar = (e: Omit<EstadoConversa, "atualizadoEm"> | null) => deps.conversas?.gravar(chatId, e).catch(() => {});
+  const gravar = (e: Partial<Omit<EstadoConversa, "atualizadoEm">> | null) =>
+    deps.conversas?.gravar(chatId, e && { partida: null, nomePartida: null, destino: null, relatoLinha: null, ...e }).catch(() => {});
+
+  if (acao?.tipo === "nova") {
+    await gravar(null);
+    return { texto: `Nova rota.\n${AJUDA.split("\n\n").slice(1).join("\n\n")}`, teclado: INICIO };
+  }
+  if (acao?.tipo === "reportar") {
+    return {
+      texto: `O que está acontecendo na viagem?\n${EMERGENCIA}`,
+      teclado: {
+        inline_keyboard: [0, 2, 4, 6].map((i) =>
+          CATEGORIAS.slice(i, i + 2).map((c) => ({ text: c.rotulo, callback_data: `c|${c.tipo}|${acao.linha}`.slice(0, MAX_CALLBACK) })),
+        ),
+      },
+    };
+  }
+  if (acao?.tipo === "categoria") {
+    if (acao.categoria === "outro") {
+      await gravar({ partida: estado?.partida ?? null, nomePartida: estado?.nomePartida ?? null, relatoLinha: acao.linha });
+      return {
+        texto: `${MARCA_RELATO}${acao.linha || "não informada"}:\nConte em poucas palavras o que aconteceu.`,
+        teclado: { force_reply: true, input_field_placeholder: "Ex.: o motorista não abriu a porta" },
+      };
+    }
+    return relatar(deps, acao.categoria, acao.linha);
+  }
   // A "Reply" to the bot's question wins; otherwise what the chat already told us.
   const destinoPendente = destinoDaPergunta(respondendoA) ?? (respondendoA ? undefined : (estado?.destino ?? undefined));
   const partidaPendente = partidaDaPergunta(respondendoA) ?? (respondendoA ? undefined : (estado?.partida ?? undefined));
@@ -189,6 +249,14 @@ async function responderTelegram(
   }
   if (texto.startsWith("/")) return { texto: AJUDA, teclado: INICIO };
 
+  // Description of an "Outro" report.
+  const relatoPorResposta = respondendoA?.split("\n").find((l) => l.startsWith(MARCA_RELATO));
+  if (relatoPorResposta || (!respondendoA && estado?.relatoLinha != null)) {
+    const linha = relatoPorResposta ? relatoPorResposta.slice(MARCA_RELATO.length).replace(/:$/, "").replace("não informada", "") : (estado?.relatoLinha ?? "");
+    await gravar({ partida: estado?.partida ?? null, nomePartida: estado?.nomePartida ?? null });
+    return relatar(deps, "outro", linha, texto);
+  }
+
   // "Da Praça Tiradentes para o Maracanã": both in one message, whatever was pending.
   const completo = texto.match(/^(?:de|da|do)\s+(.+?)\s+para\s+(.+)$/i);
   if (completo) {
@@ -216,6 +284,25 @@ async function responderTelegram(
   const destino = texto.replace(/^(quero\s+)?(ir|chegar)\s+(a|ao|à|para|pra|no|na)\s+/i, "").trim() || texto;
   await gravar({ partida: null, nomePartida: null, destino });
   return perguntarOrigem(destino);
+}
+
+async function relatar(deps: Dependencias, tipo: TipoRelato, linha: string, texto?: string): Promise<Resposta> {
+  const categoria = CATEGORIAS.find((c) => c.tipo === tipo);
+  const botoes: Teclado = { inline_keyboard: [[NOVA_ROTA, { text: "Reportar outro problema", callback_data: `r|${linha}`.slice(0, MAX_CALLBACK) }]] };
+  if (!deps.registrarRelato) return { texto: `Não consegui registrar o relato agora. ${EMERGENCIA}`, teclado: botoes };
+  try {
+    await deps.registrarRelato({ tipo, servico: linha || undefined, texto: texto?.slice(0, 280) });
+  } catch {
+    return { texto: `Não consegui registrar o relato agora. Tente de novo. ${EMERGENCIA}`, teclado: botoes };
+  }
+  return {
+    texto: [
+      `Relato registrado: ${categoria?.rotulo ?? "problema"}${linha ? ` na linha ${linha}` : ""}.`,
+      ...(categoria?.seguranca ? [categoria.seguranca] : []),
+      "Relato não é fato: o aviso só chega a outros passageiros depois que o operador da Prefeitura confirmar.",
+    ].join("\n"),
+    teclado: botoes,
+  };
 }
 
 function perguntarOrigem(destino: string, prefixo = ""): Resposta {
@@ -283,6 +370,11 @@ async function planejar(
       "",
       sugestao,
     ].join("\n"),
-    teclado: { inline_keyboard: [[{ text: "Abrir no app", url: APP }]] },
+    teclado: {
+      inline_keyboard: [
+        [{ text: "Abrir no app", url: APP }],
+        [NOVA_ROTA, { text: "Reportar problema", callback_data: `r|${rota.pernas.find((p) => p.tipo === "onibus")?.linha ?? ""}`.slice(0, MAX_CALLBACK) }],
+      ],
+    },
   };
 }
