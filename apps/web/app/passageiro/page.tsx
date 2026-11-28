@@ -3,7 +3,7 @@ import { AppPassageiro } from "./_components/app";
 import "./passageiro.css";
 
 export const metadata: Metadata = {
-  title: "Passageiro · Do Fundo do Poço",
+  title: "Rato de Ônibus",
   description: "Quando o próximo ônibus chega, o caminho até o destino e o que mudou no trajeto, no Rio.",
 };
 
