@@ -3,7 +3,7 @@
 import type { AlertaApi, RespostaRotas, RotaApi } from "@repo/shared";
 import type { Lugar } from "../_lib/api";
 import { useLinhas } from "../_lib/use-linhas";
-import { hora, minutos, preco, reais } from "../_lib/util";
+import { hora, minutos, precoDaRota, reais } from "../_lib/util";
 import { IcAPe, IcAviso, IcVoltar } from "./icones";
 import { Linha } from "./linha";
 import { Ouvir } from "./ouvir";
@@ -40,7 +40,7 @@ export function TelaOpcoes({
   const primeiro = melhor?.pernas.find((p) => p.tipo === "onibus");
   const fala = melhor && primeiro?.tipo === "onibus"
     ? `Melhor opção: ônibus ${melhor.pernas.filter((p) => p.tipo === "onibus").map((p) => (p.tipo === "onibus" ? p.linha : "")).join(" e depois ")}. ` +
-      `Chega às ${hora(base + melhor.totalS * 1000)}. Custa ${preco(melhor.embarques)} reais.`
+      `Chega às ${hora(base + melhor.totalS * 1000)}. Custa ${reais(precoDaRota(melhor))}.`
     : "Procurando opções de ônibus.";
 
   return (
@@ -67,8 +67,8 @@ export function TelaOpcoes({
         {opcoes.map((o) => (
           <Cartao key={o.rotulo} opcao={o} base={base} linhas={linhas} alertas={rotas?.alertas ?? []} onClick={() => onEscolher(o.rota)} />
         ))}
-        {opcoes.length > 0 && (
-          <p className="text-[12.5px] text-text-muted">Bilhete Único: a segunda passagem em até 3 h sai grátis.</p>
+        {opcoes.some((o) => o.rota.preco?.soBilheteUnico ?? true) && (
+          <p className="text-[12.5px] text-text-muted">Bilhete Único: a segunda passagem em até 3 h sai grátis. Não vale para linhas executivas.</p>
         )}
       </div>
     </div>
@@ -142,7 +142,10 @@ function Cartao({
       ))}
       <div className="flex flex-wrap justify-between gap-2 text-[13px] font-semibold text-text-muted">
         <span>{rota.baldeacoes === 0 ? "Direto, sem baldeação" : `${rota.baldeacoes} baldeação${rota.baldeacoes > 1 ? "ões" : ""}`}</span>
-        <b className="text-text">{reais(preco(rota.embarques))}</b>
+        <b className="text-text">
+          {rota.preco && !rota.preco.soBilheteUnico && <span className="mr-1.5 font-semibold text-text-muted">executivo</span>}
+          {reais(precoDaRota(rota))}
+        </b>
       </div>
     </button>
   );

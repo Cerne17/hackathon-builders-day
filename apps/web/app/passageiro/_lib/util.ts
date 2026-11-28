@@ -1,6 +1,8 @@
-/** Bilhete Único Carioca (GTFS fare BUC_*): R$ 5,00, one free transfer within 3 h. */
+/** Fallback only when the API sends no fare: Bilhete Único Carioca (GTFS BUC_*), R$ 5,00, one free transfer within 3 h. */
 export const TARIFA_BUC = 5;
 export const preco = (embarques: number) => TARIFA_BUC * Math.max(1, Math.ceil(embarques / 2));
+/** Route fare from the GTFS (issue #64), falling back to the Bilhete Único estimate. */
+export const precoDaRota = (r: { embarques: number; preco?: { reais: number } }) => r.preco?.reais ?? preco(r.embarques);
 export const reais = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /** GTFS stop names like "Geógrafo Milton Santos :: Linhas Municipais e via São Cristóvão" → the part before "::". */
