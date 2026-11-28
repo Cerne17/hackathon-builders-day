@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "decisoes_triagem_idx" ON "decisoes" USING btree ("triagem_id");

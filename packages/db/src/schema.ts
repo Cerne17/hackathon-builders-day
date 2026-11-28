@@ -91,7 +91,10 @@ export const decisoes = pgTable("decisoes", {
   operador: text("operador").notNull(),
   decididoEm: instant("decidido_em").notNull().defaultNow(),
   textoFinal: text("texto_final"),
-});
+}, (t) => [
+  // One human decision per triage: a double click cannot record two.
+  uniqueIndex("decisoes_triagem_idx").on(t.triagemId),
+]);
 
 /** One agent execution: what it was asked, which model ran, how it ended. */
 export const agentRuns = pgTable("agent_runs", {

@@ -45,12 +45,28 @@ export async function POST(req: Request, ctx: RouteContext<"/api/operador/incide
   // Accepting keeps the suggested text; rejecting publishes nothing.
   const textoFinal = c.decisao === "ajustou" ? c.textoFinal! : c.decisao === "aceitou" ? triagem.textoSugerido : null;
 
-  const [decisao] = await db
-    .insert(decisoes)
-    .values({ triagemId: triagem.id, decisaoHumana: c.decisao, operador, textoFinal })
-    .returning();
+  // Claim the incident atomically: of two requests at once (double click, two
+  // operators), only the first moves it to "decidido"; the other gets 409.
+  const [reivindicado] = await db
+    .update(incidentes)
+    .set({ status: "decidido" })
+    .where(and(eq(incidentes.id, id), sql`${incidentes.status} <> 'decidido'`))
+    .returning({ id: incidentes.id });
+  if (!reivindicado) return Response.json({ erro: "Este incidente já foi decidido." }, { status: 409 });
 
-  await db.update(incidentes).set({ status: "decidido" }).where(eq(incidentes.id, id));
+  let decisao: typeof decisoes.$inferSelect;
+  try {
+    [decisao] = await db
+      .insert(decisoes)
+      .values({ triagemId: triagem.id, decisaoHumana: c.decisao, operador, textoFinal })
+      .returning();
+  } catch (e) {
+    // Unique triagem_id (one decision per triage) or a write error: give the incident back.
+    await db.update(incidentes).set({ status: "triado" }).where(eq(incidentes.id, id));
+    const duplicada = String((e as { cause?: { code?: string } })?.cause?.code ?? (e as { code?: string })?.code) === "23505";
+    if (duplicada) return Response.json({ erro: "Esta triagem já foi decidida." }, { status: 409 });
+    throw e;
+  }
 
   if (triagem.runId) {
     const [ultimo] = await db
