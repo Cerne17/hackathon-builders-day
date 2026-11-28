@@ -4,7 +4,7 @@ import type { eventos, incidentes } from "@repo/db/schema";
 export type EventoAgrupavel = Pick<
   typeof eventos.$inferSelect,
   "idEvento" | "detectadoEm" | "tipo" | "servico" | "idVeiculo" | "stopId" | "confianca"
->;
+> & { escopoTrecho?: string | null };
 
 export type TipoEvento = EventoAgrupavel["tipo"];
 

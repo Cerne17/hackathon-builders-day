@@ -67,7 +67,7 @@ export function detectarAoVivo(
       });
     }
     for (const { posicao: p, vinculo } of c.leituras) {
-      if (!p.idVeiculo.startsWith(opts.fonte + ":") || !p.shapeId || !p.servico ||
+      if ((!p.idVeiculo.startsWith(opts.fonte + ":") && !p.idVeiculo.startsWith("smtr:" + opts.fonte + ":")) || !p.shapeId || !p.servico ||
           p.registradoEm > c.recebidaEm || p.recebidoEm > c.recebidaEm || p.recebidoEm < p.registradoEm) continue;
       const tr = opts.gtfs.tracados.get(p.shapeId);
       if (tr?.servico !== p.servico || vinculo === "sem_vinculo") continue;

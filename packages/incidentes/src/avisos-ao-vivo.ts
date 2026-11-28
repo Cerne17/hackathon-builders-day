@@ -1,4 +1,5 @@
 type Modal = "onibus" | "brt";
+export const VIGENCIA_AVISO_AO_VIVO_MS = 60 * 60_000;
 
 /** Only an operator decision creates an eligible publication. All times are UTC milliseconds. */
 export type AvisoAoVivo = {

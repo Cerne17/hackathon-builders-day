@@ -36,7 +36,7 @@ export type ResultadoRotas = {
  */
 export async function planejarRotas(
   db: Db,
-  { de, para, T, fonte, k }: { de: Lugar; para: Lugar; T: number; fonte: Fonte; k?: number },
+  { de, para, T, fonte, gtfsVersao, k }: { de: Lugar; para: Lugar; T: number; fonte: Fonte; gtfsVersao?: string | null; k?: number },
 ): Promise<ResultadoRotas | null> {
   const g = await carregarGrafo(db, horaLocal(T));
   const origem = coordenada(g, de);
@@ -83,7 +83,7 @@ export async function planejarRotas(
         stopIds.add(p.paradas.at(-1)!.stopId);
       }
   const alertas =
-    servicos.size || stopIds.size ? await alertasPublicados(db, { fonte, servicos: [...servicos], stopIds: [...stopIds], T }) : [];
+    servicos.size || stopIds.size ? await alertasPublicados(db, { fonte, gtfsVersao, servicos: [...servicos], stopIds: [...stopIds], T }) : [];
   return { maisRapida: comPreco(r.maisRapida), menosBaldeacoes: comPreco(r.menosBaldeacoes), alertas };
 }
 

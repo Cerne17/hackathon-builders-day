@@ -15,6 +15,10 @@ type Triagem = typeof triagens.$inferSelect;
 type Decisao = typeof decisoes.$inferSelect;
 
 const d = (s: string) => new Date(s);
+const demonstracao = {
+  fonte: "demonstracao" as const, modalSmtr: null, gtfsVersao: null, routeIdSmtr: null,
+  avisoRetiradoEm: null, avisoRetiradoPor: null,
+};
 
 // The three example rows of the official templates, as they would sit in the DB.
 const evs: Evento[] = [
@@ -30,7 +34,7 @@ const evs: Evento[] = [
     confianca: 0.55,
     modeloDetector: "distancia-ao-shape-v2",
     idIncidente: null,
-  fonte: "demonstracao",
+    ...demonstracao,
   },
   {
     idEvento: "ev-0001",
@@ -44,7 +48,7 @@ const evs: Evento[] = [
     confianca: 0.72,
     modeloDetector: "regra-intervalo-v1",
     idIncidente: null,
-  fonte: "demonstracao",
+    ...demonstracao,
   },
   {
     idEvento: "ev-0002",
@@ -58,7 +62,7 @@ const evs: Evento[] = [
     confianca: 0.81,
     modeloDetector: "regra-intervalo-v1",
     idIncidente: null,
-  fonte: "demonstracao",
+    ...demonstracao,
   },
 ];
 

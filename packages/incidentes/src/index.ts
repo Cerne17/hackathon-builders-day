@@ -5,6 +5,7 @@ export {
   type OpcoesAgrupamento,
   agruparEventos,
   janelasSeTocam,
+  localDoTrecho,
   resumirIncidente,
   trechoDoEvento,
 } from "./agrupar";
@@ -27,7 +28,7 @@ export {
   linhasDecisoes,
 } from "./exportar";
 export { type Concordancia, concordancia, publicaAviso } from "./concordancia";
-export { type AvisoAoVivo, avisosAoVivoPublicos } from "./avisos-ao-vivo";
+export { type AvisoAoVivo, avisosAoVivoPublicos, VIGENCIA_AVISO_AO_VIVO_MS } from "./avisos-ao-vivo";
 export { filaNoInstante, repositorioNoInstante } from "./instante";
 export {
   FRACAO_CRONICA,

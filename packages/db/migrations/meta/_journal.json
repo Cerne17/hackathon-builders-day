@@ -92,6 +92,13 @@
       "when": 1795895886541,
       "tag": "0012_telegram_conversas",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795896598160,
+      "tag": "0013_smtr_incidentes",
+      "breakpoints": true
     }
   ]
 }

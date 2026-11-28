@@ -14,9 +14,12 @@ export interface OpcoesAgrupamento {
  * otherwise the line itself (`servico:<x>`), since without a stop the only
  * safe link between two events is the line they belong to.
  */
-export function trechoDoEvento(e: Pick<EventoAgrupavel, "stopId" | "servico">): string {
-  return e.stopId ? e.stopId : `servico:${e.servico}`;
+export function trechoDoEvento(e: Pick<EventoAgrupavel, "stopId" | "servico" | "escopoTrecho">): string {
+  const local = e.stopId || `servico:${e.servico}`;
+  return e.escopoTrecho ? `${e.escopoTrecho}/${local}` : local;
 }
+
+export const localDoTrecho = (trecho: string) => trecho.startsWith("smtr/") ? trecho.split("/").slice(4).join("/") : trecho;
 
 /** Builds the draft fields of an incident from its events (assumed non-empty, one trecho). */
 export function resumirIncidente(trecho: string, evs: EventoAgrupavel[]): RascunhoIncidente {

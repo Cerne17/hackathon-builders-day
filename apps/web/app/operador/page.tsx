@@ -1,5 +1,5 @@
 import { createDb, gtfsStops, inArray } from "@repo/db";
-import { type EstadoAgente, agentesPorLinha, eventoRepresentativo } from "@repo/incidentes";
+import { type EstadoAgente, agentesPorLinha, eventoRepresentativo, localDoTrecho, VIGENCIA_AVISO_AO_VIVO_MS } from "@repo/incidentes";
 import { headers } from "next/headers";
 import { forbidden, redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -31,7 +31,7 @@ async function Painel() {
     relatosParaOperador(db, contexto),
   ]);
   // `trecho` is a stop_id (or a shape_id when the event has no stop): show the stop's name.
-  const trechos = [...new Set(cartoes.map((c) => c.trecho))];
+  const trechos = [...new Set(cartoes.map((c) => localDoTrecho(c.trecho)))];
   const nomes = new Map(
     trechos.length
       ? (await db.select({ id: gtfsStops.stopId, nome: gtfsStops.stopName }).from(gtfsStops).where(inArray(gtfsStops.stopId, trechos))).map(
@@ -42,8 +42,14 @@ async function Painel() {
   // Plain JSON for the client component: dates as ISO strings.
   const incidentes: IncidenteFila[] = cartoes.map((c) => ({
     id: c.id,
-    trecho: c.trecho,
-    local: nomes.get(c.trecho) ?? null,
+    trecho: localDoTrecho(c.trecho),
+    local: nomes.get(localDoTrecho(c.trecho)) ?? null,
+    avisoAoVivo: contexto.fonte === "ao_vivo" && c.triagem?.decisao?.textoFinal &&
+      c.eventos.some((e) => e.idEvento === c.triagem?.idEvento && e.gtfsVersao === contexto.gtfsVersao)
+      ? c.eventos.some((e) => e.idEvento === c.triagem?.idEvento && e.avisoRetiradoEm)
+        ? "retirado"
+        : contexto.instante >= c.triagem.decisao.decididoEm.getTime() + VIGENCIA_AVISO_AO_VIVO_MS ? "expirado" : "vigente"
+      : null,
     janelaInicio: c.janelaInicio.toISOString(),
     janelaFim: c.janelaFim.toISOString(),
     tipoPrincipal: c.tipoPrincipal,
