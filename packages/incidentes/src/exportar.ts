@@ -150,6 +150,28 @@ export function ordenarEventos(evs: Evento[]): Evento[] {
   );
 }
 
+/** Not part of the event's templates: actions the operator took beyond the decision. */
+export const COLUNAS_ACOES = ["id_evento", "decidido_em", "operador", "decisao_humana", "acao"] as const;
+
+/**
+ * `acoes-operador.csv`: one row per human decision that also notified the bus
+ * company (simulated, ADR 0006 row 8). Kept out of `decisoes.csv`, which must
+ * match `modelo-decisoes.csv` byte for byte.
+ */
+export function linhasAcoes(tris: Triagem[], decs: Decisao[], notificadas: ReadonlySet<string>) {
+  const porId = new Map(tris.map((t) => [t.id, t]));
+  return decs
+    .filter((d) => notificadas.has(d.triagemId) && porId.has(d.triagemId))
+    .sort((a, b) => a.decididoEm.getTime() - b.decididoEm.getTime())
+    .map((d) => ({
+      id_evento: porId.get(d.triagemId)!.idEvento,
+      decidido_em: isoUtc(d.decididoEm),
+      operador: d.operador,
+      decisao_humana: d.decisaoHumana,
+      acao: "notificou_operadora",
+    }));
+}
+
 /** Both delivery files from the three tables, ready to write. */
 export function gerarEntregas(evs: Evento[], tris: Triagem[], decs: Decisao[]) {
   return {

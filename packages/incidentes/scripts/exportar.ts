@@ -7,8 +7,8 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { createDb, decisoes, eventos, triagens } from "@repo/db";
-import { gerarEntregas } from "../src/exportar";
+import { createDb, decisoes, eventos, sql, triagens } from "@repo/db";
+import { COLUNAS_ACOES, gerarCsv, gerarEntregas, linhasAcoes } from "../src/exportar";
 
 async function main() {
   if (!process.env.DATABASE_URL) {
@@ -25,15 +25,28 @@ async function main() {
     db.select().from(decisoes),
   ]);
 
+  // The decision route records "notify the bus company" in the triage run's
+  // human step (agent_steps), not in `decisoes`.
+  const notificadas = new Set(
+    (
+      await db.execute(sql`
+        select distinct t.id from agent_steps s join triagens t on t.run_id = s.run_id
+        where s.kind = 'human' and jsonb_typeof(s.payload->'notificacaoOperadora') = 'object'`)
+    ).rows.map((r) => (r as { id: string }).id),
+  );
+
   const { eventosCsv, decisoesCsv } = gerarEntregas(evs, tris, decs);
+  const acoesCsv = gerarCsv(COLUNAS_ACOES, linhasAcoes(tris, decs, notificadas));
   const dir = fileURLToPath(new URL("../../../entregas/", import.meta.url));
   mkdirSync(dir, { recursive: true });
   writeFileSync(`${dir}eventos.csv`, eventosCsv);
   writeFileSync(`${dir}decisoes.csv`, decisoesCsv);
+  writeFileSync(`${dir}acoes-operador.csv`, acoesCsv);
 
   const linhas = (s: string) => s.trimEnd().split("\n").length - 1;
   console.log(`entregas/eventos.csv: ${linhas(eventosCsv)} eventos`);
   console.log(`entregas/decisoes.csv: ${linhas(decisoesCsv)} decisões`);
+  console.log(`entregas/acoes-operador.csv: ${linhas(acoesCsv)} ações além da decisão`);
 }
 
 main().catch((e) => {
