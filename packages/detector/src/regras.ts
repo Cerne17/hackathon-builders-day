@@ -198,7 +198,10 @@ export function regraDesvio(
       (ctx.ultimaNoTracado != null
         ? `último registro no traçado às ${horaZ(ctx.ultimaNoTracado)}`
         : "nenhum registro no traçado antes disso na janela") +
-      `; outro traçado da linha mais próximo a ${km(ctx.distanciaOutroTracadoM)}.`,
+      // The line may have a single shape: then there is no other one to compare.
+      (Number.isFinite(ctx.distanciaOutroTracadoM)
+        ? `; outro traçado da linha mais próximo a ${km(ctx.distanciaOutroTracadoM)}.`
+        : "; a linha não tem outro traçado no GTFS."),
     confianca: arred(limitar(confianca, 0.3, 0.8)),
     modeloDetector: "distancia-ao-shape-v1",
     chave: `desvio|${idVeiculo}|${primeira.t}`,
