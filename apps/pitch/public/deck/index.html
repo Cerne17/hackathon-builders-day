@@ -205,7 +205,8 @@ table.cmp td:first-child{font-weight:600}
 }
 .pessoa img{width:150px;height:150px;border-radius:50%;object-fit:cover;display:block;margin-bottom:12px;border:4px solid var(--esmeralda)}
 .pessoa h3{margin:0 0 4px}.pessoa p{margin:0 0 4px}
-.video-bot{height:560px;width:auto;border-radius:24px;border:6px solid var(--profundo);background:var(--profundo);flex:none}
+.print-bot{width:100%;height:auto;border-radius:16px;border:4px solid var(--profundo);display:block}
+.video-demo{width:100%;max-height:520px;border-radius:24px;background:var(--profundo);display:block}
 </style>
 </head>
 <body data-event="1565 X TAICOR · Builder's Day Rio" data-topic="Monitor Inteligente da Mobilidade">
@@ -325,6 +326,17 @@ Gancho: 'Vamos ver rodando.'">
   <p class="src">Ferramentas só leem. Saída validada por schema. Cada passo e cada decisão humana ficam no rastro.</p>
 </section>
 
+<!-- VÍDEO DEMO -->
+<section class="slide" data-min="1" data-title="Vídeo demo"
+  data-notes="Dar play. Se a internet ou o projetor falharem, este vídeo é o plano B da demo ao vivo.
+Fala por cima: 'Passageiro escolhe o destino, vê o ônibus real no mapa com a previsão. No CCO, o agente investiga, a Triagem recomenda, o operador aprova, e o aviso aparece no ponto.'
+Gancho: 'Agora ao vivo.'">
+  <p class="eb"><b>03</b> / Demo</p>
+  <div class="fill" style="display:flex;align-items:center;justify-content:center;margin-top:8px">
+    <video class="video-demo" src="/deck/media/monitor-da-mobilidade.mp4" poster="/deck/media/capa.jpg" controls preload="metadata" playsinline aria-label="Vídeo demo do Monitor da Mobilidade: passageiro, agentes e operador"></video>
+  </div>
+</section>
+
 <!-- 8 · DEMO AO VIVO -->
 <section class="slide" data-min="1.6" data-title="Demo ao vivo"
   data-notes="Trocar para a aba do produto (1565.cerne.pro). Replay do sábado A, relógio simulado.
@@ -414,12 +426,15 @@ Gancho: 'E o caminho para chegar lá.'">
 <!-- 12 · PRÓXIMOS PASSOS -->
 <!-- TELEGRAM -->
 <section class="slide" data-min="0.4" data-title="Também no Telegram"
-  data-notes="Deixar o vídeo rodar. Fala: 'O mesmo assistente funciona no Telegram, sem instalar nada.'
+  data-notes="Fala: 'O mesmo assistente funciona no Telegram, sem instalar nada.'
 'A pessoa manda a localização e o destino. Se o nome é ambíguo, como Ilha do Governador, o bot pergunta qual. E devolve a rota com um mapa: A é a partida, B a chegada, linha cheia é ônibus, pontilhada é caminhada.'
 Gancho: 'E o próximo passo desse canal é o WhatsApp.'">
   <p class="eb"><b>03</b> / Fluxo agêntico no chat</p>
   <div class="row fill" style="align-items:center;gap:48px">
-    <video class="video-bot" src="/deck/midia/telegram-bot.mp4" autoplay muted loop playsinline controls aria-label="Demonstração do bot do Telegram planejando uma rota até a Ilha do Governador"></video>
+    <div class="col" style="flex:none;gap:12px;width:330px">
+      <img class="print-bot" src="/deck/midia/telegram-mapa.jpg" alt="Bot do Telegram enviando o mapa da rota, com partida A, chegada B e linhas 161 e 328">
+      <img class="print-bot" src="/deck/midia/telegram-destino.jpg" alt="Bot do Telegram perguntando qual Ilha do Governador, com botões de destino">
+    </div>
     <div class="col" style="flex:1;gap:16px">
       <h2 class="t">O mesmo assistente, no Telegram</h2>
       <ul class="pts">
