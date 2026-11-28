@@ -65,9 +65,11 @@ e [ADR 0010](../../docs/adr/0010-contexto-de-operacao.md).
 ## Bot do Telegram
 
 O bot recebe pedidos de trajeto em conversas privadas e usa o mesmo planejador,
-relógio de demonstração e avisos do app. Envie `Quero ir ao Maracanã` para
-partir da Central do Brasil, ou `Da Praça Tiradentes para o Maracanã até 11:30`
-para indicar uma origem e um horário-limite.
+relógio de demonstração e avisos do app. Ele não assume a partida: com só o
+destino (`Quero ir ao Maracanã`) pergunta de onde a pessoa vai sair; com a
+localização compartilhada pergunta o destino. `Da Praça Tiradentes para o
+Maracanã até 11:30` resolve tudo numa mensagem. As perguntas usam a resposta
+do Telegram (`reply_to_message`), então o servidor não guarda estado da conversa.
 
 1. Crie o bot no [BotFather](https://t.me/BotFather) e guarde o token como
    `TELEGRAM_BOT_TOKEN` no ambiente local usado para registrar o webhook.
