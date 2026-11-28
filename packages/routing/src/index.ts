@@ -24,3 +24,4 @@ export {
   rotear,
   tempoAPeS,
 } from "./rotear";
+export { type PrecoPerna, type PrecoRota, TARIFA_PADRAO, precoDaRota, tarifaDaLinha } from "./tarifas";
