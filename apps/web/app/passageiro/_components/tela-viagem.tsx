@@ -6,12 +6,11 @@ import { buscarChegadas, buscarLinha } from "../_lib/api";
 import { localizarOnibusEmbarcado } from "@/lib/onibus-embarcado";
 import { Avisos } from "@/components/avisos";
 import { usePolling, useProximasPernas } from "../_lib/use-linhas";
+import { fecharAvisos, mostrarAviso, permitirAvisos } from "../_lib/avisos";
 import { distanciaM, hora, nomeCurto, trechoDaLinha } from "../_lib/util";
 import { IcAviso, IcCheck, IcSino } from "./icones";
 import { Linha } from "./linha";
 import { Mapa } from "./mapa";
-import ratoEmbarcado from "@repo/brand/rato-de-onibus/roxo/embarcado.png";
-import Image from "next/image";
 import { Ouvir } from "./ouvir";
 import { GavetaRelato } from "./relato";
 
@@ -43,6 +42,7 @@ export function TelaViagem({
   const { dado: chegadas } = usePolling(lerChegadas, POLL_MS);
   const { dado: linha } = usePolling(lerLinha, POLL_MS);
   const [notificar, setNotificar] = useState(false);
+  const [avisoErro, setAvisoErro] = useState<string | null>(null);
   const [relatando, setRelatando] = useState(false);
   const vibrou = useRef(false);
 
@@ -93,16 +93,36 @@ export function TelaViagem({
 
   // Web version of the lock-screen widget: one notification, replaced on every update.
   useEffect(() => {
-    if (!acompanhamento || !notificar || typeof Notification === "undefined" || Notification.permission !== "granted") return;
-    try {
-      const aviso = new Notification(`${perna.linha} · ${chegou ? "desça agora" : `desça em ${restantes} pontos`}`, {
-        body: `${nomeCurto(destino.nome)} · ${min} min`,
-        tag: "viagem",
-        silent: true,
-      });
-      return () => aviso.close();
-    } catch {}
+    if (!notificar) return;
+    if (acompanhamento) {
+      void mostrarAviso(
+        `${perna.linha} · ${chegou ? "desça agora" : `desça em ${restantes} pontos`}`,
+        `${nomeCurto(destino.nome)} · ${min} min`,
+      );
+    } else {
+      void mostrarAviso(`${perna.linha} · viagem para ${nomeCurto(destino.nome)}`, "Toque em Cheguei quando descer.");
+    }
   }, [acompanhamento, notificar, restantes, min, chegou, perna.linha, destino.nome]);
+
+  async function alternarAvisos() {
+    setAvisoErro(null);
+    if (notificar) {
+      setNotificar(false);
+      void fecharAvisos();
+      return;
+    }
+    const estado = await permitirAvisos();
+    if (estado === "sem-suporte") {
+      setAvisoErro("Este navegador não mostra avisos. No iPhone, adicione o site à Tela de Início.");
+      return;
+    }
+    if (estado === "negado") {
+      setAvisoErro("Os avisos estão bloqueados. Libere nas configurações do navegador para este site.");
+      return;
+    }
+    setNotificar(true);
+    void mostrarAviso("Avisos ligados", `${perna.linha} · avisamos sua descida em ${nomeCurto(destino.nome)}.`);
+  }
 
   const instrucao = !idVeiculo
     ? "Ônibus não identificado"
@@ -191,40 +211,35 @@ export function TelaViagem({
             <time className="font-mono text-[12.5px] text-text-muted">{base && min !== null ? hora(base + min * 60_000) : ""}</time>
           </div>
         </div>
-        <Image
-          src={ratoEmbarcado}
-          alt=""
-          aria-hidden
-          className="mx-auto mt-auto h-auto max-h-28 w-auto rounded-lg"
-        />
+        <button type="button" onClick={onDesceu} className="btn-cta mt-auto flex min-h-14 w-full items-center justify-center gap-2 text-base">
+          <IcCheck className="size-5" />
+          {temBaldeacao ? "Desci para a baldeação" : "Cheguei"}
+        </button>
+        <button
+          type="button"
+          aria-pressed={notificar}
+          onClick={alternarAvisos}
+          className="flex items-center justify-between gap-3 rounded-md border border-surface-2 bg-ink px-4 py-3 text-left"
+        >
+          <span className="flex items-center gap-2.5">
+            <IcSino className="size-5 shrink-0" />
+            <span>
+              <b className="block text-sm font-extrabold">Avisar fora do app</b>
+              <span className="text-xs text-text-muted">{notificar ? "Ligado: avisamos sua descida" : "Receba a descida com o celular no bolso"}</span>
+            </span>
+          </span>
+          <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${notificar ? "bg-esmeralda" : "bg-surface-2"}`}>
+            <span className={`absolute top-[3px] size-[22px] rounded-full bg-surface transition-[left] ${notificar ? "left-[23px]" : "left-[3px]"}`} />
+          </span>
+        </button>
+        {avisoErro && <p className="text-xs font-semibold text-alerta">{avisoErro}</p>}
         <button
           type="button"
           onClick={() => setRelatando(true)}
-          className="flex min-h-12 items-center justify-center gap-2 rounded-md border border-surface-2 bg-ink text-sm font-extrabold"
+          className="flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-surface-2 bg-surface text-[15px] font-extrabold"
         >
-          <IcAviso className="size-[17px] text-alerta" /> Reportar problema
+          <IcAviso className="size-5 text-alerta" /> Reportar problema
         </button>
-        <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            aria-pressed={notificar}
-            disabled={!acompanhamento}
-            onClick={async () => {
-              if (!notificar && typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission().catch(() => {});
-              setNotificar((v) => !v);
-            }}
-            className="flex items-center gap-2 text-[13px] font-bold"
-          >
-            <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${notificar ? "bg-esmeralda" : "bg-surface-2"}`}>
-              <span className={`absolute top-[3px] size-[18px] rounded-full bg-surface transition-[left] ${notificar ? "left-[19px]" : "left-[3px]"}`} />
-            </span>
-            <IcSino className="size-4" /> Avisar fora do app
-          </button>
-          <button type="button" onClick={onDesceu} className={`flex items-center gap-1.5 rounded-md px-3.5 py-2.5 text-sm font-extrabold ${chegou ? "bg-esmeralda text-on-esmeralda" : "text-verde"}`}>
-            <IcCheck className="size-4" />
-            {temBaldeacao ? "Desci para a baldeação" : "Cheguei"}
-          </button>
-        </div>
       </div>
       {relatando && (
         <GavetaRelato
