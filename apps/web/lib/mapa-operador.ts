@@ -52,8 +52,8 @@ export async function camadasDoMapa(db: Db, contexto: ContextoOperacao) {
     redeEta(db),
     trilhasRecentes(db, "todos", contexto),
     intervalos(db, T),
-    leituraPosicoes(db).frota(contexto).then(ps => ps.map(p => ({ idVeiculo: p.idVeiculo, servico: p.servico,
-      shapeId: p.shapeId, lat: p.latitude, lon: p.longitude, idadeS: p.idadeS }))),
+    leituraPosicoes(db).frota(contexto).then(ps => ps.filter(p => fonte !== "ao_vivo" || p.idadeS <= 600).map(p => ({ idVeiculo: p.idVeiculo, servico: p.servico,
+      modal: p.modal ?? "onibus", registradoEm: p.registradoEm.toISOString(), shapeId: p.shapeId, lat: p.latitude, lon: p.longitude, idadeS: p.idadeS }))),
     db
       .select({
         id: incidentes.id,
@@ -163,7 +163,7 @@ export async function camadasDoMapa(db: Db, contexto: ContextoOperacao) {
   return {
     fonte,
     instante: new Date(T).toISOString(),
-    veiculos: frota.map((v) => ({ ...v, shapeId: vincular(v, tracadosFrota).shapeId, gpsMudo: v.idadeS > GPS_MUDO_S })),
+    veiculos: frota.map((v) => ({ ...vincular(v, tracadosFrota), gpsMudo: v.idadeS > (fonte === "ao_vivo" ? 120 : GPS_MUDO_S) })),
     lentos,
     faltaServico,
     incidentes: incidentesNoMapa.sort((a, b) => b.prioridade - a.prioridade),

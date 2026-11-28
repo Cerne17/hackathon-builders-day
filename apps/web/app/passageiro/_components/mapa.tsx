@@ -12,7 +12,7 @@ const ESTILO = "https://tiles.openfreemap.org/styles/liberty";
 const CENTRO: [number, number] = [-43.1909, -22.9035];
 
 export type Ponto = { lat: number; lon: number };
-export type OnibusNoMapa = Ponto & { id: string; destaque?: boolean; mudo?: boolean };
+export type OnibusNoMapa = Ponto & { id: string; rotulo?: string; destaque?: boolean; mudo?: boolean };
 
 export type PropsMapa = {
   /** [lon, lat] polyline of the line being followed. */
@@ -28,6 +28,8 @@ export type PropsMapa = {
   cor?: string | null;
   onibus?: OnibusNoMapa[];
   numeroLinha?: string;
+  /** Live GPS stays at its last measured position. */
+  semAnimacao?: boolean;
   paradas?: Ponto[];
   embarque?: Ponto & { nome: string };
   desembarque?: Ponto & { nome: string };
@@ -281,8 +283,16 @@ export function Mapa(p: PropsMapa) {
       if (!mk) {
         mk = new maplibregl.Marker({ element: elOnibus(p.numeroLinha ?? "", cor) }).setLngLat([o.lon, o.lat]).addTo(m);
         onibus.current.set(o.id, mk);
-      } else moverSuave(mk, o);
+      } else if (p.semAnimacao) mk.setLngLat([o.lon, o.lat]);
+      else moverSuave(mk, o);
       const el = mk.getElement();
+      if (o.rotulo) {
+        el.setAttribute("aria-label", o.rotulo);
+        el.title = o.rotulo;
+        const popup = mk.getPopup();
+        if (popup) popup.setText(o.rotulo);
+        else mk.setPopup(new maplibregl.Popup().setText(o.rotulo));
+      }
       el.classList.toggle("destaque", !!o.destaque);
       el.classList.toggle("mudo", !!o.mudo);
       el.style.zIndex = o.destaque ? "3" : "1";
@@ -291,7 +301,7 @@ export function Mapa(p: PropsMapa) {
       mk.remove();
       onibus.current.delete(id);
     }
-  }, [pronto, p.onibus, p.numeroLinha, cor]);
+  }, [pronto, p.onibus, p.numeroLinha, p.semAnimacao, cor]);
 
   // Framing: fit once to what matters, then follow the bus gently.
   useEffect(() => {
