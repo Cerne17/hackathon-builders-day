@@ -21,6 +21,7 @@ import { type PontoTracado, faixaLocal, projetar } from "@repo/eta";
 import { minutoDoInstante } from "@repo/gps";
 import { GPS_MUDO_S } from "@repo/shared";
 import { horaLocal, redeEta, trilhasRecentes } from "./passageiro";
+import { tracadosDosVeiculos, vincular } from "./vinculo";
 
 /** Segments drawn as slow from this observed ÷ typical ratio. */
 export const RAZAO_LENTO = 1.3;
@@ -76,6 +77,8 @@ export async function camadasDoMapa(db: Db, T: number) {
       .where(and(inArray(incidentes.status, ["aberto", "triado"]), lte(incidentes.janelaInicio, new Date(T)))),
   ]);
   const faixa = faixaLocal(T);
+  // The map animates each bus along its shape: a wrong link draws it on another line (#142).
+  const tracadosFrota = await tracadosDosVeiculos(db, frota.map((v) => v.shapeId));
 
   // Project each vehicle's recent track on its shape, following loops forward.
   const porShape = new Map<string, { idVeiculo: string; posicoes: { t: number; distM: number }[] }[]>();
@@ -166,7 +169,7 @@ export async function camadasDoMapa(db: Db, T: number) {
 
   return {
     instante: new Date(T).toISOString(),
-    veiculos: frota.map((v) => ({ ...v, gpsMudo: v.idadeS > GPS_MUDO_S })),
+    veiculos: frota.map((v) => ({ ...v, shapeId: vincular(v, tracadosFrota).shapeId, gpsMudo: v.idadeS > GPS_MUDO_S })),
     lentos,
     faltaServico,
     incidentes: incidentesNoMapa.sort((a, b) => b.prioridade - a.prioridade),
