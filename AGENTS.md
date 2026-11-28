@@ -31,6 +31,7 @@ apps/
   api/        # Next.js backend (Route Handlers under app/api/*)
 packages/
   brand/      # Design system "Ascensão": tokens.css, logos, guidelines
+  agent/      # AI agents (AI SDK + AI Gateway): tools, models, trace (ADR 0003)
   db/         # Drizzle schema, migrations and Neon client (ADR 0002)
   shared/     # Shared types, schemas, utils used by web + api
 data/         # Event dataset, gitignored; `pnpm data:fetch` (ADR 0004)
@@ -68,6 +69,8 @@ pnpm install                 # install all workspaces
 pnpm dev                     # run all apps
 pnpm --filter web dev        # run one app (web :3000, pitch :3001)
 pnpm lint && pnpm build      # must pass before opening a PR
+pnpm test                    # unit tests; agents run on a scripted mock model, free
+pnpm test:live               # one real triage through AI Gateway (costs ~US$ 0.005)
 pnpm data:fetch              # download + verify the event dataset into data/
 pnpm db:generate             # after editing packages/db/src/schema.ts
 pnpm db:migrate              # apply migrations to Neon
@@ -75,6 +78,11 @@ pnpm db:migrate              # apply migrations to Neon
 
 Local env: `cd apps/web && vercel env pull .env.local` (Neon credentials).
 Never edit the database by hand; change `schema.ts` and commit the migration.
+
+Agents: every agent lives in `packages/agent`, takes its data source and trace
+as parameters (no hidden globals), and gets a mock-model unit test. Tools are
+read-only; writes happen in app code after the output is validated. Model IDs
+come from `MODELS` in `packages/agent/src/models.ts`, never inline strings.
 
 ## Branches
 
@@ -99,7 +107,7 @@ Follow [Conventional Commits](https://www.conventionalcommits.org/):
 ```
 
 - **type**: `feat`, `fix`, `refactor`, `perf`, `style`, `test`, `docs`, `build`, `ci`, `chore`, `revert`
-- **scope** (optional): `web`, `pitch`, `brand`, `db`, `api`, `shared`, `deps`, `config`
+- **scope** (optional): `web`, `pitch`, `brand`, `db`, `agent`, `api`, `shared`, `deps`, `config`
 - **description**: imperative, lowercase, no period, ≤ 72 chars
 - Breaking change: add `!` after type/scope (`feat(api)!: ...`) and a `BREAKING CHANGE:` footer
 

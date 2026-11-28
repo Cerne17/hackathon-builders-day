@@ -7,7 +7,9 @@
     "lint": "pnpm -r lint",
     "data:fetch": "./scripts/fetch-event-data.sh",
     "db:generate": "pnpm --filter @repo/db db:generate",
-    "db:migrate": "pnpm --filter @repo/db db:migrate"
+    "db:migrate": "pnpm --filter @repo/db db:migrate",
+    "test": "pnpm -r --if-present test",
+    "test:live": "pnpm --filter @repo/agent test:live"
   },
   "packageManager": "pnpm@11.19.0"
 }

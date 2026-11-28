@@ -1,6 +1,6 @@
 # 0003. Agente com AI SDK, ferramentas tipadas e humano no laço
 
-**Status:** aceita · 28/11/2026 — provedor do modelo em aberto
+**Status:** aceita · 28/11/2026
 
 ## Contexto
 O produto final precisa **obrigatoriamente** de um agente de IA. A rubrica
@@ -23,12 +23,27 @@ ajustando, e a decisão registrada.
 - **Dois modelos:** detector (regras + modelo A) e triagem (modelo B de outro
   fornecedor). O modelo usado é gravado em cada linha (`modelo_detector`, `modelo_triagem`).
 
-## Provedor do modelo (a decidir)
-| Opção | Prós | Contras |
+## Provedor do modelo: Vercel AI Gateway
+Uma credencial (OIDC no Vercel, `VERCEL_OIDC_TOKEN` local via `vercel env pull`),
+vários fornecedores pela mesma API, failover e logs/custo no painel. Free tier do
+time: US$ 5/mês, modelos testados em 28/11:
+
+| Papel | Modelo | Por baixo |
 | --- | --- | --- |
-| AI Gateway (recomendado) | Uma credencial (OIDC no Vercel), Groq/Gemini/outros pela mesma API, failover, logs e custo no painel; facilita "modelo diferente" na triagem | Cobra tokens a preço de tabela (sem markup); créditos grátis exigem cartão no time |
-| Groq direto | Muito rápido, free tier | Um fornecedor; outra chave para o 2º modelo |
-| Google AI Studio direto | Gemini, contexto longo, free tier | Idem |
+| Detector (texto do evento) | `openai/gpt-oss-120b` | Groq, Cerebras, Bedrock… |
+| Triagem (nível 3) | `google/gemini-2.5-flash` | Google AI / Vertex |
+| Reserva (failover do Gateway) | `meta/llama-4-scout` | Bedrock, DeepInfra |
+
+Definidos em `packages/agent/src/models.ts`, sobrescrevíveis por env
+(`AI_MODEL_DETECTOR`, `AI_MODEL_TRIAGEM`, `AI_MODEL_RESERVA`). Uma triagem real
+custou ~US$ 0,0045 (~1.100 triagens com o crédito grátis). Riscos: crédito zerado
+(402) e limite por modelo do free tier (429), mitigados por retry do SDK e modelo
+de reserva; comprar crédito antes da entrega remove o limite.
+
+## Testes
+- **Unitários (padrão, grátis):** `pnpm test`. Modelo roteirizado (`MockLanguageModelV4`)
+  + dados em memória: testam ferramentas chamadas, validação da saída e rastro, sem rede.
+- **Fumaça com modelo real (opt-in):** `pnpm test:live`. Uma triagem pelo Gateway.
 
 ## Consequências
 - O agente nunca escreve no banco diretamente: só por ferramentas com schema e validação.
