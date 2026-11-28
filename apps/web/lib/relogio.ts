@@ -39,3 +39,17 @@ export function relogioParaJson(e: EstadoRelogio, agora = Date.now()) {
     },
   };
 }
+
+/**
+ * Resolve once at the request boundary, then pass T to domain functions.
+ * Screens omit t and share the operator clock; validated t is reserved for
+ * explicit historical queries and reproducible tests. No database read for t.
+ */
+export async function instanteDaConsulta(db: Db, t?: string): Promise<number> {
+  if (t !== undefined) {
+    const instante = Date.parse(t);
+    if (!Number.isFinite(instante)) throw new Error("Instante de consulta inválido");
+    return Math.min(JANELA_SABADO_A.fim, Math.max(JANELA_SABADO_A.inicio, instante));
+  }
+  return instanteSimulado(await lerRelogio(db));
+}

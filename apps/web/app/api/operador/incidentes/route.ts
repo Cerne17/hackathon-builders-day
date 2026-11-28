@@ -2,7 +2,7 @@ import { createDb } from "@repo/db";
 import { filaNoInstante } from "@repo/incidentes";
 import { filaDeIncidentes } from "@repo/incidentes/db";
 import { connection } from "next/server";
-import { instanteDaConsulta } from "@/lib/passageiro";
+import { instanteDaConsulta } from "@/lib/relogio";
 import { exigirOperador } from "@/lib/sessao";
 
 /**

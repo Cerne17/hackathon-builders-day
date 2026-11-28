@@ -4,7 +4,8 @@ import { after } from "next/server";
 import { z } from "zod";
 import { planejarRotas } from "@/lib/consultas-passageiro";
 import { registrarTrajeto } from "@/lib/conta";
-import { erroConsulta, instanteDaConsulta } from "@/lib/passageiro";
+import { erroConsulta } from "@/lib/passageiro";
+import { instanteDaConsulta } from "@/lib/relogio";
 import { lerSessao } from "@/lib/sessao";
 
 /**

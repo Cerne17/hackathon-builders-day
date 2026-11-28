@@ -77,7 +77,7 @@ export function RelogioOperador({ atualizarPagina = false, compacto = false }: {
 
   return (
     <section
-      aria-label="Relógio simulado"
+      aria-label="Simulação"
       className={
         compacto
           ? "flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"
@@ -85,7 +85,7 @@ export function RelogioOperador({ atualizarPagina = false, compacto = false }: {
       }
     >
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-text-muted">{compacto ? "Sábado simulado" : "Relógio simulado · sábado"}</span>
+        <span className="text-text-muted">{compacto ? "Simulação" : "Simulação · sábado"}</span>
         <span className="font-mono text-xl font-medium" aria-live="off">
           {instante === undefined ? "—" : hora(instante)}
         </span>
@@ -111,7 +111,7 @@ export function RelogioOperador({ atualizarPagina = false, compacto = false }: {
             onClick={() => comandar({ acao: "iniciar", instante: new Date(inicio).toISOString() })}
             className="rounded-sm border border-surface-2 px-2 py-1 font-semibold disabled:opacity-60"
           >
-            Recomeçar às {hora(inicio).slice(0, 5)}
+            Voltar às {hora(inicio).slice(0, 5)}
           </button>
           <label className="flex items-center gap-1">
             Velocidade
@@ -145,6 +145,7 @@ export function RelogioOperador({ atualizarPagina = false, compacto = false }: {
           </label>
         </div>
       )}
+      {!compacto && <p className="text-xs text-text-muted">O horário vale para operador e passageiros. Voltar ao início preserva as decisões e os avisos registrados.</p>}
       {erro && (
         <p role="alert" className="text-alerta">
           {erro}

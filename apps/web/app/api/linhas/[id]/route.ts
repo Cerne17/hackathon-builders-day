@@ -3,7 +3,8 @@ import { minutoDoInstante, motivoVinculoInvalido } from "@repo/gps";
 import { GPS_MUDO_S, consultaChegadas } from "@repo/shared";
 import { z } from "zod";
 import { preverChegada } from "@repo/eta";
-import { erroConsulta, horaLocal, instanteDaConsulta, redeEta, trilhasRecentes } from "@/lib/passageiro";
+import { erroConsulta, horaLocal, redeEta, trilhasRecentes } from "@/lib/passageiro";
+import { instanteDaConsulta } from "@/lib/relogio";
 
 /** Keeps about one vertex every `passoM` meters: plenty for drawing, far less JSON. */
 function simplificar(pontos: [number, number, number][], passoM = 25): [number, number][] {

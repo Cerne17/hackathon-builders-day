@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { NavOperador } from "@/components/nav-operador";
 import { RelogioOperador } from "@/components/relogio-operador";
 import { painelDoOperador } from "@/lib/operador";
-import { instanteDaConsulta } from "@/lib/passageiro";
+import { instanteDaConsulta } from "@/lib/relogio";
 import { relatosParaOperador } from "@/lib/relatos-operador";
 import { exigirPapel } from "@/lib/sessao";
 import { Sair } from "../conta/sair";

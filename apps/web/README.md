@@ -42,3 +42,21 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Demonstração sincronizada
+
+Operador e passageiros usam o mesmo relógio, sem configuração na URL. Abra
+`/operador`, ajuste o horário e clique em **Retomar**; abra `/passageiro` em outra
+aba para acompanhar. O indicador do passageiro sincroniza a cada 15 segundos;
+chegadas e veículos atualizam a cada 15 segundos, e avisos a cada 30 segundos.
+Para conferir um aviso, consulte um ponto ou linha afetado no passageiro.
+
+**Voltar às 10:00** muda apenas o horário: decisões e avisos são preservados.
+Antes das 10:01 ainda não há snapshot GPS. No fim da janela, volte o horário
+pelo painel do operador. A navegação do passageiro não reinicia a simulação.
+
+Para desenvolvimento, resolva T uma vez por requisição com `instanteDaConsulta`
+de `lib/relogio.ts` e passe-o às funções de domínio. O parâmetro `t=<ISO>` das
+APIs serve para consultas históricas explícitas; os clientes normais o omitem.
+Execute `pnpm --filter web test` para verificar a resolução do tempo.
+Veja [ADR 0007](../../docs/adr/0007-relogio-compartilhado.md).

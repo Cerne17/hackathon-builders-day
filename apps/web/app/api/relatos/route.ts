@@ -2,7 +2,8 @@ import { and, createDb, eq, gte, lte, or, relatos, sql } from "@repo/db";
 import { type RespostaRelato, corpoRelato } from "@repo/shared";
 import { z } from "zod";
 import { criarLimite, ipDe } from "@/lib/limite";
-import { erroConsulta, instanteDaConsulta } from "@/lib/passageiro";
+import { erroConsulta } from "@/lib/passageiro";
+import { instanteDaConsulta } from "@/lib/relogio";
 
 /** At most 5 reports per client every 10 real minutes (#103): reports feed the operator's panel. */
 const limite = criarLimite({ maximo: 5, janelaMs: 10 * 60_000 });

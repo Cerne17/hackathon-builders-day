@@ -1,6 +1,6 @@
 import { and, asc, createDb, eq, posicoesReplay } from "@repo/db";
-import { JANELA_SABADO_A, instanteSimulado, minutoDoInstante } from "@repo/gps";
-import { lerRelogio } from "@/lib/relogio";
+import { JANELA_SABADO_A, minutoDoInstante } from "@repo/gps";
+import { instanteDaConsulta } from "@/lib/relogio";
 
 /**
  * GET /api/replay/veiculos?t=<ISO>&servico=<linha>
@@ -15,25 +15,22 @@ export async function GET(req: Request) {
   const db = createDb();
 
   const tParam = url.searchParams.get("t");
-  let t: number;
-  if (tParam) {
-    t = Date.parse(tParam);
-    if (!Number.isFinite(t)) return Response.json({ erro: "t deve ser ISO 8601" }, { status: 400 });
-  } else {
-    t = instanteSimulado(await lerRelogio(db));
+  const historico = tParam ? Date.parse(tParam) : undefined;
+  if (historico !== undefined && !Number.isFinite(historico)) {
+    return Response.json({ erro: "t deve ser ISO 8601" }, { status: 400 });
   }
-  if (t < JANELA_SABADO_A.inicio + 60_000 || t > JANELA_SABADO_A.fim) {
-    return Response.json(
-      {
-        erro: "Fora da janela do replay",
-        janela: {
-          inicio: new Date(JANELA_SABADO_A.inicio + 60_000).toISOString(),
-          fim: new Date(JANELA_SABADO_A.fim).toISOString(),
-        },
+  // Explicit historical requests retain their validation. At the shared
+  // clock's start the snapshot is empty until the first GPS minute arrives.
+  if (historico !== undefined && (historico < JANELA_SABADO_A.inicio + 60_000 || historico > JANELA_SABADO_A.fim)) {
+    return Response.json({
+      erro: "Fora da janela do replay",
+      janela: {
+        inicio: new Date(JANELA_SABADO_A.inicio + 60_000).toISOString(),
+        fim: new Date(JANELA_SABADO_A.fim).toISOString(),
       },
-      { status: 400 },
-    );
+    }, { status: 400 });
   }
+  const t = await instanteDaConsulta(db, tParam || undefined);
 
   const instante = new Date(minutoDoInstante(t));
   const servico = url.searchParams.get("servico");

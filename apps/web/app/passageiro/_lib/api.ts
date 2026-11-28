@@ -1,4 +1,3 @@
-import { parametroT } from "./relogio-pessoal";
 import type { PontoApi, RespostaChegadas, RespostaLinha, RespostaRotas, ResultadoBuscaApi } from "@repo/shared";
 
 export type Lugar = { nome: string; lat: number; lon: number; stopId?: string };
@@ -16,13 +15,13 @@ export const buscarPontos = (q: string, signal?: AbortSignal) =>
 const lugarParam = (l: Lugar) => (l.stopId ? l.stopId : `${l.lat},${l.lon}`);
 
 export const buscarRotas = (de: Lugar, para: Lugar) =>
-  get<RespostaRotas>(`/api/rotas?de=${encodeURIComponent(lugarParam(de))}&para=${encodeURIComponent(lugarParam(para))}${parametroT("&")}`);
+  get<RespostaRotas>(`/api/rotas?de=${encodeURIComponent(lugarParam(de))}&para=${encodeURIComponent(lugarParam(para))}`);
 
-export const buscarChegadas = (stopId: string) => get<RespostaChegadas>(`/api/pontos/${encodeURIComponent(stopId)}/chegadas${parametroT("?")}`);
+export const buscarChegadas = (stopId: string) => get<RespostaChegadas>(`/api/pontos/${encodeURIComponent(stopId)}/chegadas`);
 
-export const buscarLinha = (shapeId: string) => get<RespostaLinha>(`/api/linhas/${encodeURIComponent(shapeId)}${parametroT("?")}`);
+export const buscarLinha = (shapeId: string) => get<RespostaLinha>(`/api/linhas/${encodeURIComponent(shapeId)}`);
 
-export type Relogio = { instante: string; agoraReal: string; velocidade: number; pausado: boolean };
+export type Relogio = { instante: string; agoraReal: string; velocidade: number; pausado: boolean; janela: { inicio: string; fim: string } };
 export const buscarRelogio = () => get<Relogio>("/api/replay/relogio");
 
 /** Stops near a place, nearest first (#58). */
