@@ -33,8 +33,19 @@ export type IncidenteFila = {
     justificativa: string;
     decisao: { decisaoHumana: string; operador: string; decididoEm: string; textoFinal: string | null } | null;
   } | null;
-  passos: { runId: string; stepIndex: number; kind: string; toolName: string | null; resumo: string }[];
+  passos: Passo[];
+  /** Line Monitor investigation (model A) behind the card (#57). */
+  monitor: {
+    runId: string;
+    model: string;
+    status: string;
+    erro: string | null;
+    parecer: { confirmado: boolean; confiancaAjustada: number; resumo: string; achados: string[]; causaProvavel: string | null } | null;
+    passos: Passo[];
+  } | null;
 };
+
+type Passo = { runId: string; stepIndex: number; kind: string; toolName: string | null; resumo: string };
 
 const TIPO: Record<string, string> = {
   atraso: "Atraso",
@@ -203,6 +214,8 @@ function Cartao({ incidente: i }: { incidente: IncidenteFila }) {
         </ul>
       </section>
 
+      <Investigacao monitor={i.monitor} />
+
       {!t && (
         <section className="grid gap-3">
           <p className="text-sm">
@@ -223,7 +236,7 @@ function Cartao({ incidente: i }: { incidente: IncidenteFila }) {
       {t && (
         <>
           <section className="grid gap-2">
-            <h3 className="text-sm font-bold">Recomendação da IA</h3>
+            <h3 className="text-sm font-bold">Recomendação do Agente de Triagem</h3>
             <p className="text-lg font-semibold">
               {t.recomendacao === "avisar" ? "Avisar o passageiro" : "Não avisar"}{" "}
               <span className="font-mono text-sm font-normal text-text-muted">
@@ -234,23 +247,8 @@ function Cartao({ incidente: i }: { incidente: IncidenteFila }) {
           </section>
 
           <section className="grid gap-2">
-            <h3 className="text-sm font-bold">Ferramentas usadas pelo agente ({ferramentas.length})</h3>
-            {ferramentas.length === 0 ? (
-              <p className="text-sm text-text-muted">Sem passos registrados para esta triagem.</p>
-            ) : (
-              <ol className="grid gap-1 text-sm">
-                {ferramentas.map((p) => (
-                  <li key={`${p.runId}-${p.stepIndex}`}>
-                    <details>
-                      <summary className="cursor-pointer">
-                        <span className="font-mono">{p.toolName}</span>
-                      </summary>
-                      <p className="mt-1 break-all font-mono text-xs text-text-muted">{p.resumo}</p>
-                    </details>
-                  </li>
-                ))}
-              </ol>
-            )}
+            <h3 className="text-sm font-bold">Ferramentas usadas pela Triagem ({ferramentas.length})</h3>
+            <Ferramentas passos={ferramentas} vazio="Sem passos registrados para esta triagem." />
           </section>
 
           {t.decisao ? (
@@ -321,5 +319,65 @@ function Cartao({ incidente: i }: { incidente: IncidenteFila }) {
         </p>
       )}
     </article>
+  );
+}
+
+function Ferramentas({ passos, vazio }: { passos: Passo[]; vazio: string }) {
+  if (passos.length === 0) return <p className="text-sm text-text-muted">{vazio}</p>;
+  return (
+    <ol className="grid list-decimal gap-1 pl-5 text-sm">
+      {passos.map((p) => (
+        <li key={`${p.runId}-${p.stepIndex}`}>
+          <details>
+            <summary className="cursor-pointer">
+              <span className="font-mono">{p.toolName}</span>
+            </summary>
+            <p className="mt-1 break-all font-mono text-xs text-text-muted">{p.resumo}</p>
+          </details>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The Line Monitor's own investigation (model A), kept apart from the triage (model B). */
+function Investigacao({ monitor: m }: { monitor: IncidenteFila["monitor"] }) {
+  if (!m) return null;
+  const ferramentas = m.passos.filter((p) => p.kind === "tool_call");
+  return (
+    <section className="grid gap-3 rounded-sm border border-surface-2 p-4">
+      <header className="grid gap-0.5">
+        <h3 className="text-sm font-bold">Investigação do Agente Monitor da Linha</h3>
+        <p className="font-mono text-xs text-text-muted">
+          {m.model} · {m.status === "succeeded" ? "concluída" : m.status === "failed" ? "falhou" : m.status === "running" ? "em andamento" : m.status}
+        </p>
+      </header>
+      {m.status === "failed" && (
+        <p role="alert" className="text-sm text-alerta">
+          Falha na investigação: {m.erro ?? "sem detalhe"}. A Triagem não roda sem o parecer; investigue de novo.
+        </p>
+      )}
+      {m.parecer && (
+        <div className="grid gap-2 text-sm">
+          <p className="font-semibold">
+            {m.parecer.confirmado ? "Evento confirmado pelos dados" : "Evento não confirmado pelos dados"}{" "}
+            <span className="font-mono font-normal text-text-muted">confiança ajustada {pct(m.parecer.confiancaAjustada)}</span>
+          </p>
+          <p>{m.parecer.resumo}</p>
+          {m.parecer.causaProvavel && <p className="text-text-muted">Causa provável: {m.parecer.causaProvavel}</p>}
+          {m.parecer.achados.length > 0 && (
+            <ul className="grid list-disc gap-1 pl-5">
+              {m.parecer.achados.map((a, k) => (
+                <li key={k}>{a}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      <div className="grid gap-1">
+        <h4 className="text-xs font-bold">Ferramentas chamadas, em ordem ({ferramentas.length})</h4>
+        <Ferramentas passos={ferramentas} vazio="Nenhuma ferramenta registrada." />
+      </div>
+    </section>
   );
 }
