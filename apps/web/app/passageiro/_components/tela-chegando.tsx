@@ -256,9 +256,9 @@ export function TelaChegando({
           type="button"
           disabled={!chegadas}
           onClick={() => onEmbarcou(null)}
-          className="flex items-center justify-center gap-1.5 self-end py-1 text-[13px] font-bold text-verde disabled:opacity-40"
+          className="btn-cta flex min-h-14 w-full items-center justify-center gap-2 text-base disabled:opacity-40"
         >
-          <IcCheck className="size-4" /> Entrei no ônibus
+          <IcCheck className="size-5" /> Entrei no ônibus
         </button>
       </div>
     </div>
