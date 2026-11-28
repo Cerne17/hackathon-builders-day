@@ -147,6 +147,12 @@ export function AppPassageiro() {
           destino={destino.nome}
           duracaoS={embarqueMs !== null && chegadaMs !== null && chegadaMs > embarqueMs ? (chegadaMs - embarqueMs) / 1000 : null}
           previstoS={pernasOnibus.reduce((s, p) => s + p.viagemS, 0)}
+          contexto={{
+            servico: pernasOnibus.at(-1)?.linha,
+            shapeId: pernasOnibus.at(-1)?.shapeId,
+            stopId: pernasOnibus.at(-1)?.paradas.at(-1)?.stopId,
+            idVeiculo: idVeiculo ?? undefined,
+          }}
           onNovaViagem={recomecar}
         />
       )}
