@@ -1,0 +1,20 @@
+// Browser/edge-safe exports only. File reading (GTFS zip, history) is imported
+// from "@repo/detector/ler" by offline scripts.
+export { LIMIARES, type Limiares } from "./limiares";
+export { COLUNAS_EVENTOS, eventosParaCsv, idDoEvento, isoZ, type Evento, type TipoEvento } from "./evento";
+export { dividirLinhaCsv, escaparCsv, lerCsv } from "./csv";
+export { criarPolilinha, distanciaPlanaM, projetar, type Polilinha, type Projecao } from "./geo";
+export {
+  escolherViagens,
+  intervaloPlanejadoS,
+  montarGtfs,
+  segundosDoHorario,
+  segundosLocais,
+  servicosDeSabado,
+  type Frequencia,
+  type Gtfs,
+  type PontoNoTracado,
+  type TabelasGtfs,
+  type Tracado,
+} from "./gtfs";
+export { intervaloHistoricoS, montarReferencia, referenciaVazia, type Referencia } from "./referencia";
