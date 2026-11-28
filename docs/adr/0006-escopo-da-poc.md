@@ -62,6 +62,7 @@ Nos diagramas, o que está fora da POC aparece com **contorno cinza tracejado**.
 | 9 | Relatório de recorrência e previsão de demanda para reforço de frota | Recorrência sobre os 5 sábados disponíveis | Dados: só 5 dias, todos na mesma janela | Histórico completo + modelo de demanda |
 | 10 | Publicação em feed GTFS-realtime | Avisos publicados no próprio app | Prazo: é o bônus do desafio | Exportar Trip Updates, Vehicle Positions e Service Alerts |
 | 11 | Coordenador de incidentes como agente | Coordenador em código (agrupa por trecho e janela) | Custo e confiabilidade: agrupar é regra determinística, não decisão | Agente coordenador quando houver múltiplas fontes conflitantes |
+| 12 | Destino por endereço (rua e número) | Busca por nome de ponto, bairro ou lugar; número e palavras como "rua" são ignorados, e o agente pede um lugar conhecido quando não acha | Prazo e custo: geocodificação exige serviço externo, com limite de uso, e casar endereço com pontos do GTFS | Geocodificação (ex.: Nominatim/OpenStreetMap, respeitando a política de uso, ou provedor comercial) e busca dos pontos mais próximos do endereço |
 
 ## Consequências
 - O pitch mostra a solução proposta; a demo ao vivo mostra a POC, e cada item
