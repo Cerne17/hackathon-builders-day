@@ -206,3 +206,47 @@ export const gtfsHeadways = pgTable(
   },
   (t) => [primaryKey({ columns: [t.shapeId, t.dia, t.inicioS] })],
 );
+
+// ---------------------------------------------------------------------------
+// Typical travel times, built by `pnpm trechos:build` from the observed
+// arrivals of the history Saturdays (ADR 0004). Used by ETA (#13), routing
+// (#15) and the slowdown layer.
+// ---------------------------------------------------------------------------
+
+/** `faixa_min` value meaning "all time slots together" (fallback row). */
+export const FAIXA_TODAS = -1;
+
+/**
+ * Arrival-to-arrival time between consecutive stops seq_de → seq_de + 1 of a
+ * shape (includes dwell at seq_de), per 15-minute slot of local time.
+ */
+export const trechoTempos = pgTable(
+  "trecho_tempos",
+  {
+    shapeId: text("shape_id")
+      .notNull()
+      .references(() => gtfsShapes.shapeId, { onDelete: "cascade" }),
+    seqDe: integer("seq_de").notNull(),
+    /** Slot start in minutes since local midnight (600 = 10:00), or -1 for all slots. */
+    faixaMin: integer("faixa_min").notNull(),
+    medianaS: real("mediana_s").notNull(),
+    p10S: real("p10_s").notNull(),
+    p90S: real("p90_s").notNull(),
+    n: integer("n").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.shapeId, t.seqDe, t.faixaMin] })],
+);
+
+/** Median speed of a whole shape per slot: fallback for segments without data. */
+export const tracadoVelocidades = pgTable(
+  "tracado_velocidades",
+  {
+    shapeId: text("shape_id")
+      .notNull()
+      .references(() => gtfsShapes.shapeId, { onDelete: "cascade" }),
+    faixaMin: integer("faixa_min").notNull(),
+    medianaMps: real("mediana_mps").notNull(),
+    n: integer("n").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.shapeId, t.faixaMin] })],
+);
