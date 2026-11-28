@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { EVENTO_RELOGIO } from "@/lib/relogio-cliente";
 
 type Estado = {
   instante: string;
@@ -35,6 +36,7 @@ export function RelogioOperador({ atualizarPagina = false, compacto = false }: {
     if (!r?.ok) return false;
     const d = (await r.json()) as Omit<Estado, "recebidoEm">;
     setEstado({ ...d, recebidoEm: Date.now() });
+    window.dispatchEvent(new CustomEvent(EVENTO_RELOGIO, { detail: d }));
     return true;
   };
 
