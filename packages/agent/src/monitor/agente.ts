@@ -1,4 +1,5 @@
-import { type LanguageModel, Output, ToolLoopAgent, isStepCount } from "ai";
+import { type LanguageModel, NoObjectGeneratedError, Output, ToolLoopAgent, isStepCount } from "ai";
+import { z } from "zod";
 import { MODELS, gatewayFallback } from "../models";
 import { type PassoRastro, type Rastro, passosDoRastro } from "../rastro";
 import { criarFerramentasMonitor } from "./ferramentas";
@@ -51,30 +52,54 @@ export async function investigarEvento(opts: {
   rastro: Rastro;
   /** Gateway model ID or a model instance (tests pass a mock). */
   model?: LanguageModel;
+  /**
+   * Models tried in order when the previous one returns no valid parecer
+   * (e.g. gpt-oss "could not parse the response"). Default: detector model,
+   * then the reserve model, which is from another provider than the triage.
+   */
+  modelos?: LanguageModel[];
 }): Promise<ResultadoMonitor> {
-  const model = opts.model ?? MODELS.detector;
-  const modelId = typeof model === "string" ? model : `${model.provider}/${model.modelId}`;
+  const modelos = opts.modelos ?? [opts.model ?? MODELS.detector, ...(opts.model ? [] : [MODELS.reserva])];
+  const idDe = (m: LanguageModel) => (typeof m === "string" ? m : `${m.provider}/${m.modelId}`);
+  let model = modelos[0];
+  let modelId = idDe(model);
 
   const runId = await opts.rastro.iniciar("monitor", modelId, { idEvento: opts.idEvento });
   try {
     const evento = await opts.dados.buscarEvento(opts.idEvento);
     if (!evento) throw new Error(`Evento ${opts.idEvento} não encontrado`);
 
-    const agente = new ToolLoopAgent({
-      model,
-      instructions: INSTRUCOES_MONITOR,
-      tools: criarFerramentasMonitor(opts.dados, evento),
-      output: Output.object({ schema: parecerSchema }),
-      stopWhen: isStepCount(8),
-      // Investigation is the point: the first two steps must call a tool, so
-      // the model cannot answer from the event text alone.
-      prepareStep: ({ stepNumber }) => (stepNumber < PASSOS_COM_FERRAMENTA ? { toolChoice: "required" } : {}),
-      providerOptions: gatewayFallback(),
-    });
+    const rodar = (m: LanguageModel) =>
+      new ToolLoopAgent({
+        model: m,
+        instructions: INSTRUCOES_MONITOR,
+        tools: criarFerramentasMonitor(opts.dados, evento),
+        output: Output.object({ schema: parecerSchema }),
+        stopWhen: isStepCount(8),
+        // Investigation is the point: the first two steps must call a tool, so
+        // the model cannot answer from the event text alone.
+        prepareStep: ({ stepNumber }) => (stepNumber < PASSOS_COM_FERRAMENTA ? { toolChoice: "required" } : {}),
+        providerOptions: gatewayFallback(),
+      }).generate({ prompt: `Investigue o evento abaixo (dados do detector, JSON):\n${JSON.stringify(evento)}` });
 
-    const result = await agente.generate({
-      prompt: `Investigue o evento abaixo (dados do detector, JSON):\n${JSON.stringify(evento)}`,
-    });
+    const tentativas: { model: string; erro: string }[] = [];
+    let result: Awaited<ReturnType<typeof rodar>> | undefined;
+    for (const m of modelos) {
+      model = m;
+      modelId = idDe(m);
+      try {
+        const r = await rodar(m);
+        parecerSchema.parse(r.output);
+        result = r;
+        break;
+      } catch (err) {
+        // Only a malformed answer is worth another model; anything else (auth,
+        // network, missing event) fails the run as before.
+        if (!(NoObjectGeneratedError.isInstance(err) || err instanceof z.ZodError)) throw err;
+        tentativas.push({ model: modelId, erro: err instanceof Error ? err.message : String(err) });
+      }
+    }
+    if (!result) throw new Error(`Nenhum modelo gerou um parecer válido: ${tentativas.map((t) => `${t.model}: ${t.erro}`).join(" | ")}`);
     const passos = passosDoRastro(result.steps);
     // Self-check: a parecer with no tool call has invented findings.
     if (!passos.some((p) => p.kind === "tool_call")) {
@@ -82,7 +107,7 @@ export async function investigarEvento(opts: {
     }
     const parecer = parecerSchema.parse(result.output);
     await opts.rastro.concluir(runId, {
-      output: parecer,
+      output: tentativas.length ? { ...parecer, tentativasFalhas: tentativas } : parecer,
       passos,
       inputTokens: result.totalUsage.inputTokens,
       outputTokens: result.totalUsage.outputTokens,
