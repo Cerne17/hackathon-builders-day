@@ -91,3 +91,27 @@ describe("triarEvento", () => {
     expect(run.status).toBe("failed");
   });
 });
+
+describe("triarEvento com relatos de passageiros", () => {
+  it("lê os relatos da linha, conta por tipo e usa como evidência", async () => {
+    const dados = dadosEmMemoria();
+    const { rastro, runs } = rastroEmMemoria();
+    const model = modeloRoteirizado([
+      { ferramenta: "buscarEvento", input: { idEvento: "ev-0001" } },
+      { ferramenta: "relatosDePassageiros", input: { servico: "371", antesDe: "2026-01-03T14:08:40Z", limite: 20 } },
+      respostaFinal({
+        recomendacao: "avisar",
+        confianca: 0.85,
+        textoSugerido: "Linha 371 sentido Praça Seca com intervalo acima do normal no ponto Albano.",
+        justificativa: "Intervalo alto e 2 relatos de 'não passou' no mesmo ponto.",
+      }),
+    ]);
+
+    const r = await triarEvento({ idEvento: "ev-0001", dados, rastro, model });
+
+    expect(dados.chamadas).toEqual(["buscarEvento:ev-0001", "relatosDePassageiros:371"]);
+    const resultado = runs.get(r.runId)!.passos.filter((p) => p.kind === "tool_result")[1]?.payload;
+    // Only line 371, only before the event, with the count per kind.
+    expect(resultado).toMatchObject({ total: 2, porTipo: { nao_passou: 2 } });
+  });
+});

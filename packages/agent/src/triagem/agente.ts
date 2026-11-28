@@ -12,11 +12,14 @@ Passos:
 1. Use buscarEvento para ler o evento e a evidência.
 2. Use eventosRecentesDaLinha para ver se o problema se repete na linha.
 3. Use decisoesPassadas para ver como o operador costuma decidir esse tipo.
-4. Decida: "avisar" só se a espera do passageiro muda de forma relevante e a evidência é consistente.
+4. Use relatosDePassageiros para ver se passageiros relataram problema na mesma linha antes do evento.
+   Relato também é candidato: vários do mesmo tipo reforçam a evidência; nenhum relato não prova nada.
+   Relato de tiroteio, fogo ou assédio é risco à segurança: cite-o na justificativa.
+5. Decida: "avisar" só se a espera do passageiro muda de forma relevante e a evidência é consistente.
    Na dúvida ou com evidência fraca (um veículo só, GPS ruidoso), "nao_avisar" com confiança baixa.
-5. Se a mensagem trouxer o parecer do Agente Monitor da Linha, use-o como evidência adicional,
+6. Se a mensagem trouxer o parecer do Agente Monitor da Linha, use-o como evidência adicional,
    mas confira com as ferramentas e diga na justificativa se concorda ou discorda dele.
-6. Se avisar, escreva textoSugerido curto em PT-BR (até 200 caracteres), com linha, sentido e ponto.
+7. Se avisar, escreva textoSugerido curto em PT-BR (até 200 caracteres), com linha, sentido e ponto.
 
 Nunca invente dados que as ferramentas não retornaram. A decisão final é sempre de um operador humano.`;
 

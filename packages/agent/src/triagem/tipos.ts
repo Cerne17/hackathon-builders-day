@@ -42,8 +42,19 @@ export const triagemSchema = z.object({
 });
 export type Triagem = z.infer<typeof triagemSchema>;
 
+/** A passenger report from the app (#73). A candidate, like events: never a fact on its own. */
+export const relatoPassageiroSchema = z.object({
+  tipo: z.string(),
+  stopId: z.string().nullable(),
+  instante: z.string(),
+  texto: z.string().nullable(),
+});
+export type RelatoPassageiro = z.infer<typeof relatoPassageiroSchema>;
+
 /** Read-only data the triage tools can query. Injected, so tests need no DB. */
 export interface TriagemDados {
+  /** Passenger reports on the line before an instant, newest first. No personal data. */
+  relatosDePassageiros(servico: string, antesDe: string, limite: number): Promise<RelatoPassageiro[]>;
   buscarEvento(idEvento: string): Promise<Evento | null>;
   eventosRecentesDaLinha(servico: string, antesDe: string, limite: number): Promise<Evento[]>;
   decisoesPassadas(tipo: Evento["tipo"], limite: number): Promise<DecisaoPassada[]>;

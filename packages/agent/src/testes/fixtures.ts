@@ -1,6 +1,6 @@
 import { resumirHistorico } from "../monitor/ferramentas";
 import type { MemoriaLinha, MonitorDados, PosicaoReplay } from "../monitor/tipos";
-import type { DecisaoPassada, Evento, TriagemDados } from "../triagem/tipos";
+import type { DecisaoPassada, Evento, RelatoPassageiro, TriagemDados } from "../triagem/tipos";
 
 /** Events shaped like docs/evento/mobilidade/modelos/modelo-eventos.csv (invented examples). */
 export const EVENTOS: Evento[] = [
@@ -34,6 +34,13 @@ export const DECISOES: DecisaoPassada[] = [
   { tipo: "buraco", servico: "483", recomendacao: "avisar", decisaoHumana: "aceitou", textoFinal: "Linha 483 com intervalo maior que o normal." },
 ];
 
+/** Invented passenger reports on line 371 before ev-0001. */
+export const RELATOS: (RelatoPassageiro & { servico: string })[] = [
+  { servico: "371", tipo: "nao_passou", stopId: "P-ALBANO", instante: "2026-01-03T14:05:00Z", texto: "Esperando há 30 min" },
+  { servico: "371", tipo: "nao_passou", stopId: "P-ALBANO", instante: "2026-01-03T14:06:30Z", texto: null },
+  { servico: "629", tipo: "tiroteio", stopId: "P-OUTRO", instante: "2026-01-03T14:00:00Z", texto: null },
+];
+
 export function dadosEmMemoria(): TriagemDados & { chamadas: string[] } {
   const chamadas: string[] = [];
   return {
@@ -45,6 +52,13 @@ export function dadosEmMemoria(): TriagemDados & { chamadas: string[] } {
     async eventosRecentesDaLinha(servico, antesDe, limite) {
       chamadas.push(`eventosRecentesDaLinha:${servico}`);
       return EVENTOS.filter((e) => e.servico === servico && e.detectadoEm < antesDe).slice(0, limite);
+    },
+    async relatosDePassageiros(servico, antesDe, limite) {
+      chamadas.push(`relatosDePassageiros:${servico}`);
+      return RELATOS.filter((r) => r.servico === servico && r.instante < antesDe)
+        .sort((a, b) => b.instante.localeCompare(a.instante))
+        .slice(0, limite)
+        .map(({ servico: _s, ...r }) => r);
     },
     async decisoesPassadas(tipo, limite) {
       chamadas.push(`decisoesPassadas:${tipo}`);
