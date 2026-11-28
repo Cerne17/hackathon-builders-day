@@ -120,7 +120,8 @@ export const respostaLinha = z.object({
   cor: z.string().nullable(),
   /** [lon, lat] polyline, simplified for drawing. */
   tracado: z.array(z.tuple([z.number(), z.number()])),
-  pontos: z.array(ponto.extend({ seq: z.number() })),
+  /** `proximoMin`: minutes until the next bus with a recent GPS reaches the stop; null = none coming. */
+  pontos: z.array(ponto.extend({ seq: z.number(), proximoMin: z.number().nullable() })),
   veiculos: z.array(veiculo),
   intervaloMin: z.number().nullable(),
 });

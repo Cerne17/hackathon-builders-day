@@ -13,7 +13,7 @@
 .embarque-mk::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--on-esmeralda); }
 .desembarque-mk { width: 18px; height: 18px; border-radius: 4px; background: var(--text); border: 3px solid var(--surface); box-sizing: content-box; }
 .usuario-mk { width: 18px; height: 18px; border-radius: 50%; background: var(--info); border: 3px solid var(--surface); }
-.rotulo-mk { font: 700 12px var(--font-body); background: var(--surface); color: var(--text); border: 1px solid var(--surface-2); border-radius: 999px; padding: 3px 10px; white-space: nowrap; pointer-events: none; }
+.rotulo-mk { max-width: 220px; overflow: hidden; text-overflow: ellipsis; font: 700 12px var(--font-body); background: var(--surface); color: var(--text); border: 1px solid var(--surface-2); border-radius: 999px; padding: 3px 10px; white-space: nowrap; pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) { .ao-vivo { animation: pulso 1.6s ease-in-out infinite; } }
 @keyframes pulso { 50% { opacity: .3; } }
 .maplibregl-ctrl-attrib { font-size: 10px; }

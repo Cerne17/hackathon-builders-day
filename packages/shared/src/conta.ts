@@ -12,7 +12,11 @@ export const LIMITE_FAVORITOS = 50;
 export const tipoFavorito = z.enum(["ponto", "linha"]);
 export type TipoFavorito = z.infer<typeof tipoFavorito>;
 
-/** stop_id for a stop, line number (e.g. "371", "SP759") for a line. Same charset the other APIs accept. */
+/**
+ * stop_id for a stop; for a line, the shape_id of the direction the passenger
+ * starred (older favorites hold the line number, e.g. "371"; alerts accept
+ * both). Same charset the other APIs accept.
+ */
 const ref = z.string().trim().min(1).max(64).regex(/^[\w.-]+$/, "referência inválida");
 
 export const novoFavorito = z.object({

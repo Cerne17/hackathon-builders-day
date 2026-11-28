@@ -77,6 +77,8 @@ export const triagens = pgTable("triagens", {
   textoSugerido: text("texto_sugerido"),
   justificativa: text("justificativa").notNull(),
   runId: uuid("run_id").references(() => agentRuns.id),
+  /** The Line Monitor run whose parecer this triage read (model A, #57). */
+  monitorRunId: uuid("monitor_run_id").references(() => agentRuns.id),
 });
 
 /** Level 3: the human operator's decision on a triage, kept as the audit record. */
@@ -407,4 +409,25 @@ export const trajetosHistorico = pgTable(
     consultadoEm: instant("consultado_em").notNull().defaultNow(),
   },
   (t) => [index("trajetos_historico_usuario_idx").on(t.usuarioId, t.consultadoEm)],
+);
+
+/**
+ * Events the rule detector finds on each of the five available Saturdays (3
+ * history days + Saturday A and B), loaded offline by
+ * `pnpm --filter @repo/detector recorrencia` for the recurrence report (#61,
+ * ADR 0006 row 9). Separate from `eventos`, which is the live replay queue.
+ */
+export const recorrenciaEventos = pgTable(
+  "recorrencia_eventos",
+  {
+    /** Local date of the Saturday, YYYY-MM-DD. */
+    dia: text("dia").notNull(),
+    idEvento: text("id_evento").notNull(),
+    detectadoEm: instant("detectado_em").notNull(),
+    tipo: tipoEvento("tipo").notNull(),
+    servico: text("servico").notNull(),
+    stopId: text("stop_id"),
+    confianca: real("confianca").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.dia, t.idEvento] }), index("recorrencia_servico_idx").on(t.servico, t.tipo)],
 );
