@@ -32,13 +32,21 @@ const paraEvento = (e: typeof eventos.$inferSelect): Evento => ({
  * stays inside one data source (ADR 0010): a live triage never cites demo
  * events, reports or decisions, and the reverse.
  */
-export function dadosDoBanco(db: Db, fonte: Fonte): TriagemDados {
+type ContextoMonitorSmtr = { versao: string; modal: "onibus" | "brt"; routeId: string };
+const origemEvento = (fonte: Fonte, smtr?: ContextoMonitorSmtr) => and(
+  eq(eventos.fonte, fonte),
+  smtr ? eq(eventos.gtfsVersao, smtr.versao) : undefined,
+  smtr ? eq(eventos.modalSmtr, smtr.modal) : undefined,
+  smtr ? eq(eventos.routeIdSmtr, smtr.routeId) : undefined,
+);
+
+export function dadosDoBanco(db: Db, fonte: Fonte, smtr?: ContextoMonitorSmtr): TriagemDados {
   return {
     async buscarEvento(idEvento) {
       const [e] = await db
         .select()
         .from(eventos)
-        .where(and(eq(eventos.idEvento, idEvento), eq(eventos.fonte, fonte)))
+        .where(and(eq(eventos.idEvento, idEvento), origemEvento(fonte, smtr)))
         .limit(1);
       return e ? paraEvento(e) : null;
     },
@@ -46,12 +54,15 @@ export function dadosDoBanco(db: Db, fonte: Fonte): TriagemDados {
       const rows = await db
         .select()
         .from(eventos)
-        .where(and(eq(eventos.fonte, fonte), eq(eventos.servico, servico), lt(eventos.detectadoEm, new Date(antesDe))))
+        .where(and(origemEvento(fonte, smtr), eq(eventos.servico, servico), lt(eventos.detectadoEm, new Date(antesDe))))
         .orderBy(desc(eventos.detectadoEm))
         .limit(limite);
       return rows.map(paraEvento);
     },
     async relatosDePassageiros(servico, antesDe, limite) {
+      // Live reports currently store the passenger-visible line only, without
+      // the catalogue or modal required to match an SMTR incident.
+      if (smtr) return [];
       const rows = await db
         .select({ tipo: relatos.tipo, stopId: relatos.stopId, instante: relatos.instante, texto: relatos.texto })
         .from(relatos)
@@ -80,7 +91,7 @@ export function dadosDoBanco(db: Db, fonte: Fonte): TriagemDados {
         .from(decisoes)
         .innerJoin(triagens, eq(decisoes.triagemId, triagens.id))
         .innerJoin(eventos, eq(triagens.idEvento, eventos.idEvento))
-        .where(and(eq(eventos.fonte, fonte), eq(eventos.tipo, tipo)))
+        .where(and(origemEvento(fonte, smtr), eq(eventos.tipo, tipo)))
         .orderBy(desc(decisoes.decididoEm))
         .limit(limite);
     },
@@ -99,7 +110,11 @@ const paraPosicao = (p: typeof posicoesReplay.$inferSelect): PosicaoReplay => ({
  * replay rows also at `registrado_em`, so nothing after the event leaks in.
  * Stretch normals come from the replay itself until GTFS tables exist (issue #9).
  */
-export function dadosMonitorDoBanco(db: Db, fonte: Fonte, lerPosicoes?: (filtro: { servico?: string; idVeiculo?: string }, desde: string, ate: string) => Promise<PosicaoReplay[]>): MonitorDados {
+export function dadosMonitorDoBanco(
+  db: Db, fonte: Fonte,
+  lerPosicoes?: (filtro: { servico?: string; idVeiculo?: string }, desde: string, ate: string) => Promise<PosicaoReplay[]>,
+  smtr?: ContextoMonitorSmtr,
+): MonitorDados {
   if (fonte === "ao_vivo" && !lerPosicoes) throw new Error("Monitor ao vivo exige leitor da mesma fonte");
   const posicoes = async (filtro: ReturnType<typeof eq>, desde: string, ate: string) => {
     const rows = await db
@@ -120,7 +135,7 @@ export function dadosMonitorDoBanco(db: Db, fonte: Fonte, lerPosicoes?: (filtro:
     lerPosicoes ? lerPosicoes({ servico }, desde, ate) : posicoes(eq(posicoesReplay.servico, servico), desde, ate);
 
   return {
-    buscarEvento: dadosDoBanco(db, fonte).buscarEvento,
+    buscarEvento: dadosDoBanco(db, fonte, smtr).buscarEvento,
     posicoesDoVeiculo: (idVeiculo, desde, ate) => lerPosicoes ? lerPosicoes({ idVeiculo }, desde, ate) : posicoes(eq(posicoesReplay.idVeiculo, idVeiculo), desde, ate),
     posicoesDaLinha,
     async historicoDoTrecho(servico, shapeId, desde, ate) {
@@ -131,7 +146,7 @@ export function dadosMonitorDoBanco(db: Db, fonte: Fonte, lerPosicoes?: (filtro:
       const [s] = await db
         .select({ pontos: gtfsShapes.pontos })
         .from(gtfsShapes)
-        .where(eq(gtfsShapes.shapeId, shapeId))
+        .where(and(eq(gtfsShapes.shapeId, shapeId), smtr ? eq(gtfsShapes.routeId, smtr.routeId) : undefined))
         .limit(1);
       return s ? s.pontos.map(([lon, lat]) => [lon, lat] as [number, number]) : null;
     },
@@ -155,7 +170,7 @@ export function dadosMonitorDoBanco(db: Db, fonte: Fonte, lerPosicoes?: (filtro:
         .from(eventos)
         .leftJoin(triagens, eq(triagens.idEvento, eventos.idEvento))
         .leftJoin(decisoes, eq(decisoes.triagemId, triagens.id))
-        .where(and(eq(eventos.fonte, fonte), eq(eventos.servico, servico), lt(eventos.detectadoEm, new Date(antesDe))))
+        .where(and(origemEvento(fonte, smtr), eq(eventos.servico, servico), lt(eventos.detectadoEm, new Date(antesDe))))
         .orderBy(desc(eventos.detectadoEm), desc(triagens.avaliadoEm), desc(decisoes.decididoEm))
         .limit(limite * 4);
       // Keep the latest triage and decision per event.

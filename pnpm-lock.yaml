@@ -65,6 +65,9 @@ importers:
       '@repo/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@repo/detector':
+        specifier: workspace:*
+        version: link:../../packages/detector
       '@repo/eta':
         specifier: workspace:*
         version: link:../../packages/eta

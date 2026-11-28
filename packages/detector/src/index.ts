@@ -21,3 +21,4 @@ export {
 export { intervaloHistoricoS, montarReferencia, referenciaVazia, type Referencia } from "./referencia";
 export * from "./regras";
 export { criarDetector, type Detector, type OpcoesDetector } from "./detector";
+export { AQUECIMENTO_MS, INTERVALO_MAX_COLETAS_MS, detectarAoVivo, type ColetaDetectorAoVivo } from "./ao-vivo";

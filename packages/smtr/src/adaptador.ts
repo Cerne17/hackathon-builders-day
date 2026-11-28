@@ -41,7 +41,8 @@ export function decodificar(bytes: Uint8Array, modal: Modal, recebidoEm: number,
       shape_id: v.estado === "recusado" ? null : v.shapeId, direction_id: p.directionId, datetime: new Date(t).toISOString(),
     }, new Date(recebidoEm).toISOString());
     if (typeof pos === "string") { rejeitar(pos); continue; }
-    posicoes.push({ ...pos, rumo: p.rumo, modal, idOriginal: p.idVeiculo, routeId: p.routeId, tripId: p.tripId,
+    const shapeCandidatoId = v.estado === "recusado" && v.motivo === "longe_do_tracado" ? v.shapeId ?? null : null;
+    posicoes.push({ ...pos, rumo: p.rumo, modal, idOriginal: p.idVeiculo, routeId: p.routeId, tripId: p.tripId, shapeCandidatoId,
       directionId: p.directionId, publicadoEm, versaoGtfs: catalogo.versao, vinculo });
   }
   if (!posicoes.length) throw new Error("Feed sem posições utilizáveis; preservar último snapshot");

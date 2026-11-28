@@ -38,12 +38,15 @@ export async function POST(req: Request, ctx: RouteContext<"/api/operador/incide
   const contexto = await contextoDaConsulta(db);
   const conflito = validarContexto(req, contexto);
   if (conflito) return conflito;
-  const { fonte } = contexto;
+  const { fonte, gtfsVersao } = contexto;
+  if (fonte === "ao_vivo" && !gtfsVersao) return Response.json({ erro: "Catálogo ao vivo indisponível." }, { status: 409 });
   const [triagem] = await db
     .select({ id: triagens.id, runId: triagens.runId, textoSugerido: triagens.textoSugerido, recomendacao: triagens.recomendacao })
     .from(triagens)
     .innerJoin(eventos, eq(triagens.idEvento, eventos.idEvento))
-    .where(and(eq(triagens.id, c.triagemId), eq(eventos.idIncidente, id), eq(eventos.fonte, fonte)))
+    .where(and(eq(triagens.id, c.triagemId), eq(eventos.idIncidente, id), eq(eventos.fonte, fonte),
+      fonte === "ao_vivo" && gtfsVersao ? eq(eventos.gtfsVersao, gtfsVersao) : undefined,
+    ))
     .limit(1);
   if (!triagem) return Response.json({ erro: "Triagem não pertence a este incidente" }, { status: 404 });
 
@@ -98,4 +101,29 @@ export async function POST(req: Request, ctx: RouteContext<"/api/operador/incide
   }
 
   return Response.json({ decisao, notificacaoOperadora: c.notificarOperadora ? "simulada" : null });
+}
+
+export async function DELETE(req: Request, ctx: RouteContext<"/api/operador/incidentes/[id]/decisao">) {
+  const acesso = await exigirPapel("operador", req.headers);
+  if (!acesso.autorizado) return Response.json({ erro: acesso.erro }, { status: acesso.status });
+  const { id } = await ctx.params;
+  if (!z.uuid().safeParse(id).success) return Response.json({ erro: "Incidente inválido." }, { status: 400 });
+  const db = createDb();
+  const contexto = await contextoDaConsulta(db);
+  const conflito = validarContexto(req, contexto);
+  if (conflito) return conflito;
+  const { fonte, gtfsVersao, instante } = contexto;
+  if (fonte !== "ao_vivo" || !gtfsVersao) {
+    return Response.json({ erro: "A retirada de avisos exige o modo ao vivo." }, { status: 409 });
+  }
+  const retirados = await db.update(eventos).set({
+    avisoRetiradoEm: new Date(instante),
+    avisoRetiradoPor: acesso.usuario.name || acesso.usuario.email,
+  }).where(and(
+    eq(eventos.idIncidente, id), eq(eventos.fonte, fonte), eq(eventos.gtfsVersao, gtfsVersao),
+    sql`${eventos.avisoRetiradoEm} is null`,
+    sql`exists (select 1 from ${triagens} join ${decisoes} on ${decisoes.triagemId} = ${triagens.id}
+      where ${triagens.idEvento} = ${eventos.idEvento} and ${decisoes.decisaoHumana} in ('aceitou', 'ajustou'))`,
+  )).returning({ id: eventos.idEvento });
+  return Response.json({ retirados: retirados.length });
 }

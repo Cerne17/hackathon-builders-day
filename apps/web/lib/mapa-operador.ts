@@ -19,6 +19,7 @@ import {
 import { type PontoTracado, faixaLocal, projetar } from "@repo/eta";
 import { leituraPosicoes } from "./posicoes";
 import { type ContextoOperacao, GPS_MUDO_S } from "@repo/shared";
+import { localDoTrecho } from "@repo/incidentes";
 import { horaLocal, redeEta, trilhasRecentes } from "./passageiro";
 import { tracadosDosVeiculos, vincular } from "./vinculo";
 
@@ -113,8 +114,9 @@ export async function camadasDoMapa(db: Db, contexto: ContextoOperacao) {
   }
 
   // Stop names, line numbers and incident locations in two lookups.
-  const stopIds = [...new Set([...esperas.keys(), ...incs.map((i) => i.trecho)])];
-  const shapeIds = [...new Set([...[...esperas.values()].flat().map((e) => e.shapeId), ...incs.map((i) => i.trecho)])];
+  const locais = incs.map((i) => localDoTrecho(i.trecho));
+  const stopIds = [...new Set([...esperas.keys(), ...locais])];
+  const shapeIds = [...new Set([...[...esperas.values()].flat().map((e) => e.shapeId), ...locais])];
   const [pontos, linhas] = await Promise.all([
     stopIds.length
       ? db
@@ -154,10 +156,11 @@ export async function camadasDoMapa(db: Db, contexto: ContextoOperacao) {
     .sort((a, b) => b.razao - a.razao);
 
   const incidentesNoMapa = incs.flatMap((i) => {
-    const p = ponto.get(i.trecho);
-    const tr = p ? undefined : rede.tracado(i.trecho);
+    const trecho = localDoTrecho(i.trecho);
+    const p = ponto.get(trecho);
+    const tr = p ? undefined : rede.tracado(trecho);
     const onde = p ? { lat: p.lat, lon: p.lon } : tr ? { lat: tr.pontos[0][1], lon: tr.pontos[0][0] } : null;
-    return onde ? [{ ...i, ...onde, local: p?.nome ?? (linha.get(i.trecho) ? `Linha ${linha.get(i.trecho)}` : i.trecho) }] : [];
+    return onde ? [{ ...i, trecho, ...onde, local: p?.nome ?? (linha.get(trecho) ? `Linha ${linha.get(trecho)}` : trecho) }] : [];
   });
 
   return {

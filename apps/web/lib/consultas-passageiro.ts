@@ -8,7 +8,8 @@ import { type Coordenada, type GrafoPronto, type Perna, type PrecoRota, precoDaR
 import { carregarGrafo } from "@repo/routing/carregar";
 import type { AlertaApi, ChegadaApi, ContextoOperacao, RotaApi, consultaRotas } from "@repo/shared";
 import type { z } from "zod";
-import { alertasPublicados, chegadasNoPonto, horaLocal, redeEta, trilhasRecentes, etaAoVivoHabilitado } from "./passageiro";
+import { prepararEtaSmtr } from "./eta-smtr";
+import { alertasPublicados, chegadasNoPonto, horaLocal, redeEta, trilhasRecentes } from "./passageiro";
 
 /** Walk radius from the origin / to the destination (m). */
 const RAIO_ACESSO_M = 600;
@@ -38,7 +39,7 @@ export async function planejarRotas(
   db: Db,
   { de, para, contexto, k }: { de: Lugar; para: Lugar; contexto: ContextoOperacao; k?: number },
 ): Promise<ResultadoRotas | null> {
-  const { instante: T, fonte } = contexto;
+  const { fonte, instante: T, gtfsVersao } = contexto;
   const g = await carregarGrafo(db, horaLocal(T));
   const origem = coordenada(g, de);
   const destino = coordenada(g, para);
@@ -48,17 +49,27 @@ export async function planejarRotas(
   const acesso = g.grade.proximos(origem.lat, origem.lon, RAIO_ACESSO_M).slice(0, MAX_PONTOS_ETA);
   const shapes = new Set<string>();
   for (const a of acesso) for (const { t } of g.passagens.get(a.stopId) ?? []) shapes.add(g.tracados[t].shapeId);
-  const [rede, trilhas] = await Promise.all([redeEta(db, [...shapes]), trilhasRecentes(db, [...shapes], contexto)]);
   const etaS = new Map<string, number>();
-  for (const trilha of trilhas.values()) {
-    const shapeId = trilha.at(-1)?.shapeId;
-    if (!shapeId || (fonte === "ao_vivo" && !etaAoVivoHabilitado(trilha.at(-1)?.servico ?? ""))) continue;
-    for (const a of acesso) {
-      const p = preverChegada(rede, trilha, a.stopId, T);
-      if (!p) continue;
-      const chave = `${shapeId}|${a.stopId}`;
-      const s = (p.chegada - T) / 1000;
-      if (s < (etaS.get(chave) ?? Infinity)) etaS.set(chave, s);
+  const anotarEta = (shapeId: string, stopId: string, chegada: number) => {
+    const chave = `${shapeId}|${stopId}`;
+    const s = (chegada - T) / 1000;
+    if (s < (etaS.get(chave) ?? Infinity)) etaS.set(chave, s);
+  };
+  if (fonte === "ao_vivo") {
+    const preparado = await prepararEtaSmtr(db, contexto, [...shapes], horaLocal(T)).catch(() => null);
+    if (preparado) {
+      const rede = await redeEta(db, [...shapes]);
+      for (const a of acesso) {
+        for (const p of preparado.prever(rede, a.stopId, "embarque")) anotarEta(p.shapeId, a.stopId, p.chegada);
+      }
+    }
+  } else {
+    const [rede, trilhas] = await Promise.all([redeEta(db, [...shapes]), trilhasRecentes(db, [...shapes], contexto)]);
+    for (const trilha of trilhas.values()) {
+      for (const a of acesso) {
+        const p = preverChegada(rede, trilha, a.stopId, T, { somenteEmbarque: true });
+        if (p) anotarEta(p.shapeId, a.stopId, p.chegada);
+      }
     }
   }
 
@@ -84,7 +95,7 @@ export async function planejarRotas(
         stopIds.add(p.paradas.at(-1)!.stopId);
       }
   const alertas =
-    servicos.size || stopIds.size ? await alertasPublicados(db, { fonte, servicos: [...servicos], stopIds: [...stopIds], T }) : [];
+    servicos.size || stopIds.size ? await alertasPublicados(db, { fonte, gtfsVersao, servicos: [...servicos], stopIds: [...stopIds], T }) : [];
   return { maisRapida: comPreco(r.maisRapida), menosBaldeacoes: comPreco(r.menosBaldeacoes), alertas };
 }
 
@@ -106,7 +117,7 @@ function comPreco<R extends { pernas: Perna[] }>(rota: R | null): (R & { preco: 
 
 /** Next buses at a stop at instant T, plus the lines that serve it. Null if the stop does not exist. */
 export async function chegadasDoPonto(db: Db, stopId: string, contexto: ContextoOperacao, uso: "embarque" | "desembarque" = "embarque") {
-  const T = contexto.instante;
+  const { instante: T } = contexto;
   const [ponto] = await db
     .select({ stopId: gtfsStops.stopId, nome: gtfsStops.stopName, lat: gtfsStops.lat, lon: gtfsStops.lon })
     .from(gtfsStops)

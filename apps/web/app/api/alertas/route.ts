@@ -25,7 +25,7 @@ export async function GET(req: Request) {
     const porShape = new Map(shapes.map((s) => [s.shapeId, s.linha]));
     servicos = q.data.linha.map((l) => porShape.get(l) ?? l);
   }
-  const { instante: T, fonte } = await contextoDaConsulta(db, q.data.t);
-  const alertas = await alertasPublicados(db, { fonte, stopIds: q.data.ponto, servicos, T });
+  const { instante: T, fonte, gtfsVersao } = await contextoDaConsulta(db, q.data.t);
+  const alertas = await alertasPublicados(db, { fonte, gtfsVersao, stopIds: q.data.ponto, servicos, T });
   return Response.json({ alertas });
 }

@@ -4,6 +4,7 @@
  */
 import {
   type Db,
+  and,
   decisoes,
   desc,
   eq,
@@ -13,16 +14,17 @@ import {
   gtfsShapeStops,
   gtfsShapes,
   inArray,
+  lte,
   sql,
   tracadoVelocidades,
   trechoTempos,
   triagens,
 } from "@repo/db";
 import { type Rede, type RegistroGps, carregarRede, montarRede, preverChegada } from "@repo/eta";
-import { publicaAviso } from "@repo/incidentes";
-import type { ContextoOperacao } from "@repo/shared";
+import { avisosAoVivoPublicos, publicaAviso, VIGENCIA_AVISO_AO_VIVO_MS } from "@repo/incidentes";
+import { type AlertaApi, type ChegadaApi, type ContextoOperacao, type Fonte, GPS_MUDO_S } from "@repo/shared";
+import { prepararEtaSmtr } from "./eta-smtr";
 import { leituraPosicoes } from "./posicoes";
-import { type AlertaApi, type ChegadaApi, type Fonte, GPS_MUDO_S } from "@repo/shared";
 
 /** How far back the replay is read to rebuild each vehicle's recent track. */
 const JANELA_TRILHA_MS = 10 * 60_000;
@@ -153,15 +155,29 @@ export async function infoTracados(db: Db, shapeIds: string[]): Promise<Map<stri
  * so the screen can say "última posição há X min" instead of inventing an ETA.
  */
 export async function chegadasNoPonto(db: Db, stopId: string, shapeIds: string[], contexto: ContextoOperacao, uso: "embarque" | "desembarque" = "embarque"): Promise<ChegadaApi[]> {
-  const T = contexto.instante;
-  const [r, trilhas, info] = await Promise.all([redeEta(db, shapeIds), trilhasRecentes(db, shapeIds, contexto), infoTracados(db, shapeIds)]);
+  const { instante: T } = contexto;
   const iso = (ms: number) => new Date(ms).toISOString();
+  if (contexto.fonte === "ao_vivo") {
+    const eta = await prepararEtaSmtr(db, contexto, shapeIds, horaLocal(T)).catch(() => null);
+    if (!eta) return [];
+    const [rede, info] = await Promise.all([redeEta(db, shapeIds), infoTracados(db, shapeIds)]);
+    return eta.prever(rede, stopId, uso).flatMap((p) => {
+      const m = info.get(p.shapeId);
+      if (!m) return [];
+      return [{
+        ...m, idVeiculo: p.idVeiculo, idadeGpsS: p.idadeGpsS, gpsMudo: false, chegada: iso(p.chegada),
+        min: iso(p.min), max: iso(p.max), minutos: Math.max(0, Math.round((p.chegada - T) / 60_000)),
+        paradasRestantes: p.paradasRestantes,
+      }];
+    }).sort((a, b) => a.minutos - b.minutos);
+  }
+  const [r, trilhas, info] = await Promise.all([redeEta(db, shapeIds), trilhasRecentes(db, shapeIds, contexto), infoTracados(db, shapeIds)]);
   const out: ChegadaApi[] = [];
   for (const [idVeiculo, trilha] of trilhas) {
     const ultimo = trilha.at(-1);
     if (!ultimo?.shapeId) continue;
     const meta = info.get(ultimo.shapeId);
-    if (!meta || (contexto.fonte === "ao_vivo" && !etaAoVivoHabilitado(meta.linha))) continue;
+    if (!meta) continue;
     const idadeGpsS = Math.round((T - ultimo.t) / 1000);
     const base = { idVeiculo, shapeId: meta.shapeId, linha: meta.linha, destino: meta.destino, idadeGpsS };
     if (idadeGpsS > GPS_MUDO_S) {
@@ -199,8 +215,9 @@ export async function alertasPublicados(
    * `fonte`: only alerts of that data source (ADR 0010). `T`: only alerts on
    * events detected by then (availability rule, #83); omit for all.
    */
-  filtro: { fonte: Fonte; stopIds?: string[]; servicos?: string[]; limite?: number; T?: number },
+  filtro: { fonte: Fonte; gtfsVersao?: string | null; stopIds?: string[]; servicos?: string[]; limite?: number; T?: number },
 ): Promise<AlertaApi[]> {
+  if (filtro.fonte === "ao_vivo" && (!filtro.gtfsVersao || filtro.T === undefined)) return [];
   const rows = await db
     .selectDistinctOn([decisoes.triagemId], {
       id: decisoes.id,
@@ -214,11 +231,19 @@ export async function alertasPublicados(
       descricao: eventos.descricao,
       detectadoEm: eventos.detectadoEm,
       decididoEm: decisoes.decididoEm,
+      operador: decisoes.operador,
+      modal: eventos.modalSmtr,
+      routeId: eventos.routeIdSmtr,
+      gtfsVersao: eventos.gtfsVersao,
+      retiradoEm: eventos.avisoRetiradoEm,
     })
     .from(decisoes)
     .innerJoin(triagens, eq(decisoes.triagemId, triagens.id))
     .innerJoin(eventos, eq(triagens.idEvento, eventos.idEvento))
-    .where(eq(eventos.fonte, filtro.fonte))
+    .where(and(eq(eventos.fonte, filtro.fonte),
+      filtro.fonte === "ao_vivo" && filtro.gtfsVersao ? eq(eventos.gtfsVersao, filtro.gtfsVersao) : undefined,
+      filtro.fonte === "ao_vivo" && filtro.T !== undefined ? lte(decisoes.decididoEm, new Date(filtro.T)) : undefined,
+    ))
     .orderBy(decisoes.triagemId, desc(decisoes.decididoEm));
 
   const stops = filtro.stopIds && new Set(filtro.stopIds);
@@ -230,7 +255,25 @@ export async function alertasPublicados(
     // clock's future must wait until the passenger's clock gets there.
     .filter((r) => filtro.T === undefined || r.detectadoEm.getTime() <= filtro.T)
     .sort((a, b) => b.decididoEm.getTime() - a.decididoEm.getTime())
-    .filter((r) => semFiltro || (stops && r.stopId && stops.has(r.stopId)) || (servicos && servicos.has(r.servico)))
+    .filter((r) => {
+      if (filtro.fonte === "ao_vivo") {
+        if (!r.modal || !r.routeId || !r.gtfsVersao || !filtro.gtfsVersao || filtro.T === undefined) return false;
+        if (servicos && !servicos.has(r.servico)) return false;
+        const aprovadoEm = r.decididoEm.getTime();
+        const existe = avisosAoVivoPublicos([{
+          id: r.id, fonte: "ao_vivo", gtfsSha256: r.gtfsVersao, modal: r.modal, routeId: r.routeId,
+          stopId: r.stopId, decisao: r.decisao, operadorId: r.operador, texto: r.textoFinal ?? r.textoSugerido ?? "",
+          decididoEm: aprovadoEm, vigenteDesde: aprovadoEm, vigenteAte: aprovadoEm + VIGENCIA_AVISO_AO_VIVO_MS,
+          retiradoEm: r.retiradoEm?.getTime() ?? null,
+        }], {
+          fonte: "ao_vivo", gtfsSha256: filtro.gtfsVersao, instante: filtro.T,
+          linhas: r.stopId || !stops || servicos ? [{ modal: r.modal, routeId: r.routeId }] : [],
+          stopIds: filtro.stopIds ?? (r.stopId ? [r.stopId] : []),
+        });
+        return existe.length > 0;
+      }
+      return semFiltro || (stops && r.stopId && stops.has(r.stopId)) || (servicos && servicos.has(r.servico));
+    })
     .slice(0, filtro.limite ?? 50)
     .map((r) => ({
       id: r.id,
@@ -245,9 +288,4 @@ export async function alertasPublicados(
 /** Uniform 400 for invalid queries. */
 export function erroConsulta(detalhes: unknown, mensagem = "Consulta inválida") {
   return Response.json({ erro: mensagem, detalhes }, { status: 400 });
-}
-
-/** Live ETA is released by measured line coverage (#132), never by map availability. */
-export function etaAoVivoHabilitado(linha: string) {
-  return (process.env.SMTR_ETA_LINHAS ?? "").split(",").map(s => s.trim()).filter(Boolean).includes(linha);
 }

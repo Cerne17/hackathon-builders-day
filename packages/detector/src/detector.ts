@@ -26,6 +26,8 @@ export type OpcoesDetector = {
   /** File name quoted in the evidence, e.g. "gps-sabado-a.jsonl.xz". */
   fonte?: string;
   limiares?: Limiares;
+  tiposHabilitados?: readonly Evento["tipo"][];
+  guardarEventos?: boolean;
 };
 
 type EstadoVeiculo = {
@@ -78,7 +80,7 @@ export function criarDetector(op: OpcoesDetector) {
   });
 
   function emitir(r: Rascunho | null, instante: number, saida: Evento[]) {
-    if (!r) return;
+    if (!r || (op.tiposHabilitados && !op.tiposHabilitados.includes(r.tipo))) return;
     const janelaMs = lim.janelaDeduplicacaoS * 1000;
     const kJanela = `${r.tipo}|${r.servico}|${r.stopId ?? ""}|${r.idVeiculo ?? ""}`;
     const ultChave = emitidosChave.get(r.chave);
@@ -318,7 +320,7 @@ export function criarDetector(op: OpcoesDetector) {
       const minutosDecorridos = Math.round((instante - primeiroInstante) / 60_000);
       if (lim.viagemNaoSaiu.minutosDeAvaliacao.includes(minutosDecorridos)) avaliarFrota(instante, saida);
 
-      todos.push(...saida);
+      if (op.guardarEventos !== false) todos.push(...saida);
       return saida;
     },
 

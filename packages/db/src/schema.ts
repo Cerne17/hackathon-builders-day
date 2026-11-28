@@ -70,9 +70,20 @@ export const eventos = pgTable(
     /** Set by the incident coordinator when it groups this event (not exported). */
     idIncidente: uuid("id_incidente").references(() => incidentes.id),
     fonte: fonte(),
+    modalSmtr: text("modal_smtr", { enum: ["onibus", "brt"] }),
+    gtfsVersao: text("gtfs_versao"),
+    routeIdSmtr: text("route_id_smtr"),
+    avisoRetiradoEm: instant("aviso_retirado_em"),
+    avisoRetiradoPor: text("aviso_retirado_por"),
   },
   (t) => [index("eventos_servico_idx").on(t.servico, t.detectadoEm), index("eventos_fonte_idx").on(t.fonte, t.detectadoEm)],
 );
+
+export const smtrDetectorCursores = pgTable("smtr_detector_cursores", {
+  modal: text("modal", { enum: ["onibus", "brt"] }).notNull(),
+  gtfsVersao: text("gtfs_versao").notNull(),
+  processadoAte: instant("processado_ate").notNull(),
+}, (t) => [primaryKey({ columns: [t.modal, t.gtfsVersao] })]);
 
 /** Level 3: the triage agent's assessment of an event (a different model than the detector). */
 export const triagens = pgTable("triagens", {
@@ -507,6 +518,7 @@ export const smtrFeeds = pgTable("smtr_feeds", {
 });
 export const posicoesAoVivo = pgTable("posicoes_ao_vivo", {
   routeId: text("route_id"), tripId: text("trip_id"), rumo: real("rumo"),
+  shapeCandidatoId: text("shape_candidato_id"),
   instante: instant("instante").notNull(),
   idVeiculo: text("id_veiculo").notNull(),
   servico: text("servico"), sentido: text("sentido"), shapeId: text("shape_id"),

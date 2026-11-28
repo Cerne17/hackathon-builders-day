@@ -9,6 +9,7 @@ export type IncidenteFila = {
   trecho: string;
   /** Stop name when `trecho` is a stop. */
   local: string | null;
+  avisoAoVivo?: "vigente" | "retirado" | "expirado" | null;
   janelaInicio: string;
   janelaFim: string;
   tipoPrincipal: string;
@@ -285,6 +286,22 @@ function Cartao({ incidente: i, onConcluido, contextoId }: { contextoId: string;
   const e = etapa(i);
   const n = nivel(i.prioridade);
 
+  async function retirarAviso() {
+    setPendente("retirar");
+    setErro(undefined);
+    try {
+      const r = await fetch(`/api/operador/incidentes/${i.id}/decisao`, {
+        method: "DELETE", headers: { "x-contexto-operacao": contextoId },
+      });
+      if (!r.ok) throw new Error("Não foi possível retirar o aviso.");
+      router.refresh();
+    } catch {
+      setErro("Não foi possível retirar o aviso.");
+    } finally {
+      setPendente(undefined);
+    }
+  }
+
   async function investigar() {
     if (!i.idEventoRepresentativo) return;
     setPendente("investigar");
@@ -491,8 +508,16 @@ function Cartao({ incidente: i, onConcluido, contextoId }: { contextoId: string;
               <p className="font-semibold">
                 {DECISAO[t.decisao.decisaoHumana] ?? t.decisao.decisaoHumana} · {t.decisao.operador} · {hora(t.decisao.decididoEm)}
               </p>
-              <p>{t.decisao.textoFinal ? <>Aviso publicado: “{t.decisao.textoFinal}”</> : "Nenhum aviso publicado."}</p>
-              {t.decisao.textoFinal && (
+              <p>{i.avisoAoVivo === "retirado" ? "Aviso retirado."
+                : i.avisoAoVivo === "expirado" ? "Aviso expirado."
+                : t.decisao.textoFinal ? <>Aviso publicado: “{t.decisao.textoFinal}”</> : "Nenhum aviso publicado."}</p>
+              {i.avisoAoVivo === "vigente" && (
+                <button type="button" disabled={!!pendente} onClick={retirarAviso}
+                  className="w-fit rounded-sm border border-surface-2 px-3 py-2 font-semibold text-text disabled:opacity-50">
+                  {pendente ? "Retirando…" : "Retirar aviso"}
+                </button>
+              )}
+              {t.decisao.textoFinal && i.avisoAoVivo !== "retirado" && i.avisoAoVivo !== "expirado" && (
                 <a
                   href={linkPassageiro(i)}
                   target="_blank"
