@@ -19,11 +19,11 @@ export type PropsMapa = {
   tracado?: [number, number][];
   /** Rest of the line, outside what this trip uses (drawn thin and muted). */
   percorrido?: [number, number][];
-  /** Stretch the passenger still rides, boarding (or bus) → alighting: strong red, on top. */
+  /** Stretch the passenger still rides, boarding (or bus) → alighting: strong trip color (--mapa-trajeto), on top. */
   trajeto?: [number, number][];
-  /** Stretch the bus already covered with the passenger on board: green. */
+  /** Stretch the bus already covered with the passenger on board: muted (--mapa-passado). */
   passado?: [number, number][];
-  /** Next bus legs of the trip (transfers): dashed red, so the whole way to the destination shows. */
+  /** Next bus legs of the trip (transfers): dashed in the trip color, so the whole way to the destination shows. */
   proximos?: [number, number][][];
   cor?: string | null;
   onibus?: OnibusNoMapa[];
@@ -178,7 +178,7 @@ export function Mapa(p: PropsMapa) {
       m.addLayer({ id: "proximos", type: "line", source: "proximos", paint: { "line-color": cssVar("--mapa-trajeto", "red"), "line-width": 5, "line-dasharray": [1.6, 1.2] }, layout: { "line-join": "round" } });
       m.addLayer({ id: "tracado-borda", type: "line", source: "tracado", paint: { "line-color": cssVar("--surface", "white"), "line-width": 10 }, layout: { "line-cap": "round", "line-join": "round" } });
       m.addLayer({ id: "tracado", type: "line", source: "tracado", paint: { "line-color": cor, "line-width": 6 }, layout: { "line-cap": "round", "line-join": "round" } });
-      // The ride itself: strong red over a white casing, so the useful stretch stands out from the rest of the line.
+      // The ride itself: strong trip color over a white casing, so the useful stretch stands out from the rest of the line.
       // Already ridden: green, so the trip "fills in" as the bus moves.
       m.addLayer({ id: "passado-borda", type: "line", source: "passado", paint: { "line-color": "white", "line-width": 12 }, layout: { "line-cap": "round", "line-join": "round" } });
       m.addLayer({ id: "passado", type: "line", source: "passado", paint: { "line-color": cssVar("--mapa-passado", "green"), "line-width": 7 }, layout: { "line-cap": "round", "line-join": "round" } });
@@ -260,6 +260,7 @@ export function Mapa(p: PropsMapa) {
     if (p.usuario) {
       const el = document.createElement("div");
       el.className = "usuario-mk";
+      el.innerHTML = '<span class="voce">Você</span>';
       extras.current.push(new maplibregl.Marker({ element: el }).setLngLat([p.usuario.lon, p.usuario.lat]).addTo(m));
     }
   }, [pronto, p.embarque, p.desembarque, p.usuario]);
@@ -322,8 +323,27 @@ export function Mapa(p: PropsMapa) {
 
   // MapLibre sets `position: relative` on its container, so the container fills
   // an absolute wrapper instead of being absolute itself.
+  // Legend of what is drawn right now, so the colors read without explanation.
+  const legenda = [
+    p.usuario && { chave: "voce", el: <span className="ponto-voce" />, texto: "Você" },
+    (p.aPe?.length ?? 0) > 1 && { chave: "ape", el: <span className="traco ape" />, texto: "A pé" },
+    ((p.trajeto?.length ?? 0) > 1 || (p.proximos?.length ?? 0) > 0) && { chave: "onibus", el: <span className="traco" />, texto: "De ônibus" },
+    (p.passado?.length ?? 0) > 1 && { chave: "passado", el: <span className="traco passado" />, texto: "Já percorrido" },
+  ].filter(Boolean) as { chave: string; el: React.ReactNode; texto: string }[];
+
   return (
     <div className="absolute inset-0 bg-surface-2">
+      {!semMapa && legenda.length > 1 && (
+        // Top-left, under the back button: the bottom sheet's real height varies, so the bottom is not safe.
+        <div className="legenda-mapa pointer-events-none absolute left-3 top-[104px] z-10" aria-hidden>
+          {legenda.map((l) => (
+            <span key={l.chave} className="item">
+              {l.el}
+              {l.texto}
+            </span>
+          ))}
+        </div>
+      )}
       {semMapa ? (
         <p role="status" className="grid h-full place-items-center p-6 text-center text-sm text-text-muted">
           {AVISO_SEM_MAPA}
