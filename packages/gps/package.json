@@ -11,7 +11,8 @@
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "replay:carregar": "tsx scripts/carregar-replay.ts",
-    "replay:conferir": "tsx scripts/conferir-replay.ts"
+    "replay:conferir": "tsx scripts/conferir-replay.ts",
+    "realtime:amostra": "tsx scripts/amostra-ao-vivo.ts"
   },
   "dependencies": {
     "@repo/db": "workspace:*"
