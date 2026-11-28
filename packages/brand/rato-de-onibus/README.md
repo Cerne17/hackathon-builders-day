@@ -11,12 +11,13 @@
 | Arquivo | Onde aparece |
 | --- | --- |
 | `logo.png` | Cartão do passageiro na página inicial |
-| `cabeca.png` | Topo da busca "Para onde você vai?" e tela "Você chegou" |
+| `cabeca.png` | Topo da busca "Para onde você vai?" |
 | `icone-app.png` | Ícone da aba e da tela inicial do celular em `/passageiro` (`apps/web/app/passageiro/icon.png`, `apple-icon.png`) |
 | `atento.png` | Esperando o ônibus; calculando rotas |
 | `correndo.png` | "Corra: o ônibus chega antes de você" |
 | `embarcado.png` | Na viagem |
 | `alerta.png` | Relato enviado |
+| `feliz.png` | "Você chegou", com "Aí sim, mermão!" escrito na tela (de `04_rato_feliz.jpeg`, sem o balão) |
 | `voz.png` | Reservado para o assistente por voz |
 
 Recortes feitos da prancha gerada por IA, com fundo transparente nas poses
