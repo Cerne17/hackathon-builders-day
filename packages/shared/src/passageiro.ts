@@ -37,8 +37,14 @@ export const consultaRotas = z.object({
   k: z.coerce.number().int().min(1).max(5).optional(),
 });
 
+/** Comma-separated list, so the favorites screen asks for every stop/line at once. */
+const lista = z
+  .string()
+  .transform((s) => s.split(",").map((x) => x.trim()).filter(Boolean))
+  .pipe(z.array(z.string().regex(/^[\w.-]+$/)).min(1).max(50));
+
 export const consultaAlertas = z
-  .object({ ponto: z.string().min(1).optional(), linha: z.string().min(1).optional() })
+  .object({ ponto: lista.optional(), linha: lista.optional() })
   .refine((q) => q.ponto || q.linha, "informe ponto ou linha");
 
 // ---------------------------------------------------------------------------
