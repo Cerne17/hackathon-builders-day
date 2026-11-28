@@ -3,6 +3,8 @@ import { drizzle } from "drizzle-orm/neon-http";
 import * as schema from "./schema";
 
 export * from "./schema";
+// Query operators, re-exported so every package uses this package's drizzle-orm.
+export { and, asc, desc, eq, gt, gte, inArray, lt, lte, sql } from "drizzle-orm";
 
 /**
  * Creates a Drizzle client over Neon's HTTP driver: no connection pool to
