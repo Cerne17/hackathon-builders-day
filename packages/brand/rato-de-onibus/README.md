@@ -85,3 +85,10 @@ e números.
 - **Falta:** escolher uma das 3 propostas de logo e vetorizar o logo e o ícone
   em SVG em `logo/`, seguindo a numeração da Ascensão. Só depois disso usar
   nas telas e no favicon.
+
+## Poses para vídeo e pitch (`video/`)
+
+Recortadas de `05_poses_dia_a_dia.jpeg` e `06_poses_app.jpeg`, fundo transparente:
+`no-ponto`, `musica`, `calor`, `chuva`, `lanche`, `mapa-confuso`, `correndo`,
+`sentado-no-onibus`, `falando`, `alerta`, `na-barra`, `comemorando`.
+Uso no roteiro do vídeo: `docs/video/roteiro.md`.
