@@ -48,6 +48,8 @@ const mensagem = z.object({
   reply_to_message: z.object({ text: z.string().optional() }).optional(),
 });
 const atualizacao = z.object({
+  /** Same id when Telegram retries a delivery: used to answer each update once. */
+  update_id: z.number().int().optional(),
   message: mensagem.optional(),
   /** A tap on an inline button (destination choice). */
   callback_query: z
@@ -73,6 +75,13 @@ type Dependencias = {
   buscarOrigem: (nome: string) => Promise<{ id: string; nome: string } | undefined>;
   /** Stops the loading spinner on a tapped button (answerCallbackQuery). Optional: needs the bot token. */
   confirmarBotao?: (callbackId: string) => Promise<void>;
+  /**
+   * Sends a message through the Bot API (needs the token). With `emSegundoPlano`
+   * the webhook answers at once with "typing…" and the route goes out after,
+   * so a slow agent call never makes Telegram retry the delivery.
+   */
+  enviarMensagem?: (corpo: Record<string, unknown>) => Promise<void>;
+  emSegundoPlano?: (tarefa: () => Promise<void>) => void;
   /** Saves a passenger report (same `relatos` table as the app). Optional: without it the menu says reports are offline. */
   registrarRelato?: (relato: { tipo: TipoRelato; servico?: string; texto?: string }) => Promise<void>;
   /** Short-lived state per chat (telegram_conversas). Optional: without it only "Reply" answers are understood. */
@@ -126,6 +135,17 @@ type Entrada = {
   respondendoA?: string;
 };
 
+/** Updates and button taps already handled, per function instance: Telegram retries and double taps answer once. */
+const vistos = new Map<string, number>();
+const UPDATE_VISTO_MS = 10 * 60_000;
+const TOQUE_REPETIDO_MS = 15_000;
+function jaVisto(chave: string, validadeMs: number, agora = Date.now()) {
+  for (const [k, ate] of vistos) if (ate < agora) vistos.delete(k);
+  if (vistos.has(chave)) return true;
+  vistos.set(chave, agora + validadeMs);
+  return false;
+}
+
 export async function receberTelegram(req: Request, segredo: string | undefined, deps: Dependencias) {
   if (!segredo) return new Response(null, { status: 503 });
   const recebido = Buffer.from(req.headers.get("x-telegram-bot-api-secret-token") ?? "");
@@ -137,11 +157,18 @@ export async function receberTelegram(req: Request, segredo: string | undefined,
   const update = atualizacao.safeParse(await req.json().catch(() => null));
   if (!update.success) return new Response(null, { status: 400 });
 
+  // A retry of an update we already took: acknowledge without answering again.
+  if (update.data.update_id !== undefined && jaVisto(`u:${update.data.update_id}`, UPDATE_VISTO_MS)) {
+    return new Response(null, { status: 200 });
+  }
+
   const toque = update.data.callback_query;
   const msg = update.data.message;
   const conversa = toque?.message?.chat ?? msg?.chat;
   if (conversa?.type !== "private") return new Response(null, { status: 204 });
   if (toque) await deps.confirmarBotao?.(toque.id).catch(() => {});
+  // The same button tapped again while the answer is on its way.
+  if (toque && jaVisto(`b:${conversa.id}:${toque.data ?? ""}`, TOQUE_REPETIDO_MS)) return new Response(null, { status: 204 });
 
   let entrada: Entrada;
   if (toque) {
@@ -162,21 +189,33 @@ export async function receberTelegram(req: Request, segredo: string | undefined,
     };
   }
 
-  let resposta: Resposta;
-  try {
-    resposta = await responderTelegram(String(conversa.id), entrada, deps);
-  } catch {
-    resposta = {
-      texto: "Não consegui consultar o trajeto agora. Tente de novo em instantes ou abra o app.",
-      teclado: { inline_keyboard: [[{ text: "Abrir o app", url: APP }]] },
+  const montar = async () => {
+    let resposta: Resposta;
+    try {
+      resposta = await responderTelegram(String(conversa.id), entrada, deps);
+    } catch {
+      resposta = {
+        texto: "Não consegui consultar o trajeto agora. Tente de novo em instantes ou abra o app.",
+        teclado: { inline_keyboard: [[{ text: "Abrir o app", url: APP }]] },
+      };
+    }
+    return {
+      method: "sendMessage",
+      chat_id: conversa.id,
+      text: resposta.texto,
+      ...(resposta.teclado ? { reply_markup: resposta.teclado } : {}),
     };
+  };
+
+  // Answer Telegram right away and send the route when it is ready.
+  if (deps.enviarMensagem && deps.emSegundoPlano) {
+    const enviar = deps.enviarMensagem;
+    deps.emSegundoPlano(async () => {
+      await enviar(await montar());
+    });
+    return Response.json({ method: "sendChatAction", chat_id: conversa.id, action: "typing" });
   }
-  return Response.json({
-    method: "sendMessage",
-    chat_id: conversa.id,
-    text: resposta.texto,
-    ...(resposta.teclado ? { reply_markup: resposta.teclado } : {}),
-  });
+  return Response.json(await montar());
 }
 
 const coordenada = (p: { lat: number; lon: number }) => `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;

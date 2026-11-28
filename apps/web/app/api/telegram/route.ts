@@ -1,4 +1,5 @@
 import { createDb, eq, relatos, telegramConversas } from "@repo/db";
+import { after } from "next/server";
 import { consultarTrajeto } from "@/lib/assistente-trajeto";
 import { buscarPontosPorNome } from "@/lib/consultas-passageiro";
 import { contextoDaConsulta } from "@/lib/relogio";
@@ -30,8 +31,31 @@ function conversasNoBanco(): Conversas {
   };
 }
 
+/** Bot API call with the bot token; null without it (then the webhook answers synchronously). */
+function api() {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return null;
+  return (metodo: string, corpo: Record<string, unknown>) =>
+    fetch(`https://api.telegram.org/bot${token}/${metodo}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(corpo),
+      signal: AbortSignal.timeout(10_000),
+    });
+}
+
 export function POST(req: Request) {
+  const bot = api();
   return receberTelegram(req, process.env.TELEGRAM_WEBHOOK_SECRET, {
+    ...(bot && {
+      // Reply at once ("typing…") and send the route from after(): a 20 s agent call
+      // inside the webhook made Telegram resend the update and the route came 2–3 times.
+      emSegundoPlano: (tarefa: () => Promise<void>) => after(tarefa),
+      async enviarMensagem(corpo: Record<string, unknown>) {
+        const { method, ...resto } = corpo;
+        await bot(String(method), resto);
+      },
+    }),
     conversas: conversasNoBanco(),
     // Same table as the app's "Reportar problema": the operator sees it in the queue page.
     async registrarRelato({ tipo, servico, texto }) {
