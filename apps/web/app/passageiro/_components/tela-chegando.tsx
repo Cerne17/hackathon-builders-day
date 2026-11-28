@@ -4,7 +4,7 @@ import type { ChegadaApi, RotaApi } from "@repo/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Lugar, buscarChegadas, buscarLinha } from "../_lib/api";
 import { Avisos } from "@/components/avisos";
-import { usePolling } from "../_lib/use-linhas";
+import { useCaminhada, usePolling } from "../_lib/use-linhas";
 import { dentroDoRio, distanciaM, hora, minutosAPe, nomeCurto } from "../_lib/util";
 import { IcCheck, IcSinal, IcVoltar } from "./icones";
 import { Linha } from "./linha";
@@ -47,7 +47,10 @@ export function TelaChegando({
         .sort((a, b) => (a.chegada ?? "~").localeCompare(b.chegada ?? "~")),
     [chegadas, perna.shapeId],
   );
-  const aPeMin = minutosAPe(distanciaM(de, ponto));
+  // Walk along the streets (#84); straight line × 1.3 until (or unless) the path arrives.
+  const origemPe = usuario ?? de;
+  const caminho = useCaminhada(origemPe, ponto);
+  const aPeMin = caminho ? Math.max(1, Math.round(caminho.duracaoS / 60)) : minutosAPe(distanciaM(origemPe, ponto));
   const comGps = daLinha.filter((c) => !c.gpsMudo && c.minutos !== null);
   // Follow the first bus the person can still catch on foot (1 min of slack).
   const proximo: ChegadaApi | undefined = comGps.find((c) => c.minutos! >= aPeMin - 1);
@@ -103,13 +106,15 @@ export function TelaChegando({
       ? `${instrucao}. A linha ${perna.linha} passa a cada ${intervalo ?? "alguns"} minutos no ponto ${nomeCurto(ponto.nome)}.`
       : `${instrucao}. Ônibus ${perna.linha} chega em ${eta} minutos no ponto ${nomeCurto(ponto.nome)}. São ${aPeMin} minutos a pé.`;
 
-  const origemPe = usuario ?? de;
   // Stable props: the parent re-renders every second (clock), the map must not redraw.
   const embarque = useMemo(
     () => ({ lat: ponto.lat, lon: ponto.lon, nome: baldeacao ? `Baldeação · ${nomeCurto(ponto.nome)}` : "Seu ponto" }),
     [ponto.lat, ponto.lon, ponto.nome, baldeacao],
   );
-  const aPe = useMemo<[number, number][]>(() => [[origemPe.lon, origemPe.lat], [ponto.lon, ponto.lat]], [origemPe.lat, origemPe.lon, ponto.lat, ponto.lon]);
+  const aPe = useMemo<[number, number][]>(
+    () => caminho?.coords ?? [[origemPe.lon, origemPe.lat], [ponto.lon, ponto.lat]],
+    [caminho, origemPe.lat, origemPe.lon, ponto.lat, ponto.lon],
+  );
   const usuarioMapa = useMemo(() => ({ lat: origemPe.lat, lon: origemPe.lon }), [origemPe.lat, origemPe.lon]);
   const alvoId = (proximo ?? perdido)?.idVeiculo;
   const onibus = useMemo(
