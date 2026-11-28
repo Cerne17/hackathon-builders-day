@@ -1,20 +1,7 @@
-import { createHash } from "node:crypto";
 import { authAccount, authSession, authUser, authVerification, createDb } from "@repo/db";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth/minimal";
-
-/**
- * Session signing secret. `BETTER_AUTH_SECRET` wins when set. Otherwise it is
- * derived from `DATABASE_URL`, which every deploy already has (Neon
- * integration) and which is just as secret: whoever holds it can already read
- * and write the session table. Stable across deploys, so sessions survive a
- * redeploy. Without either, Better Auth refuses to run in production (#54).
- */
-function segredo(): string | undefined {
-  if (process.env.BETTER_AUTH_SECRET) return process.env.BETTER_AUTH_SECRET;
-  const db = process.env.DATABASE_URL;
-  return db ? createHash("sha256").update(`better-auth-secret:${db}`).digest("base64url") : undefined;
-}
+import { segredoDoServidor } from "./segredo";
 
 const https = (host: string | undefined) => (host ? `https://${host}` : undefined);
 
@@ -42,7 +29,7 @@ function origensConfiaveis(): string[] {
 
 function configurarAuth() {
   return betterAuth({
-    secret: segredo(),
+    secret: segredoDoServidor(),
     baseURL: urlBase(),
     trustedOrigins: origensConfiaveis(),
     database: drizzleAdapter(createDb(), {

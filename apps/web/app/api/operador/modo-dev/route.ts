@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { COOKIE_OPERADOR_DEV, operadorSemLoginLigado } from "@/lib/modo-dev";
+import { COOKIE_OPERADOR_DEV, operadorSemLoginLigado, senhaModoDevConfere, valorDoCookieModoDev } from "@/lib/modo-dev";
 
 /**
- * GET /api/operador/modo-dev          → opens the operator panel without signing in
- * GET /api/operador/modo-dev?sair=1   → leaves dev mode and goes back home
- * A plain link, so the home and sign-in pages can offer it. 404 when
- * `OPERADOR_SEM_LOGIN=0` (lib/modo-dev.ts).
+ * GET  /api/operador/modo-dev          → the password form (/modo-dev)
+ * GET  /api/operador/modo-dev?sair=1   → leaves dev mode and goes back home
+ * POST /api/operador/modo-dev (form: senha) → right password: dev-mode cookie
+ *      and the operator panel; wrong: back to the form with an error (#104).
+ * 404 when `OPERADOR_SEM_LOGIN=0` (lib/modo-dev.ts).
  */
 export function GET(req: Request) {
   const url = new URL(req.url);
@@ -15,8 +16,20 @@ export function GET(req: Request) {
     return r;
   }
   if (!operadorSemLoginLigado()) return Response.json({ erro: "Modo dev desligado" }, { status: 404 });
-  const r = NextResponse.redirect(new URL("/operador", url));
-  r.cookies.set(COOKIE_OPERADOR_DEV, "1", {
+  return NextResponse.redirect(new URL("/modo-dev", url));
+}
+
+export async function POST(req: Request) {
+  const url = new URL(req.url);
+  if (!operadorSemLoginLigado()) return Response.json({ erro: "Modo dev desligado" }, { status: 404 });
+  const form = await req.formData().catch(() => null);
+  const senha = form?.get("senha");
+  if (typeof senha !== "string" || !senhaModoDevConfere(senha)) {
+    // 303: the browser follows with a GET, so a reload does not resend the form.
+    return NextResponse.redirect(new URL("/modo-dev?erro=1", url), 303);
+  }
+  const r = NextResponse.redirect(new URL("/operador", url), 303);
+  r.cookies.set(COOKIE_OPERADOR_DEV, valorDoCookieModoDev(), {
     httpOnly: true,
     sameSite: "lax",
     secure: url.protocol === "https:",
