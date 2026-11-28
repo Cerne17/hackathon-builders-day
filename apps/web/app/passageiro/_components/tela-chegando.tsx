@@ -120,7 +120,7 @@ export function TelaChegando({
   // rest of the line (a whole loop on circular lines) stays muted.
   const alvo = linha?.veiculos.find((v) => v.idVeiculo === alvoId);
   const trecho = useMemo(
-    () => (linha && alvo ? trechoDaLinha(linha.tracado, alvo, ponto) : undefined),
+    () => (linha && alvo ? (trechoDaLinha(linha.tracado, alvo, ponto) ?? undefined) : undefined),
     [linha, alvo, ponto],
   );
   // The person is basically at the stop: one marker, no walking line.

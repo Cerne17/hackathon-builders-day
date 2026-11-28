@@ -68,11 +68,24 @@ export function indiceMaisProximo(linha: [number, number][], p: { lat: number; l
   return melhor;
 }
 
-/** Stretch of a line from `de` to `ate` in travel order; wraps around for circular lines. */
+/** A bus farther than this from its line is off the route (or the GPS is wrong): no stretch. */
+const FORA_DA_LINHA_M = 150;
+
+/**
+ * Stretch of a line from `de` to `ate` in travel order; wraps around for
+ * circular lines. Null when `de` is not on the line.
+ */
 export function trechoDaLinha(linha: [number, number][], de: { lat: number; lon: number }, ate: { lat: number; lon: number }) {
+  if (linha.length < 2) return null;
   const i = indiceMaisProximo(linha, de);
   const j = indiceMaisProximo(linha, ate);
-  return i <= j ? linha.slice(i, j + 1) : [...linha.slice(i), ...linha.slice(0, j + 1)];
+  if (distanciaM(de, { lon: linha[i][0], lat: linha[i][1] }) > FORA_DA_LINHA_M) return null;
+  if (i <= j) return linha.slice(i, j + 1);
+  // Past the stop on this shape: only a closed loop (circular line) comes back around.
+  const [lon0, lat0] = linha[0];
+  const [lon1, lat1] = linha[linha.length - 1];
+  const circular = distanciaM({ lat: lat0, lon: lon0 }, { lat: lat1, lon: lon1 }) < 300;
+  return circular ? [...linha.slice(i), ...linha.slice(0, j + 1)] : null;
 }
 
 /** Black or white text on a line color, by luminance. */
