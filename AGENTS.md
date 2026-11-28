@@ -36,6 +36,7 @@ packages/
   brand/      # Design system "Ascensão": tokens.css, logos, guidelines
   agent/      # AI agents (AI SDK + AI Gateway): tools, models, trace (ADR 0003)
   db/         # Drizzle schema, migrations and Neon client (ADR 0002)
+  incidentes/ # Incident coordinator (code, ADR 0006) + delivery CSV export
   routing/    # Transfer routing: bounded Bellman-Ford over the GTFS (ADR 0007)
   shared/     # Shared types, schemas, utils used by web + api
 data/         # Event dataset, gitignored; `pnpm data:fetch` (ADR 0004)
@@ -77,6 +78,7 @@ pnpm lint && pnpm build      # must pass before opening a PR
 pnpm test                    # unit tests; agents run on a scripted mock model, free
 pnpm test:live               # one real triage through AI Gateway (costs ~US$ 0.005)
 pnpm data:fetch              # download + verify the event dataset into data/
+pnpm entregas:exportar       # write entregas/eventos.csv + decisoes.csv from Neon
 pnpm db:generate             # after editing packages/db/src/schema.ts
 pnpm db:migrate              # apply migrations to Neon
 pnpm gtfs:load               # load the event GTFS into Neon (needs data:fetch)

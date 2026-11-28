@@ -62,6 +62,24 @@ describe("triarEvento", () => {
     });
   });
 
+  it("acrescenta o contexto extra ao pedido e ao input do rastro", async () => {
+    const { rastro, runs } = rastroEmMemoria();
+    const model = modeloRoteirizado([
+      respostaFinal({ recomendacao: "nao_avisar", confianca: 0.3, textoSugerido: null, justificativa: "GPS mudo." }),
+    ]);
+
+    const r = await triarEvento({
+      idEvento: "ev-0003",
+      dados: dadosEmMemoria(),
+      rastro,
+      model,
+      contexto: "Parecer do Monitor: GPS mudo.",
+    });
+
+    expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain("Parecer do Monitor: GPS mudo.");
+    expect(runs.get(r.runId)!.input).toEqual({ idEvento: "ev-0003", contexto: "Parecer do Monitor: GPS mudo." });
+  });
+
   it("marca o run como falho quando o modelo devolve saída fora do schema", async () => {
     const { rastro, runs } = rastroEmMemoria();
     const model = modeloRoteirizado([respostaFinal({ recomendacao: "talvez", confianca: 2 })]);
