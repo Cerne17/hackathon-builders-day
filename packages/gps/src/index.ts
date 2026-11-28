@@ -13,3 +13,31 @@ export {
   instanteSimulado,
   relogioPadrao,
 } from "./relogio";
+export { DESVIO_MAX_M } from "./tracado";
+export {
+  FEED_ANTIGO_MS,
+  URL_FEED,
+  lerFeedAoVivo,
+  normalizarFeed,
+  paraRegistroGps,
+  type ErroFeed,
+  type FonteAoVivo,
+  type LeituraFeed,
+  type MotivoDescarteAoVivo,
+  type OpcoesLeitura,
+  type PosicaoAoVivo,
+} from "./realtime/feed";
+export {
+  catalogoDeLinhasGtfs,
+  contagemVinculosAoVivo,
+  criarIndiceGtfs,
+  vincular,
+  vincularTodos,
+  type CatalogoGtfs,
+  type ContagemVinculosAoVivo,
+  type IndiceGtfs,
+  type MotivoRecusa,
+  type ViagemGtfs,
+  type Vinculo,
+} from "./realtime/vinculo";
+export { FeedCorrompido, decodificarFeed, type FeedBruto } from "./realtime/protobuf";
