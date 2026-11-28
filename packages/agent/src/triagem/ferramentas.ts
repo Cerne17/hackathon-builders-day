@@ -22,6 +22,21 @@ export function criarFerramentas(dados: TriagemDados) {
       execute: async ({ servico, antesDe, limite }) =>
         dados.eventosRecentesDaLinha(servico, antesDe, limite),
     }),
+    relatosDePassageiros: tool({
+      description:
+        "Lista relatos de passageiros na mesma linha antes de um instante (tiroteio, fogo, atraso, não passou…), com a contagem por tipo. Relato também é candidato: vários do mesmo tipo reforçam a evidência.",
+      inputSchema: z.object({
+        servico: z.string(),
+        antesDe: z.string().describe("ISO 8601, UTC"),
+        limite: z.number().int().min(1).max(50).default(20),
+      }),
+      execute: async ({ servico, antesDe, limite }) => {
+        const relatos = await dados.relatosDePassageiros(servico, antesDe, limite);
+        const porTipo: Record<string, number> = {};
+        for (const r of relatos) porTipo[r.tipo] = (porTipo[r.tipo] ?? 0) + 1;
+        return { total: relatos.length, porTipo, relatos };
+      },
+    }),
     decisoesPassadas: tool({
       description:
         "Lista decisões anteriores do operador para o mesmo tipo de evento. Use para calibrar quando o operador costuma avisar o público.",
