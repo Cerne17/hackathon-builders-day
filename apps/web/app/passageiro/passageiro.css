@@ -1,0 +1,19 @@
+/* Map markers for the passenger screens. Colors come from brand tokens; --cor is the line's GTFS color (data). */
+.onibus-mk { position: relative; width: 40px; height: 40px; }
+.onibus-mk .rot { position: absolute; inset: -8px; transition: transform .6s ease; }
+.onibus-mk .seta { position: absolute; left: 50%; top: 0; margin-left: -6px; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 9px solid var(--cor); }
+.onibus-mk .corpo { position: absolute; inset: 4px; border-radius: 9px; background: var(--cor); border: 3px solid var(--surface); display: grid; place-items: center; }
+.onibus-mk .corpo svg { width: 16px; height: 16px; fill: var(--surface); }
+.onibus-mk .num { position: absolute; left: 50%; top: calc(100% + 2px); transform: translateX(-50%); font: 800 11px var(--font-body); background: var(--surface); color: var(--text); border: 1px solid var(--surface-2); border-radius: 6px; padding: 0 5px; white-space: nowrap; }
+.onibus-mk:not(.destaque) { opacity: .55; transform-origin: center; }
+.onibus-mk:not(.destaque) .num { display: none; }
+.onibus-mk.destaque .corpo { inset: 0; border-width: 3px; }
+.onibus-mk.mudo .corpo { background: var(--text-muted); }
+.embarque-mk { width: 26px; height: 26px; border-radius: 50%; background: var(--esmeralda); border: 3px solid var(--surface); box-sizing: border-box; position: relative; }
+.embarque-mk::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--on-esmeralda); }
+.desembarque-mk { width: 18px; height: 18px; border-radius: 4px; background: var(--text); border: 3px solid var(--surface); box-sizing: content-box; }
+.usuario-mk { width: 18px; height: 18px; border-radius: 50%; background: var(--info); border: 3px solid var(--surface); }
+.rotulo-mk { font: 700 12px var(--font-body); background: var(--surface); color: var(--text); border: 1px solid var(--surface-2); border-radius: 999px; padding: 3px 10px; white-space: nowrap; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { .ao-vivo { animation: pulso 1.6s ease-in-out infinite; } }
+@keyframes pulso { 50% { opacity: .3; } }
+.maplibregl-ctrl-attrib { font-size: 10px; }
