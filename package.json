@@ -13,6 +13,7 @@
     "test:live": "pnpm --filter @repo/agent test:live",
     "gtfs:load": "pnpm --filter @repo/db gtfs:load",
     "gtfs:check": "pnpm --filter @repo/db gtfs:check",
+    "rotas:check": "pnpm --filter @repo/routing rotas:check",
     "trechos:build": "pnpm --filter @repo/db trechos:build",
     "trechos:check": "pnpm --filter @repo/db trechos:check"
   },
