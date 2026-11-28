@@ -1,7 +1,11 @@
 import { and, createDb, eq, gte, lte, or, relatos, sql } from "@repo/db";
 import { type RespostaRelato, corpoRelato } from "@repo/shared";
 import { z } from "zod";
+import { criarLimite, ipDe } from "@/lib/limite";
 import { erroConsulta, instanteDaConsulta } from "@/lib/passageiro";
+
+/** At most 5 reports per client every 10 real minutes (#103): reports feed the operator's panel. */
+const limite = criarLimite({ maximo: 5, janelaMs: 10 * 60_000 });
 
 /** Window for counting similar reports, in simulated time. */
 const JANELA_MS = 15 * 60_000;
@@ -13,6 +17,9 @@ const JANELA_MS = 15 * 60_000;
  * many similar reports the same line or stop got in the last 15 minutes.
  */
 export async function POST(req: Request) {
+  if (!limite.permitir(ipDe(req))) {
+    return Response.json({ erro: "Muitos relatos em pouco tempo. Tente de novo em alguns minutos." }, { status: 429 });
+  }
   const q = corpoRelato.safeParse(await req.json().catch(() => null));
   if (!q.success) return erroConsulta(z.treeifyError(q.error));
   const r = q.data;
