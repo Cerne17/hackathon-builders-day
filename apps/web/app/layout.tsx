@@ -14,9 +14,11 @@ const plexMono = IBM_Plex_Mono({
   weight: ["400", "500"],
 });
 
+// One name per area (#105): "Rato de Ônibus" for passengers (home, sign-in,
+// account); the operator area sets its own in app/operador/layout.tsx.
 export const metadata: Metadata = {
-  title: "1565 X TAICOR",
-  description: "1565 X TAICOR Builder's Day",
+  title: "Rato de Ônibus",
+  description: "Quando o próximo ônibus chega e o caminho até o destino, no Rio; e o painel de incidentes da SMTR.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
