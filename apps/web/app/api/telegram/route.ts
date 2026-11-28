@@ -1,6 +1,7 @@
-import { createDb, eq, telegramConversas } from "@repo/db";
+import { createDb, eq, relatos, telegramConversas } from "@repo/db";
 import { consultarTrajeto } from "@/lib/assistente-trajeto";
 import { buscarPontosPorNome } from "@/lib/consultas-passageiro";
+import { contextoDaConsulta } from "@/lib/relogio";
 import { type Conversas, receberTelegram } from "@/lib/telegram";
 
 export const maxDuration = 60;
@@ -11,7 +12,9 @@ function conversasNoBanco(): Conversas {
   return {
     async ler(chatId) {
       const [r] = await db.select().from(telegramConversas).where(eq(telegramConversas.chatId, chatId)).limit(1);
-      return r ? { partida: r.partida, nomePartida: r.nomePartida, destino: r.destino, atualizadoEm: r.atualizadoEm.getTime() } : null;
+      return r
+        ? { partida: r.partida, nomePartida: r.nomePartida, destino: r.destino, relatoLinha: r.relatoLinha, atualizadoEm: r.atualizadoEm.getTime() }
+        : null;
     },
     async gravar(chatId, estado) {
       if (!estado) {
@@ -30,6 +33,12 @@ function conversasNoBanco(): Conversas {
 export function POST(req: Request) {
   return receberTelegram(req, process.env.TELEGRAM_WEBHOOK_SECRET, {
     conversas: conversasNoBanco(),
+    // Same table as the app's "Reportar problema": the operator sees it in the queue page.
+    async registrarRelato({ tipo, servico, texto }) {
+      const db = createDb();
+      const { instante } = await contextoDaConsulta(db);
+      await db.insert(relatos).values({ tipo, servico: servico ?? null, texto: texto ?? null, instante: new Date(instante) });
+    },
     consultarTrajeto,
     async buscarOrigem(nome) {
       const [ponto] = await buscarPontosPorNome(createDb(), nome, 1);
