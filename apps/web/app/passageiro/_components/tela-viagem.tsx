@@ -6,10 +6,11 @@ import { buscarChegadas, buscarLinha } from "../_lib/api";
 import { Avisos } from "@/components/avisos";
 import { usePolling } from "../_lib/use-linhas";
 import { distanciaM, hora, nomeCurto } from "../_lib/util";
-import { IcCheck, IcSino } from "./icones";
+import { IcAviso, IcCheck, IcSino } from "./icones";
 import { Linha } from "./linha";
 import { Mapa } from "./mapa";
 import { Ouvir } from "./ouvir";
+import { GavetaRelato } from "./relato";
 
 type PernaOnibus = Extract<RotaApi["pernas"][number], { tipo: "onibus" }>;
 
@@ -34,6 +35,7 @@ export function TelaViagem({
   const { dado: chegadas } = usePolling(lerChegadas, POLL_MS);
   const { dado: linha } = usePolling(lerLinha, POLL_MS);
   const [notificar, setNotificar] = useState(false);
+  const [relatando, setRelatando] = useState(false);
   const vibrou = useRef(false);
 
   // The bus we are on: the one we boarded, else the next of this line to reach our stop.
@@ -139,7 +141,14 @@ export function TelaViagem({
             <time className="font-mono text-[12.5px] text-text-muted">{base ? hora(base + min * 60_000) : ""}</time>
           </div>
         </div>
-        <div className="mt-auto flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setRelatando(true)}
+          className="mt-auto flex min-h-12 items-center justify-center gap-2 rounded-md border border-surface-2 bg-ink text-sm font-extrabold"
+        >
+          <IcAviso className="size-[17px] text-alerta" /> Reportar problema
+        </button>
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             aria-pressed={notificar}
@@ -160,6 +169,19 @@ export function TelaViagem({
           </button>
         </div>
       </div>
+      {relatando && (
+        <GavetaRelato
+          onFechar={() => setRelatando(false)}
+          contexto={{
+            servico: perna.linha,
+            shapeId: perna.shapeId,
+            stopId: proximaParada.stopId,
+            idVeiculo: veiculo?.idVeiculo,
+            lat: veiculo?.lat,
+            lon: veiculo?.lon,
+          }}
+        />
+      )}
     </div>
   );
 }
