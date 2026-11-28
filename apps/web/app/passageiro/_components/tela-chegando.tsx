@@ -124,12 +124,22 @@ export function TelaChegando({
     () => (linha?.veiculos ?? []).map((v) => ({ id: v.idVeiculo, lat: v.lat, lon: v.lon, destaque: v.idVeiculo === alvoId, mudo: v.gpsMudo })),
     [linha, alvoId],
   );
-  // Strong line only for the stretch the bus still has to ride to the stop; the
-  // rest of the line (a whole loop on circular lines) stays muted.
+  // Three strengths on the line: the stretch the passenger rides (boarding →
+  // alighting) in strong red, the stretch the bus still has to cover to reach
+  // the stop in the line color, and the rest of the line thin and muted.
   const alvo = linha?.veiculos.find((v) => v.idVeiculo === alvoId);
+  const descida = perna.paradas.at(-1)!;
   const trecho = useMemo(
     () => (linha && alvo ? (trechoDaLinha(linha.tracado, alvo, ponto) ?? undefined) : undefined),
     [linha, alvo, ponto],
+  );
+  const trajeto = useMemo(
+    () => (linha ? (trechoDaLinha(linha.tracado, ponto, descida) ?? undefined) : undefined),
+    [linha, ponto, descida],
+  );
+  const desembarque = useMemo(
+    () => ({ lat: descida.lat, lon: descida.lon, nome: `Desça · ${nomeCurto(descida.nome)}` }),
+    [descida],
   );
   // The person is basically at the stop: one marker, no walking line.
   const noPonto = distanciaM(origemPe, ponto) < 40;
@@ -137,8 +147,10 @@ export function TelaChegando({
   return (
     <div className="relative min-h-0 flex-1">
       <Mapa
-        tracado={trecho ?? linha?.tracado}
-        percorrido={trecho ? linha?.tracado : undefined}
+        tracado={trecho}
+        percorrido={linha?.tracado}
+        trajeto={trajeto}
+        desembarque={desembarque}
         cor={linha?.cor}
         numeroLinha={perna.linha}
         onibus={onibus}

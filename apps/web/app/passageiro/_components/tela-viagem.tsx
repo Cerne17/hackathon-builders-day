@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buscarChegadas, buscarLinha } from "../_lib/api";
 import { Avisos } from "@/components/avisos";
 import { usePolling } from "../_lib/use-linhas";
-import { distanciaM, hora, nomeCurto } from "../_lib/util";
+import { distanciaM, hora, nomeCurto, trechoDaLinha } from "../_lib/util";
 import { IcAviso, IcCheck, IcSino } from "./icones";
 import { Linha } from "./linha";
 import { Mapa } from "./mapa";
@@ -117,12 +117,17 @@ export function TelaViagem({
     [veiculo],
   );
   const seguir = useMemo(() => (veiculo ? { lat: veiculo.lat, lon: veiculo.lon } : undefined), [veiculo]);
+  // Only what is left of the ride in strong red (bus → alighting stop); the rest of the line muted.
+  const trajeto = useMemo(
+    () => (linha ? (trechoDaLinha(linha.tracado, veiculo ?? perna.paradas[0], destino) ?? undefined) : undefined),
+    [linha, veiculo, perna.paradas, destino],
+  );
   const enquadrar = useMemo(() => [perna.paradas[0], destino], [perna.paradas, destino]);
 
   return (
     <div className="relative min-h-0 flex-1">
       <div className="absolute inset-x-0 top-0 bottom-[44%]">
-        <Mapa tracado={linha?.tracado} cor={linha?.cor} numeroLinha={perna.linha} onibus={onibus} paradas={paradas} desembarque={desembarque} seguir={seguir} enquadrar={enquadrar} tresD={false} />
+        <Mapa percorrido={linha?.tracado} trajeto={trajeto} cor={linha?.cor} numeroLinha={perna.linha} onibus={onibus} paradas={paradas} desembarque={desembarque} seguir={seguir} enquadrar={enquadrar} tresD={false} />
       </div>
 
       <div className="absolute inset-x-3.5 top-14 z-10 grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 rounded-[20px] bg-profundo px-4 py-3.5 text-on-profundo">
