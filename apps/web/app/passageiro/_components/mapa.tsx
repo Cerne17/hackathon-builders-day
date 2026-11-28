@@ -3,7 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import maplibregl, { type GeoJSONSource, type Map as MapaML, type Marker } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import { corDaLinha } from "../_lib/util";
+import { corNoMapa } from "../_lib/util";
 
 /** Free vector tiles, no key (openfreemap.org). Liberty has 3D buildings. */
 const ESTILO = "https://tiles.openfreemap.org/styles/liberty";
@@ -108,7 +108,7 @@ export function Mapa(p: PropsMapa) {
   const enquadrado = useRef(false);
   const [pronto, setPronto] = useState(false);
   const aoTocar = useRef(p.onPonto);
-  const cor = corDaLinha(p.cor);
+  const cor = corNoMapa(p.cor) ?? cssVar("--info", "royalblue");
 
   useEffect(() => {
     aoTocar.current = p.onPonto;
@@ -128,7 +128,12 @@ export function Mapa(p: PropsMapa) {
     const ro = new ResizeObserver(() => m.resize());
     ro.observe(caixa.current);
     m.on("load", () => {
-      const texto = cssVar("--text", "black");
+      // 3D buildings half transparent: the line and the walking path stay visible behind them.
+      for (const l of m.getStyle().layers ?? []) {
+        if (l.type === "fill-extrusion") m.setPaintProperty(l.id, "fill-extrusion-opacity", 0.45);
+      }
+      // The basemap is always light: use the dark brand green in both themes.
+      const texto = cssVar("--apoio", "darkgreen");
       m.addSource("percorrido", { type: "geojson", data: linhaGeo(undefined) });
       m.addSource("tracado", { type: "geojson", data: linhaGeo(undefined) });
       m.addSource("ape", { type: "geojson", data: linhaGeo(undefined) });
