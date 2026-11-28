@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type IncidenteDeLinha, agentesPorLinha, estadoDoAgente, recorrencias } from "./index";
+import { type IncidenteDeLinha, agentesPorLinha, estadoDoAgente, horaDaFaixa, recorrencias } from "./index";
 
 const DIAS = ["2026-11-07", "2026-11-14", "2026-11-21", "2026-11-28"];
 
@@ -17,8 +17,8 @@ describe("recorrencias", () => {
       (id) => (id === "ITA" ? "Itaóca" : id),
     );
     expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ servico: "908", tipo: "buraco", dias: ["2026-11-07", "2026-11-14", "2026-11-28"], eventos: 4, totalDias: 4, faixaHoras: [10, 11] });
-    expect(r[0].sugestao).toBe("Pedir ao superior: reforço de frota na linha 908 (ponto Itaóca) entre 10h e 11h, aos sábados.");
+    expect(r[0]).toMatchObject({ servico: "908", tipo: "buraco", dias: ["2026-11-07", "2026-11-14", "2026-11-28"], eventos: 4, totalDias: 4, faixa: [615, 660] });
+    expect(r[0].sugestao).toBe("Pedir ao superior: reforço de frota na linha 908 (ponto Itaóca) entre 10h15 e 11h, aos sábados.");
   });
 
   it("lists patterns on 2 of 5 days without a suggestion", () => {
@@ -30,7 +30,34 @@ describe("recorrencias", () => {
       ["a", "b", "c", "d", "e"],
     );
     expect(r[0].sugestao).toBeNull();
-    expect(r[0].faixaHoras).toEqual([10, 11]);
+    expect(r[0].faixa).toEqual([600, 660]);
+  });
+});
+
+describe("faixa de horário", () => {
+  it("rounds to 15-minute slots instead of whole hours", () => {
+    const r = recorrencias(
+      [
+        { dia: "a", tipo: "comboio", servico: "1", stopId: "P", minutoLocal: 607 },
+        { dia: "b", tipo: "comboio", servico: "1", stopId: "P", minutoLocal: 661 },
+      ],
+      ["a", "b"],
+    );
+    // 10:07 → 10h, 11:01 → 11h15; whole hours would say "até 12h", after the data ends.
+    expect(r[0].faixa).toEqual([600, 675]);
+    expect(horaDaFaixa(675)).toBe("11h15");
+    expect(horaDaFaixa(600)).toBe("10h");
+  });
+
+  it("never returns an empty window", () => {
+    const r = recorrencias(
+      [
+        { dia: "a", tipo: "comboio", servico: "1", stopId: "P", minutoLocal: 630 },
+        { dia: "b", tipo: "comboio", servico: "1", stopId: "P", minutoLocal: 630 },
+      ],
+      ["a", "b"],
+    );
+    expect(r[0].faixa).toEqual([630, 645]);
   });
 });
 

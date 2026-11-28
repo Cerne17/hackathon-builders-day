@@ -25,11 +25,20 @@ export type Recorrencia = {
   dias: string[];
   totalDias: number;
   eventos: number;
-  /** Hour range (local) covering the events, e.g. [10, 11] = between 10h and 11h. */
-  faixaHoras: [number, number];
+  /** Local time window covering the events, in minutes since midnight, on 15-min slots: [615, 660] = 10h15 to 11h. */
+  faixa: [number, number];
   /** Text for a supervisor, only for recurring service gaps. */
   sugestao: string | null;
 };
+
+const SLOT_MIN = 15;
+
+/** Minutes since midnight as Brazilian short time: 600 → "10h", 615 → "10h15". */
+export function horaDaFaixa(min: number) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`;
+}
 
 /** A pattern is recurring from this share of the available days on. */
 export const FRACAO_RECORRENTE = 0.5;
@@ -58,8 +67,12 @@ export function recorrencias(eventos: EventoDoDia[], dias: string[], nomeDoPonto
     const ds = [...new Set(evs.map((e) => e.dia))].sort();
     if (ds.length < 2) continue;
     const minutos = evs.map((e) => e.minutoLocal);
-    const faixaHoras: [number, number] = [Math.floor(Math.min(...minutos) / 60), Math.ceil(Math.max(...minutos) / 60)];
-    if (faixaHoras[1] === faixaHoras[0]) faixaHoras[1] += 1;
+    // 15-minute slots: whole hours stretched 11:01 into "até 12h", after the data ends (11h30).
+    const faixa: [number, number] = [
+      Math.floor(Math.min(...minutos) / SLOT_MIN) * SLOT_MIN,
+      Math.ceil(Math.max(...minutos) / SLOT_MIN) * SLOT_MIN,
+    ];
+    if (faixa[1] === faixa[0]) faixa[1] += SLOT_MIN;
     const { servico, stopId, tipo } = evs[0];
     const recorrente = ds.length / total >= FRACAO_RECORRENTE;
     const acao = SUGERE[tipo];
@@ -70,10 +83,10 @@ export function recorrencias(eventos: EventoDoDia[], dias: string[], nomeDoPonto
       dias: ds,
       totalDias: total,
       eventos: evs.length,
-      faixaHoras,
+      faixa,
       sugestao:
         recorrente && acao
-          ? `Pedir ao superior: ${acao} na linha ${servico}${stopId ? ` (ponto ${nomeDoPonto(stopId)})` : ""} entre ${faixaHoras[0]}h e ${faixaHoras[1]}h, aos sábados.`
+          ? `Pedir ao superior: ${acao} na linha ${servico}${stopId ? ` (ponto ${nomeDoPonto(stopId)})` : ""} entre ${horaDaFaixa(faixa[0])} e ${horaDaFaixa(faixa[1])}, aos sábados.`
           : null,
     });
   }

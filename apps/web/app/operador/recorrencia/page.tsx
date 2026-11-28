@@ -4,6 +4,7 @@ import { NavOperador } from "@/components/nav-operador";
 import { forbidden, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { horaDaFaixa } from "@repo/incidentes";
 import { relatorioDeRecorrencia } from "@/lib/recorrencia";
 import { exigirPapel } from "@/lib/sessao";
 
@@ -15,7 +16,13 @@ const TIPO: Record<string, string> = {
   buraco: "Buraco de intervalo",
   gps_mudo: "GPS mudo",
 };
-const data = (d: string) => d.split("-").reverse().slice(0, 2).join("/");
+/**
+ * Saturdays A and B of the event came with swapped dates (03/01 and 10/01,
+ * docs/evento/mobilidade/README.md), which read as two months earlier next to
+ * the history days. Name them as the event does.
+ */
+const SABADOS_DO_EVENTO: Record<string, string> = { "2026-01-03": "sáb. A", "2026-01-10": "sáb. B" };
+const data = (d: string) => SABADOS_DO_EVENTO[d] ?? d.split("-").reverse().slice(0, 2).join("/");
 
 async function Relatorio() {
   await connection();
@@ -46,7 +53,7 @@ async function Relatorio() {
         <div>
           <dt className="text-text-muted">Sábados analisados</dt>
           <dd className="font-mono text-xl font-medium">{r.dias.length}</dd>
-          <dd className="text-xs text-text-muted">{r.dias.map(data).join(", ")} · 10h às 11h30</dd>
+          <dd className="text-xs text-text-muted">{r.dias.map(data).join(", ")} · entre 10h e 11h30</dd>
         </div>
         <div>
           <dt className="text-text-muted">Problemas que se repetem</dt>
@@ -103,7 +110,7 @@ async function Relatorio() {
                   </td>
                   <td className="px-3 py-2 font-mono">{x.eventos}</td>
                   <td className="px-3 py-2 font-mono">
-                    {x.faixaHoras[0]}h–{x.faixaHoras[1]}h
+                    {horaDaFaixa(x.faixa[0])}–{horaDaFaixa(x.faixa[1])}
                   </td>
                 </tr>
               ))}
