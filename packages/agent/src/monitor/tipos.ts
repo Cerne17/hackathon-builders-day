@@ -22,7 +22,7 @@ export type PosicaoReplay = {
 /** Typical behaviour of a line (or one shape of it) over a past window. */
 export type HistoricoTrecho = {
   /** Where the numbers come from. GTFS normals per stretch are not loaded yet (issue #9). */
-  fonte: "posicoes_replay" | "gtfs";
+  fonte: "posicoes_replay" | "posicoes_ao_vivo" | "gtfs";
   gtfsDisponivel: boolean;
   observacao: string | null;
   desde: string;

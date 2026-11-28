@@ -27,6 +27,9 @@ type PernaOnibus = Extract<RotaApi["pernas"][number], { tipo: "onibus" }>;
  */
 export function AppPassageiro() {
   const relogio = useRelogio();
+  return <Jornada key={relogio?.contextoId ?? "carregando"} relogio={relogio} />;
+}
+function Jornada({ relogio }: { relogio: ReturnType<typeof useRelogio> }) {
   // The destination search is the first screen; the nearby-stops map is one tap away.
   const [etapa, setEtapa] = useState<Etapa>("busca");
   const [pilha, setPilha] = useState<Vista[]>([{ etapa: "inicio" }]);

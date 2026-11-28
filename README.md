@@ -5,10 +5,74 @@
 | | |
 | --- | --- |
 | **Time** | Rato de Ônibus |
-| **Integrantes** | Miguel Badany Cerne · Bernardo Pozzato · Fernando Bruzzi · Enzo Sampaio<!-- TODO(entrega): completar com os outros dois integrantes --> |
+| **Integrantes** | Miguel Badany Cerne · Bernardo Pozzato · Fernando Bruzzi · Enzo Sampaio |
 | **Trilha** | Prefeitura do Rio — Monitor Inteligente da Mobilidade (Desafio 10 do Desafio Rio, SMTR) |
 | **Produto** | https://1565.cerne.pro |
 | **Pitch** | https://1565.pitch.cerne.pro |
+
+> **Os outros apps foram feitos para os dias em que tudo dá certo. O nosso foi feito
+> para os dias em que tudo dá errado.**
+>
+> Apps de mobilidade usam o histórico para acertar o **caso médio**. Mas não é no caso
+> médio que o ônibus quebra, sai do trajeto ou deixa um buraco de 40 minutos no ponto.
+> São as **exceções** que atrasam e marcam a vida de quem anda de ônibus. Nós detectamos
+> essas exceções no GPS, investigamos com agentes de IA, deixamos um operador da SMTR
+> decidir e avisamos o passageiro no ponto, na linha e na rota. A meta da Prefeitura
+> para esse alerta é de até 2 minutos.
+
+## Avalie em 5 minutos
+
+Tudo roda sobre dados reais da SMTR (replay do sábado A, 10h–11h10), com um
+**horário simulado** visível no topo. O resultado é reproduzível e nada vem do futuro.
+
+| # | Onde | O que fazer | O que observar |
+| --- | --- | --- | --- |
+| 1 | [Passageiro](https://1565.cerne.pro/passageiro) (celular ou janela estreita) | Toque em **Maracanã** e abra a rota **Mais rápida** | Previsão de chegada **com faixa** ("entre 6 e 10 min"), caminho a pé, ponto de embarque e ônibus no mapa |
+| 2 | Mesma tela, campo **"Ou peça ao assistente"** | Escreva *"Quero chegar no Maracanã até 11h30"* | O **agente de trajeto** acha o destino, planeja com baldeação e **confere o horário em código**: se não couber, ele diz |
+| 3 | [Operador](https://1565.cerne.pro/modo-dev) (desktop), senha de demonstração **`1234`** | Abra um incidente e clique em **Investigar com agentes** | **Agente Monitor** (GPT-OSS) investiga com ferramentas e **Agente de Triagem** (Gemini, outro fornecedor) recomenda; cada passo aparece no rastro |
+| 4 | Mesmo cartão | **Aceite, ajuste ou rejeite**; opcionalmente notifique a operadora | A decisão humana fica registrada, e a concordância IA × humano aparece no topo da fila |
+| 5 | Cartão decidido → **Ver o aviso como passageiro** | — | O aviso aprovado aparece para o passageiro no ponto afetado: o laço operador → passageiro fechado |
+| 6 | [`entregas/`](entregas/) | Abra os CSVs | Previsões dos casos principal e adicional, `eventos.csv` e `decisoes.csv` no formato oficial |
+
+A [conta de operador](https://1565.cerne.pro/entrar) também funciona; o acesso vai ao
+júri por canal privado. Passo a passo detalhado em
+[Deploy e exemplo para o jurado](#deploy-e-exemplo-para-o-jurado).
+
+## Destaques
+
+- **Exceção, não média.** Um detector por regras procura buraco de intervalo,
+  comboio, desvio de trajeto, viagem que não saiu e GPS mudo, sempre com
+  **evidência** (veículos, horários, distâncias) e confiança. Evento é candidato, não fato.
+- **Agentes que trabalham, não um chat.** Dois agentes com ferramentas de verdade,
+  com passos obrigatórios de investigação, saída validada por schema e **rastro
+  completo** de cada chamada em `agent_runs` / `agent_steps`. Monitor e Triagem usam
+  **modelos de fornecedores diferentes**, como pede o nível 3.
+- **Humano no laço, de verdade.** Nada chega ao passageiro sem decisão do operador.
+  Aceitar, ajustar, rejeitar (com motivo) e notificar a operadora ficam registrados.
+- **Travas contra alucinação em código, não só no prompt.** A rota que o assistente
+  recomenda vem do planejador, nunca do texto do modelo. Destino ambíguo bloqueia o
+  planejamento até o passageiro escolher. "Avisar" nunca sai sem texto. Modelo com
+  resposta fora do formato cai para um modelo reserva.
+- **Previsão medida, sem vazamento.** No script oficial, **64–91%** dos pedidos com
+  erro ≤ 2 min, contra **26–47%** da linha de base do evento, avaliado sem o dia dos
+  exemplos ([detalhes](#previsão-de-chegada-nível-1)).
+- **Rotas com baldeação.** Bellman-Ford limitado a 4 embarques, com trechos a pé e
+  espera pelo ETA real no primeiro ônibus ([ADR 0007](docs/adr/0007-roteamento-baldeacao.md)).
+- **Feito para quem está no ponto.** Web mobile-first, áudio em todas as telas,
+  linguagem direta, "Você"/"Partida" e legenda no mapa.
+- **Engenharia para produção.** Monorepo TypeScript, schema e migrations em código
+  (aplicadas no deploy de produção), 130+ testes automatizados, decisões de
+  arquitetura registradas em [ADRs](docs/adr/).
+
+## Telas
+
+| Passageiro: início | Assistente de trajeto | Chegando ao ponto |
+| --- | --- | --- |
+| ![Tela inicial do passageiro com busca de destino e assistente](docs/screenshots/01-passageiro-inicio.png) | ![Assistente avisando que a rota não chega até 11h30, com conferência em código](docs/screenshots/02-passageiro-assistente.png) | ![Mapa com partida, caminho a pé, ponto de embarque e previsão com faixa](docs/screenshots/03-passageiro-chegando.png) |
+
+**Operador da SMTR:** fila priorizada, evidência do detector e investigação do Agente Monitor da Linha.
+
+![Painel do operador com fila de incidentes e investigação do agente](docs/screenshots/04-operador-fila.jpg)
 
 ## Problema
 

@@ -18,7 +18,19 @@ não modifica a carga de replay nem os registros de eventos/decisões existentes
 5. Após conferir a coleta, definir a mesma `SMTR_GTFS_VERSION` no web para que
    `/api/ao-vivo/veiculos` leia o cache persistente.
 
-## Execução
+## Execução na Vercel Pro
+
+O projeto usa `vercel.json` para chamar `GET /api/smtr/coletar` a cada minuto.
+O cabeçalho Bearer é preenchido pela Vercel a partir de `CRON_SECRET`.
+O plano Pro foi confirmado pela CLI; Hobby não suporta esse cron. As variáveis
+`CRON_SECRET` e `SMTR_GTFS_VERSION` foram configuradas em Production; o catálogo
+aprovado foi importado e uma rodada real gravou 1.590 ônibus e 182 BRTs em
+28/11/2026, 17h10 (Brasília). O cron começa com o deploy do PR correspondente.
+
+A medição de 30 minutos com escrita/custo/retensão permanece pendente, por limite
+de tempo da entrega. A amostragem HTTP abaixo não substitui essa medição.
+
+## Execução alternativa
 
 `pnpm --filter web smtr:coletar` precisa de processo supervisionado com reinício
 automático e logs. `--uma-vez` faz uma rodada limitada para smoke test.

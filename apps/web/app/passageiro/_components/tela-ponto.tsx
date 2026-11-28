@@ -39,13 +39,14 @@ export function TelaPonto({
   const minDe = (iso: string | null) => (iso && base !== null ? Math.max(0, Math.round((Date.parse(iso) - base) / 60_000)) : null);
   const ativos = (dado?.chegadas ?? []).filter((c) => !c.gpsMudo && c.minutos !== null);
   const mudos = (dado?.chegadas ?? []).filter((c) => c.gpsMudo);
+  const semPrevisao = dado?.fonte === "ao_vivo" ? "Previsões ao vivo em validação. Nenhuma previsão disponível neste ponto." : "Nenhum ônibus com GPS a caminho agora.";
   const fala = dado
     ? ativos.length
       ? `Ponto ${dado.ponto.nome}. ${ativos
           .slice(0, 3)
           .map((c) => `Linha ${c.linha} em ${c.minutos} minutos`)
           .join(". ")}.`
-      : `Ponto ${dado.ponto.nome}. Nenhum ônibus com GPS a caminho agora.`
+      : `Ponto ${dado.ponto.nome}. ${semPrevisao}`
     : "Carregando o ponto.";
 
   return (
@@ -77,7 +78,7 @@ export function TelaPonto({
 
         <section className="grid gap-1">
           <h2 className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-text-muted">Próximos ônibus</h2>
-          {dado && ativos.length === 0 && <p className="py-2 text-sm text-text-muted">Nenhum ônibus com GPS a caminho agora.</p>}
+          {dado && ativos.length === 0 && <p className="py-2 text-sm text-text-muted">{semPrevisao}</p>}
           <ol>
             {ativos.slice(0, 8).map((c) => {
               const min = minDe(c.min);

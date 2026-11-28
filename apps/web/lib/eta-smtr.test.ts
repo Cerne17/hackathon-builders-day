@@ -36,7 +36,7 @@ test("live ETA only uses persisted readings from the validated catalogue and ser
       instante: new Date(T - 1000), registradoEm: new Date(T - 10_000), publicadoEm: new Date(T - 10_000),
     };
     await db.insert(posicoesAoVivo).values(leitura);
-    const contexto = { fonte: "ao_vivo", gtfsVersao: versao, instante: T } as const;
+    const contexto = { fonte: "ao_vivo", gtfsVersao: versao, instante: T, revisao: 0 } as const;
     const rede = montarRede({
       shapes: [forma], paradas: [0, 500, 1000].map((distM, seq) => ({ shapeId: "s", stopId: "P" + seq, distM, seq })),
       tempos: [], velocidades: [], velocidadeRedeMps: 5,

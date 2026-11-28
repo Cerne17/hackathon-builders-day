@@ -1,5 +1,7 @@
 "use client";
 
+import { headersContexto } from "@/lib/relogio-cliente";
+
 import type { AlertaApi, RotaApi } from "@repo/shared";
 import { useState, useSyncExternalStore } from "react";
 import type { Lugar } from "../_lib/api";
@@ -67,7 +69,7 @@ export function Assistente({
     setErro(null);
     const resp = await fetch("/api/agente/trajeto", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...headersContexto() },
       body: JSON.stringify({
         pergunta,
         origem: origem.stopId ?? `${origem.lat},${origem.lon}`,
