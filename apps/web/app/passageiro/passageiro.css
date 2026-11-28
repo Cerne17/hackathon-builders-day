@@ -1,5 +1,8 @@
 /* Map markers for the passenger screens. Colors come from brand tokens; --cor is the line's GTFS color (data). */
-.onibus-mk { position: relative; width: 40px; height: 40px; }
+/* No `position` on marker roots: MapLibre's .maplibregl-marker is position:absolute and
+   places it by transform. Overriding it (e.g. relative) stacks markers in page flow and
+   drifts them away from their coordinates as the map zooms. */
+.onibus-mk { width: 40px; height: 40px; }
 .onibus-mk .rot { position: absolute; inset: -8px; transition: transform .6s ease; }
 .onibus-mk .seta { position: absolute; left: 50%; top: 0; margin-left: -6px; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 9px solid var(--cor); }
 .onibus-mk .corpo { position: absolute; inset: 4px; border-radius: 9px; background: var(--cor); border: 3px solid var(--surface); display: grid; place-items: center; }
@@ -9,10 +12,19 @@
 .onibus-mk:not(.destaque) .num { display: none; }
 .onibus-mk.destaque .corpo { inset: 0; border-width: 3px; }
 .onibus-mk.mudo .corpo { background: var(--text-muted); }
-.embarque-mk { width: 26px; height: 26px; border-radius: 50%; background: var(--esmeralda); border: 3px solid var(--surface); box-sizing: border-box; position: relative; }
+.embarque-mk { width: 26px; height: 26px; border-radius: 50%; background: var(--esmeralda); border: 3px solid var(--surface); box-sizing: border-box; }
 .embarque-mk::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--on-esmeralda); }
 .desembarque-mk { width: 18px; height: 18px; border-radius: 4px; background: var(--text); border: 3px solid var(--surface); box-sizing: content-box; }
-.usuario-mk { width: 18px; height: 18px; border-radius: 50%; background: var(--info); border: 3px solid var(--surface); }
+.usuario-mk { width: 18px; height: 18px; border-radius: 50%; background: var(--info); border: 3px solid var(--surface); box-shadow: 0 0 0 0 color-mix(in srgb, var(--info) 45%, transparent); }
+.usuario-mk .voce { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); font: 800 11px var(--font-body); background: var(--info); color: var(--surface); border-radius: 999px; padding: 2px 8px; white-space: nowrap; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { .usuario-mk { animation: halo 2s ease-out infinite; } }
+@keyframes halo { 70% { box-shadow: 0 0 0 14px transparent; } }
+.legenda-mapa { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font: 700 11px var(--font-body); color: var(--text); background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--surface-2); border-radius: 999px; padding: 4px 12px; }
+.legenda-mapa .item { display: inline-flex; align-items: center; gap: 5px; }
+.legenda-mapa .ponto-voce { width: 10px; height: 10px; border-radius: 50%; background: var(--info); border: 2px solid var(--surface); }
+.legenda-mapa .traco { width: 18px; height: 0; border-top: 4px solid var(--mapa-trajeto); border-radius: 2px; }
+.legenda-mapa .traco.ape { border-top: 4px dotted var(--on-esmeralda); }
+.legenda-mapa .traco.passado { border-top-color: var(--mapa-passado); }
 .rotulo-mk { max-width: 220px; overflow: hidden; text-overflow: ellipsis; font: 700 12px var(--font-body); background: var(--surface); color: var(--text); border: 1px solid var(--surface-2); border-radius: 999px; padding: 3px 10px; white-space: nowrap; pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) { .ao-vivo { animation: pulso 1.6s ease-in-out infinite; } }
 @keyframes pulso { 50% { opacity: .3; } }
