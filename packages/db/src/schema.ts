@@ -489,3 +489,34 @@ export const relatos = pgTable(
   },
   (t) => [index("relatos_servico_idx").on(t.servico, t.instante), index("relatos_tipo_idx").on(t.tipo, t.instante)],
 );
+
+/** Persistent SMTR collection, versioned independently of replay (#130). */
+export const smtrCatalogos = pgTable("smtr_catalogos", {
+  versao: text("versao").primaryKey(),
+  viagens: jsonb("viagens").$type<{ tripId: string; shapeId: string; routeId: string; directionId: number | null }[]>().notNull(),
+  formasHash: text("formas_hash").notNull(),
+  carregadoEm: instant("carregado_em").notNull().defaultNow(),
+});
+export const smtrFeeds = pgTable("smtr_feeds", {
+  modal: text("modal", { enum: ["onibus", "brt"] }).primaryKey(),
+  token: uuid("token"),
+  leaseAte: instant("lease_ate"),
+  proximaTentativa: instant("proxima_tentativa").notNull().defaultNow(),
+  estado: jsonb("estado").$type<Record<string, unknown>>().notNull().default({}),
+});
+export const posicoesAoVivo = pgTable("posicoes_ao_vivo", {
+  routeId: text("route_id"), tripId: text("trip_id"), rumo: real("rumo"),
+  instante: instant("instante").notNull(),
+  idVeiculo: text("id_veiculo").notNull(),
+  servico: text("servico"), sentido: text("sentido"), shapeId: text("shape_id"),
+  latitude: doublePrecision("latitude").notNull(), longitude: doublePrecision("longitude").notNull(),
+  velocidade: real("velocidade"), registradoEm: instant("registrado_em").notNull(),
+  publicadoEm: instant("publicado_em").notNull(), versaoGtfs: text("versao_gtfs").notNull(),
+  modal: text("modal", { enum: ["onibus", "brt"] }).notNull(),
+  vinculo: text("vinculo").notNull(),
+}, t => [
+  primaryKey({ columns: [t.idVeiculo, t.registradoEm, t.versaoGtfs] }),
+  index("posicoes_vivo_instante_idx").on(t.instante),
+  index("posicoes_vivo_linha_idx").on(t.servico, t.instante),
+  index("posicoes_vivo_shape_idx").on(t.shapeId, t.instante),
+]);

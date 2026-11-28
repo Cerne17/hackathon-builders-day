@@ -17,4 +17,6 @@ propor mudança estrutural; mudar uma decisão = novo ADR que substitui o antigo
 | [0009](0009-telegram.md) | Telegram como canal da demo de trajetos | Aceita |
 | [0010](0010-contexto-de-operacao.md) | Contexto de operação: fonte e instante resolvidos juntos | Aceita |
 
+| [0011](0011-coleta-smtr.md) | Coleta persistente e compartilhada da SMTR | Proposta |
+
 Modelo para um ADR novo: copie qualquer um e troque o número.
