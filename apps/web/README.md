@@ -55,11 +55,12 @@ Para conferir um aviso, consulte um ponto ou linha afetado no passageiro.
 Antes das 10:01 ainda não há snapshot GPS. No fim da janela, volte o horário
 pelo painel do operador. A navegação do passageiro não reinicia a simulação.
 
-Para desenvolvimento, resolva T uma vez por requisição com `instanteDaConsulta`
-de `lib/relogio.ts` e passe-o às funções de domínio. O parâmetro `t=<ISO>` das
-APIs serve para consultas históricas explícitas; os clientes normais o omitem.
-Execute `pnpm --filter web test` para verificar a resolução do tempo.
-Veja [ADR 0007](../../docs/adr/0007-relogio-compartilhado.md).
+Para desenvolvimento, resolva o contexto (fonte e T) uma vez por requisição com
+`contextoDaConsulta` de `lib/relogio.ts` e passe-o às funções de domínio. O
+parâmetro `t=<ISO>` das APIs serve para consultas históricas explícitas; os
+clientes normais o omitem. Execute `pnpm --filter web test` para verificar a
+resolução do tempo nos dois modos. Veja [ADR 0007](../../docs/adr/0007-relogio-compartilhado.md)
+e [ADR 0010](../../docs/adr/0010-contexto-de-operacao.md).
 
 ## Bot do Telegram
 
