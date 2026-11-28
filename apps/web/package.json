@@ -6,13 +6,16 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "auth:seed": "tsx scripts/seed-auth.ts"
   },
   "dependencies": {
+    "@better-auth/drizzle-adapter": "1.7.28",
     "@repo/agent": "workspace:*",
     "@repo/brand": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/gps": "workspace:*",
+    "better-auth": "1.7.28",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -26,6 +29,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
+    "tsx": "4.23.15",
     "typescript": "^5"
   },
   "packageManager": "pnpm@11.19.0"
