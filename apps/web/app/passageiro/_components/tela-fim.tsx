@@ -22,6 +22,7 @@ const PROBLEMAS: { rotulo: string; tipo: TipoRelato }[] = [
   { rotulo: "Não parou no ponto", tipo: "nao_parou" },
   { rotulo: "Tiroteio no caminho", tipo: "tiroteio" },
   { rotulo: "Ônibus pegando fogo", tipo: "fogo" },
+  { rotulo: "Outro", tipo: "outro" },
 ];
 
 export function TelaFim({
@@ -40,6 +41,8 @@ export function TelaFim({
 }) {
   const [nota, setNota] = useState<string | null>(null);
   const [problemas, setProblemas] = useState<TipoRelato[]>([]);
+  const [outroTexto, setOutroTexto] = useState("");
+  const comOutro = problemas.includes("outro");
   const [enviado, setEnviado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   // Under a minute means the trip was ended by hand right after boarding: no real duration to compare.
@@ -118,13 +121,30 @@ export function TelaFim({
                   );
                 })}
               </div>
+              {comOutro && (
+                <label className="flex flex-col gap-1.5 text-sm font-bold">
+                  Conte o que aconteceu
+                  <textarea
+                    maxLength={280}
+                    value={outroTexto}
+                    onChange={(e) => setOutroTexto(e.target.value)}
+                    placeholder="Ex.: o motorista não abriu a porta de trás"
+                    className="min-h-20 w-full resize-none rounded-md border border-surface-2 bg-surface p-3 text-sm font-normal text-text"
+                  />
+                </label>
+              )}
               {erro && <p className="text-sm text-alerta">{erro}</p>}
               <button
                 type="button"
-                className="btn-cta w-full"
+                className="btn-cta w-full disabled:opacity-50"
+                disabled={problemas.length === 0 || (comOutro && !outroTexto.trim())}
                 onClick={async () => {
                   try {
-                    await Promise.all(problemas.map((tipo) => enviarRelato({ ...contexto, tipo })));
+                    await Promise.all(
+                      problemas.map((tipo) =>
+                        enviarRelato({ ...contexto, tipo, texto: tipo === "outro" ? outroTexto.trim() : undefined }),
+                      ),
+                    );
                     setEnviado(true);
                   } catch (e) {
                     setErro((e as Error).message);
