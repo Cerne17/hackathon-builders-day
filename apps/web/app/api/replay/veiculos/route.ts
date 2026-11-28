@@ -1,6 +1,7 @@
 import { and, asc, createDb, eq, posicoesReplay } from "@repo/db";
 import { minutoDoInstante } from "@repo/gps";
 import { instanteDaConsulta, janelaDoReplay } from "@/lib/relogio";
+import { tracadosDosVeiculos, vincular } from "@/lib/vinculo";
 
 /**
  * GET /api/replay/veiculos?t=<ISO>&servico=<linha>
@@ -9,6 +10,11 @@ import { instanteDaConsulta, janelaDoReplay } from "@/lib/relogio";
  * from the per-minute replay of the loaded GPS data (any day and hours). `t` is floored to its minute: the
  * snapshot at minute T only holds records with `datetime` and `minuto_utc`
  * before T, so nothing from the future of `t` leaks in.
+ *
+ * `shapeId` is the validated link: kept only when the vehicle's service is the
+ * shape's line and it is near the polyline (#142). Otherwise it is `null`,
+ * `vinculo` is "recusado" and `motivoVinculo` says why. A stopped vehicle far
+ * from its shape may be at a garage or terminal: the dataset does not say.
  */
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -45,8 +51,8 @@ export async function GET(req: Request) {
       servico: posicoesReplay.servico,
       sentido: posicoesReplay.sentido,
       shapeId: posicoesReplay.shapeId,
-      latitude: posicoesReplay.latitude,
-      longitude: posicoesReplay.longitude,
+      lat: posicoesReplay.latitude,
+      lon: posicoesReplay.longitude,
       velocidade: posicoesReplay.velocidade,
       registradoEm: posicoesReplay.registradoEm,
       idadeS: posicoesReplay.idadeS,
@@ -55,5 +61,13 @@ export async function GET(req: Request) {
     .where(filtro)
     .orderBy(asc(posicoesReplay.idVeiculo));
 
-  return Response.json({ instante: instante.toISOString(), total: rows.length, veiculos: rows });
+  const tracados = await tracadosDosVeiculos(db, rows.map((r) => r.shapeId));
+  const veiculos = rows.map(({ lat, lon, ...r }) => {
+    const v = vincular({ ...r, lat, lon }, tracados);
+    return { ...r, shapeId: v.shapeId, vinculo: v.vinculo, motivoVinculo: v.motivoVinculo, latitude: lat, longitude: lon };
+  });
+  const vinculos = { ok: 0, sem_shape: 0, recusado: 0 };
+  for (const v of veiculos) vinculos[v.vinculo]++;
+
+  return Response.json({ instante: instante.toISOString(), total: veiculos.length, vinculos, veiculos });
 }
