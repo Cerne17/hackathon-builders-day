@@ -157,7 +157,7 @@ export function TelaFim({
           )}
         </>
       )}
-      <button type="button" onClick={onNovaViagem} className="mt-auto py-2 text-sm font-bold text-verde">
+      <button type="button" onClick={onNovaViagem} className="mt-auto flex min-h-12 w-full items-center justify-center rounded-md border-2 border-surface-2 bg-surface text-[15px] font-extrabold">
         Nova viagem
       </button>
     </div>
