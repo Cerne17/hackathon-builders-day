@@ -3,6 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { type GeoJSONSource, Map as MapaLibre } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
+import { useRelogioSimulado } from "@/lib/relogio-cliente";
 import { AVISO_SEM_MAPA, webglDisponivel } from "@/lib/webgl";
 import type { CamadasDoMapa } from "@/lib/mapa-operador";
 import { ALERTA, Icone, imagemDoIcone, ONIBUS } from "./icones";
@@ -10,13 +11,16 @@ import { ALERTA, Icone, imagemDoIcone, ONIBUS } from "./icones";
 /** Free vector basemap, no key (OpenFreeMap). */
 const ESTILO = "https://tiles.openfreemap.org/styles/positron";
 const CENTRO_RIO: [number, number] = [-43.2, -22.91];
+/** Also refresh within the same simulated minute (incident decisions), e.g. while paused. */
 const ATUALIZAR_MS = 30_000;
+const MINUTO = 60_000;
+/** Redraw rate of the moving buses while they glide between two snapshots. */
+const QUADRO_MS = 100;
 
 type Rede = {
   linhas: { shapeId: string; linha: string; destino: string | null; coords: [number, number][] }[];
   pontos: { stopId: string; nome: string; lat: number; lon: number }[];
 };
-type Relogio = { instante: string; janela: { inicio: string; fim: string } };
 type Camada = "incidentes" | "linhas" | "pontos" | "veiculos" | "lentos" | "falta";
 
 const NOMES: Record<Camada, string> = {
@@ -75,7 +79,7 @@ export function MapaOperador() {
   const mapa = useRef<MapaLibre | null>(null);
   const [pronto, setPronto] = useState(false);
   const [semMapa, setSemMapa] = useState(false);
-  const [relogio, setRelogio] = useState<Relogio>();
+  const relogio = useRelogioSimulado();
   /** Selected instant (ms); undefined = follow the shared simulated clock. */
   const [t, setT] = useState<number>();
   const [dados, setDados] = useState<CamadasDoMapa>();
@@ -187,38 +191,112 @@ export function MapaOperador() {
     };
   }, []);
 
+  // The replay has one snapshot per simulated minute: following the clock,
+  // load the layers whenever that minute changes (any speed, pause, jump).
+  const primeiroMinuto = relogio ? Date.parse(relogio.janela.inicio) + MINUTO : undefined;
+  const alvo =
+    t ?? (relogio && primeiroMinuto !== undefined ? Math.max(primeiroMinuto, Math.floor(relogio.ms / MINUTO) * MINUTO) : undefined);
+  const [recarga, setRecarga] = useState(0);
   useEffect(() => {
-    fetch("/api/replay/relogio")
-      .then((r) => (r.ok ? (r.json() as Promise<Relogio>) : null))
-      .then((r) => r && setRelogio(r))
-      .catch(() => {});
-  }, []);
-
-  // Dynamic layers at the selected instant; refresh while following the clock.
-  useEffect(() => {
-    let ativo = true;
-    const carregar = async () => {
-      const q = t === undefined ? "" : `?t=${new Date(t).toISOString()}`;
-      const r = await fetch(`/api/operador/mapa${q}`).catch(() => null);
-      if (!ativo) return;
-      if (!r?.ok) return setErro("Não foi possível carregar as camadas do instante.");
-      setErro(undefined);
-      setDados((await r.json()) as CamadasDoMapa);
-    };
-    carregar();
-    const id = t === undefined ? setInterval(carregar, ATUALIZAR_MS) : undefined;
-    return () => {
-      ativo = false;
-      if (id) clearInterval(id);
-    };
+    if (t !== undefined) return;
+    const id = setInterval(() => setRecarga((n) => n + 1), ATUALIZAR_MS);
+    return () => clearInterval(id);
   }, [t]);
+
+  // One request at a time; while one is in flight, only the latest target waits.
+  // At high speeds a minute passes faster than a request, so none is aborted.
+  const carregando = useRef(false);
+  const proximo = useRef<string | undefined>(undefined);
+  // Following the clock, the server resolves T (ADR 0007); `alvo` only triggers the load.
+  const consulta = t === undefined ? "" : `?t=${new Date(t).toISOString()}`;
+  const alvoAtual = useRef(alvo);
+  useEffect(() => {
+    alvoAtual.current = alvo;
+  }, [alvo]);
+  useEffect(() => {
+    if (alvo === undefined) return;
+    proximo.current = consulta;
+    if (carregando.current) return;
+    carregando.current = true;
+    void (async () => {
+      let atrasos = 0;
+      while (proximo.current !== undefined) {
+        const q = proximo.current;
+        proximo.current = undefined;
+        const r = await fetch(`/api/operador/mapa${q}`, { cache: "no-store" }).catch(() => null);
+        if (!r?.ok) {
+          setErro("Não foi possível carregar as camadas do instante.");
+          continue;
+        }
+        setErro(undefined);
+        const d = (await r.json()) as CamadasDoMapa;
+        setDados(d);
+        // The local tick can turn the minute slightly before the server's clock:
+        // ask again shortly instead of waiting a whole minute behind.
+        const alvo = alvoAtual.current;
+        if (q === "" && proximo.current === undefined && alvo !== undefined && Date.parse(d.instante) < alvo && atrasos++ < 3) {
+          await new Promise((ok) => setTimeout(ok, 1000));
+          proximo.current ??= "";
+        }
+      }
+      carregando.current = false;
+    })();
+  }, [alvo, consulta, recarga]);
+
+  // Buses glide from where they are drawn to the new snapshot over the real
+  // time one simulated minute takes, so they move continuously with the clock.
+  // Only between consecutive minutes while the clock runs; otherwise they jump.
+  const velocidadeAtual = t === undefined && relogio && !relogio.pausado ? relogio.velocidade : undefined;
+  const velocidade = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    velocidade.current = velocidadeAtual;
+  }, [velocidadeAtual]);
+  const frota = useRef<CamadasDoMapa["veiculos"]>([]);
+  useEffect(() => {
+    if (dados) frota.current = dados.veiculos;
+  }, [dados]);
+  // Keyed by the snapshot's minute: a refresh of the same minute keeps the glide going.
+  const instanteFrota = dados?.instante;
+  const desenhadas = useRef(new Map<string, [number, number]>());
+  const minutoDesenhado = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto || !m || !instanteFrota) return;
+    const fonte = m.getSource("veiculos") as GeoJSONSource;
+    const veiculos = frota.current;
+    const minuto = Math.floor(Date.parse(instanteFrota) / MINUTO);
+    const consecutivo = minutoDesenhado.current !== undefined && minuto - minutoDesenhado.current === 1;
+    minutoDesenhado.current = minuto;
+    const duracao = consecutivo && velocidade.current ? MINUTO / velocidade.current : 0;
+    const de = desenhadas.current;
+    const comeco = performance.now();
+    let quadro = 0;
+    let ultimo = -Infinity;
+    const desenhar = (agora: number) => {
+      const k = duracao ? Math.min(1, (agora - comeco) / duracao) : 1;
+      if (k < 1 && agora - ultimo < QUADRO_MS) {
+        quadro = requestAnimationFrame(desenhar);
+        return;
+      }
+      ultimo = agora;
+      const atuais = new Map<string, [number, number]>();
+      const feicoes = veiculos.map((v) => {
+        const a = de.get(v.idVeiculo);
+        const pos: [number, number] = a ? [a[0] + (v.lon - a[0]) * k, a[1] + (v.lat - a[1]) * k] : [v.lon, v.lat];
+        atuais.set(v.idVeiculo, pos);
+        return ponto(pos[0], pos[1], { servico: v.servico, gpsMudo: v.gpsMudo });
+      });
+      desenhadas.current = atuais;
+      fonte.setData(fc(feicoes));
+      if (k < 1) quadro = requestAnimationFrame(desenhar);
+    };
+    quadro = requestAnimationFrame(desenhar);
+    return () => cancelAnimationFrame(quadro);
+  }, [pronto, instanteFrota]);
 
   useEffect(() => {
     const m = mapa.current;
     if (!pronto || !m || !dados) return;
-    (m.getSource("veiculos") as GeoJSONSource).setData(
-      fc(dados.veiculos.map((v) => ponto(v.lon, v.lat, { servico: v.servico, gpsMudo: v.gpsMudo }))),
-    );
     (m.getSource("lentos") as GeoJSONSource).setData(
       fc(
         dados.lentos
@@ -248,7 +326,7 @@ export function MapaOperador() {
     mapa.current?.flyTo({ center: [i.lon, i.lat], zoom: 15 });
   }
 
-  const inicio = relogio ? Date.parse(relogio.janela.inicio) + 60_000 : undefined;
+  const inicio = primeiroMinuto;
   const fim = relogio ? Date.parse(relogio.janela.fim) : undefined;
   const atual = dados ? Date.parse(dados.instante) : undefined;
 
