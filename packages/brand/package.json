@@ -5,6 +5,7 @@
   "exports": {
     "./tokens.css": "./tokens.css",
     "./logo/*": "./logo/*",
-    "./rato-de-onibus/*": "./rato-de-onibus/*"
+    "./rato-de-onibus/*": "./rato-de-onibus/*",
+    "./mapa": "./mapa.ts"
   }
 }

@@ -372,3 +372,54 @@ test("com o token, responde 'digitando' na hora e manda a rota depois", async ()
   assert.equal(enviadas[0]?.method, "sendMessage");
   assert.match(String(enviadas[0]?.text), /Saída de Praça Tiradentes/);
 });
+
+/** Runs one message with the token path (background task) and the given map deps. */
+async function comMapa(texto: string, chatId: number, mapa: Dependencias["mapa"], enviarMensagem?: Dependencias["enviarMensagem"]) {
+  const ordem: string[] = [];
+  let pendente: (() => Promise<void>) | undefined;
+  await receberTelegram(comId(9300 + chatId, { message: { chat: { id: chatId, type: "private" }, text: texto } }), segredo, {
+    ...deps,
+    mapa,
+    enviarMensagem: enviarMensagem ?? (async (c) => void ordem.push(`texto:${String(c.text).includes("Pegue o ônibus 238")}`)),
+    emSegundoPlano: (t) => void (pendente = t),
+  });
+  await pendente?.().catch(() => ordem.push("erro"));
+  return ordem;
+}
+
+test("com o token, manda as etapas e depois o mapa da rota", async () => {
+  const fotos: { chatId: number; png: number[]; legenda: string }[] = [];
+  const ordem = await comMapa("Da Praça Tiradentes para o Maracanã", 801, {
+    async desenhar(r) {
+      assert.equal(r.pernas.length, 2);
+      return new Uint8Array([1, 2, 3]);
+    },
+    async enviarFoto(chatId, png, legenda) {
+      fotos.push({ chatId, png: [...png], legenda });
+    },
+  });
+  assert.deepEqual(ordem, ["texto:true"]);
+  assert.equal(fotos.length, 1);
+  assert.equal(fotos[0].chatId, 801);
+  assert.deepEqual(fotos[0].png, [1, 2, 3]);
+  assert.match(fotos[0].legenda, /A é a partida e B a chegada/);
+});
+
+test("sem rota não desenha mapa; mapa que falha não repete as etapas", async () => {
+  const nunca = { desenhar: async () => assert.fail("desenhou sem rota"), enviarFoto: async () => assert.fail("enviou foto sem rota") };
+  assert.deepEqual(await comMapa("Maracanã", 802, nunca), ["texto:false"]);
+  const falha = { desenhar: async () => { throw new Error("tiles fora do ar"); }, enviarFoto: async () => assert.fail("enviou foto sem imagem") };
+  assert.deepEqual(await comMapa("Da Praça Tiradentes para o Maracanã", 803, falha), ["texto:true"]);
+});
+
+test("se as etapas não saem, o mapa também não sai", async () => {
+  let fotos = 0;
+  const ordem = await comMapa(
+    "Da Praça Tiradentes para o Maracanã",
+    804,
+    { desenhar: async () => new Uint8Array([1]), enviarFoto: async () => void fotos++ },
+    async () => { throw new Error("rede"); },
+  );
+  assert.deepEqual(ordem, ["erro"]);
+  assert.equal(fotos, 0);
+});

@@ -2,6 +2,7 @@ import { createDb, eq, relatos, telegramConversas } from "@repo/db";
 import { after } from "next/server";
 import { consultarTrajeto } from "@/lib/assistente-trajeto";
 import { buscarPontosPorNome } from "@/lib/consultas-passageiro";
+import { desenharMapaRota } from "@/lib/mapa-rota-imagem";
 import { contextoDaConsulta } from "@/lib/relogio";
 import { type Conversas, receberTelegram } from "@/lib/telegram";
 
@@ -54,6 +55,22 @@ export function POST(req: Request) {
       async enviarMensagem(corpo: Record<string, unknown>) {
         const { method, ...resto } = corpo;
         await bot(String(method), resto);
+      },
+      // Route map as a photo after the steps (multipart upload of the PNG).
+      mapa: {
+        desenhar: desenharMapaRota,
+        async enviarFoto(chatId: number, png: Uint8Array, legenda: string) {
+          const corpo = new FormData();
+          corpo.set("chat_id", String(chatId));
+          corpo.set("caption", legenda);
+          corpo.set("photo", new Blob([png as Uint8Array<ArrayBuffer>], { type: "image/png" }), "rota.png");
+          const r = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendPhoto`, {
+            method: "POST",
+            body: corpo,
+            signal: AbortSignal.timeout(15_000),
+          });
+          if (!r.ok) throw new Error(`Telegram sendPhoto: ${r.status}`);
+        },
       },
     }),
     conversas: conversasNoBanco(),
