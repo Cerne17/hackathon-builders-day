@@ -4,6 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { type GeoJSONSource, Map as MapaLibre } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { useRelogioSimulado } from "@/lib/relogio-cliente";
+import { type Coord, type Tracado, indexarTracados, planejarMovimento, prepararTracado } from "@/lib/trajeto-onibus";
 import { AVISO_SEM_MAPA, webglDisponivel } from "@/lib/webgl";
 import type { CamadasDoMapa } from "@/lib/mapa-operador";
 import { ALERTA, Icone, imagemDoIcone, ONIBUS } from "./icones";
@@ -14,8 +15,11 @@ const CENTRO_RIO: [number, number] = [-43.2, -22.91];
 /** Also refresh within the same simulated minute (incident decisions), e.g. while paused. */
 const ATUALIZAR_MS = 30_000;
 const MINUTO = 60_000;
-/** Redraw rate of the moving buses while they glide between two snapshots. */
+/** Redraw rate of the moving buses while they glide between two readings. */
 const QUADRO_MS = 100;
+/** A glide lasts the simulated time between the bus's two GPS readings, within these bounds. */
+const GLIDE_MIN_MS = MINUTO;
+const GLIDE_MAX_MS = 3 * MINUTO;
 
 type Rede = {
   linhas: { shapeId: string; linha: string; destino: string | null; coords: [number, number][] }[];
@@ -73,6 +77,30 @@ const ponto = (lon: number, lat: number, properties: Record<string, unknown>): F
   geometry: { type: "Point", coordinates: [lon, lat] },
   properties,
 });
+
+/** A bus's glide between two readings, timed in simulated ms. */
+type Movimento = {
+  para: Coord;
+  caminho: ((k: number) => Coord) | null;
+  inicio: number;
+  duracao: number;
+  /** Simulated time of the GPS reading `para` comes from. */
+  lido: number;
+  shapeId: string | null;
+  props: Record<string, unknown>;
+};
+
+function posicaoEm(m: Movimento, agora: number): Coord {
+  if (!m.caminho || m.duracao <= 0) return m.para;
+  return m.caminho(Math.min(1, Math.max(0, (agora - m.inicio) / m.duracao)));
+}
+
+/** The simulated instant right now, from the last clock read (ticks between reads). */
+function agoraSimulado(r: ReturnType<typeof useRelogioSimulado>) {
+  if (!r) return undefined;
+  const decorrido = r.pausado ? 0 : Math.max(0, Date.now() - r.recebidoEm) * r.velocidade;
+  return Math.min(Date.parse(r.janela.fim), Date.parse(r.instante) + decorrido);
+}
 
 export function MapaOperador() {
   const div = useRef<HTMLDivElement>(null);
@@ -180,6 +208,8 @@ export function MapaOperador() {
       const r = await fetch("/api/operador/mapa/rede").catch(() => null);
       if (!r?.ok) return setErro("Não foi possível carregar as linhas e os pontos.");
       const rede = (await r.json()) as Rede;
+      tracados.current = new Map(rede.linhas.filter((l) => l.coords.length >= 2).map((l) => [l.shapeId, prepararTracado(l.coords)]));
+      indice.current = indexarTracados(tracados.current.values());
       (m.getSource("linhas") as GeoJSONSource).setData(
         fc(rede.linhas.map((l) => ({ type: "Feature", geometry: { type: "LineString", coordinates: l.coords }, properties: { linha: l.linha } }))),
       );
@@ -243,56 +273,95 @@ export function MapaOperador() {
     })();
   }, [alvo, consulta, recarga]);
 
-  // Buses glide from where they are drawn to the new snapshot over the real
-  // time one simulated minute takes, so they move continuously with the clock.
-  // Only between consecutive minutes while the clock runs; otherwise they jump.
-  const velocidadeAtual = t === undefined && relogio && !relogio.pausado ? relogio.velocidade : undefined;
-  const velocidade = useRef<number | undefined>(undefined);
+  // Each bus moves from where it is drawn to its new reading along its line's
+  // shape (or jumps, when the move cannot be drawn on the street), over the
+  // simulated time between its two readings: GPS reports every ~75 s, so a
+  // per-minute glide would stop and rush. Progress follows the simulated
+  // clock, so pausing freezes the buses and the speed setting applies.
+  const relogioAtual = useRef(relogio);
   useEffect(() => {
-    velocidade.current = velocidadeAtual;
-  }, [velocidadeAtual]);
+    relogioAtual.current = relogio;
+  }, [relogio]);
+  const seguindo = useRef(t === undefined);
+  useEffect(() => {
+    seguindo.current = t === undefined;
+  }, [t]);
+  const tracados = useRef(new Map<string, Tracado>());
+  const indice = useRef<ReturnType<typeof indexarTracados> | undefined>(undefined);
   const frota = useRef<CamadasDoMapa["veiculos"]>([]);
   useEffect(() => {
     if (dados) frota.current = dados.veiculos;
   }, [dados]);
-  // Keyed by the snapshot's minute: a refresh of the same minute keeps the glide going.
-  const instanteFrota = dados?.instante;
-  const desenhadas = useRef(new Map<string, [number, number]>());
+  const movimentos = useRef(new Map<string, Movimento>());
   const minutoDesenhado = useRef<number | undefined>(undefined);
+  const mudouFrota = useRef(false);
+  // Keyed by the snapshot's minute: a refresh of the same minute changes nothing.
+  const instanteFrota = dados?.instante;
   useEffect(() => {
-    const m = mapa.current;
-    if (!pronto || !m || !instanteFrota) return;
-    const fonte = m.getSource("veiculos") as GeoJSONSource;
-    const veiculos = frota.current;
-    const minuto = Math.floor(Date.parse(instanteFrota) / MINUTO);
+    if (!pronto || !instanteFrota) return;
+    const instante = Date.parse(instanteFrota);
+    const minuto = Math.floor(instante / MINUTO);
     const consecutivo = minutoDesenhado.current !== undefined && minuto - minutoDesenhado.current === 1;
     minutoDesenhado.current = minuto;
-    const duracao = consecutivo && velocidade.current ? MINUTO / velocidade.current : 0;
-    const de = desenhadas.current;
-    const comeco = performance.now();
+    const animar = consecutivo && seguindo.current;
+    const agora = agoraSimulado(relogioAtual.current) ?? instante;
+    const tracado = (shapeId: string | null | undefined) => (shapeId ? tracados.current.get(shapeId) : undefined);
+    // The bus's own shape, its previous one, then any line passing by both readings.
+    const candidatos = function* (de: Coord, para: Coord, shapeId: string | null, anterior?: string | null) {
+      yield tracado(shapeId);
+      if (anterior !== shapeId) yield tracado(anterior);
+      yield* indice.current?.entre(de, para) ?? [];
+    };
+    const novos = new Map<string, Movimento>();
+    for (const v of frota.current) {
+      const lido = instante - v.idadeS * 1000;
+      const ant = movimentos.current.get(v.idVeiculo);
+      const props = { servico: v.servico, gpsMudo: v.gpsMudo };
+      // Same reading as before: keep the glide that is already under way.
+      if (ant && ant.lido === lido) {
+        novos.set(v.idVeiculo, { ...ant, props });
+        continue;
+      }
+      const para: Coord = [v.lon, v.lat];
+      const de = ant && animar ? posicaoEm(ant, agora) : undefined;
+      const caminho = de ? planejarMovimento(de, para, candidatos(de, para, v.shapeId, ant?.shapeId)) : null;
+      const duracao = caminho && ant ? Math.min(GLIDE_MAX_MS, Math.max(GLIDE_MIN_MS, lido - ant.lido)) : 0;
+      novos.set(v.idVeiculo, { para, caminho, inicio: agora, duracao, lido, shapeId: v.shapeId, props });
+    }
+    movimentos.current = novos;
+    mudouFrota.current = true;
+  }, [pronto, instanteFrota]);
+
+  // One drawing loop: redraws at most every QUADRO_MS, and only while some bus
+  // is moving in simulated time or the fleet just changed.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto || !m) return;
+    const fonte = m.getSource("veiculos") as GeoJSONSource;
     let quadro = 0;
     let ultimo = -Infinity;
-    const desenhar = (agora: number) => {
-      const k = duracao ? Math.min(1, (agora - comeco) / duracao) : 1;
-      if (k < 1 && agora - ultimo < QUADRO_MS) {
-        quadro = requestAnimationFrame(desenhar);
-        return;
+    let ultimoSim: number | undefined;
+    let emMovimento = false;
+    const desenhar = (agoraReal: number) => {
+      quadro = requestAnimationFrame(desenhar);
+      if (agoraReal - ultimo < QUADRO_MS) return;
+      const sim = agoraSimulado(relogioAtual.current);
+      if (!mudouFrota.current && !(emMovimento && sim !== ultimoSim)) return;
+      ultimo = agoraReal;
+      ultimoSim = sim;
+      mudouFrota.current = false;
+      emMovimento = false;
+      const feicoes: Feicao[] = [];
+      for (const mov of movimentos.current.values()) {
+        const pos = sim === undefined ? mov.para : posicaoEm(mov, sim);
+        if (mov.caminho && sim !== undefined && sim < mov.inicio + mov.duracao) emMovimento = true;
+        feicoes.push(ponto(pos[0], pos[1], mov.props));
       }
-      ultimo = agora;
-      const atuais = new Map<string, [number, number]>();
-      const feicoes = veiculos.map((v) => {
-        const a = de.get(v.idVeiculo);
-        const pos: [number, number] = a ? [a[0] + (v.lon - a[0]) * k, a[1] + (v.lat - a[1]) * k] : [v.lon, v.lat];
-        atuais.set(v.idVeiculo, pos);
-        return ponto(pos[0], pos[1], { servico: v.servico, gpsMudo: v.gpsMudo });
-      });
-      desenhadas.current = atuais;
       fonte.setData(fc(feicoes));
-      if (k < 1) quadro = requestAnimationFrame(desenhar);
     };
     quadro = requestAnimationFrame(desenhar);
     return () => cancelAnimationFrame(quadro);
-  }, [pronto, instanteFrota]);
+  }, [pronto]);
 
   useEffect(() => {
     const m = mapa.current;
