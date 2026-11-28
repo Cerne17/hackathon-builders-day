@@ -3,7 +3,7 @@
  * agent steps behind each triage and the AI × human agreement.
  */
 import { type Db, agentSteps, asc, decisoes, desc, eq, inArray, triagens } from "@repo/db";
-import { concordancia } from "@repo/incidentes";
+import { concordancia, filaNoInstante } from "@repo/incidentes";
 import { type IncidenteDaFila, filaDeIncidentes } from "@repo/incidentes/db";
 
 export type Passo = { runId: string; stepIndex: number; kind: string; toolName: string | null; resumo: string };
@@ -16,8 +16,13 @@ function resumir(payload: unknown): string {
   return s.length > 160 ? `${s.slice(0, 157)}…` : s;
 }
 
-export async function painelDoOperador(db: Db) {
-  const fila = await filaDeIncidentes(db, 60);
+/**
+ * The operator panel at simulated instant T: only incidents and events
+ * detected up to T (availability rule, #56), highest priority first.
+ */
+export async function painelDoOperador(db: Db, T: number) {
+  // The whole replay's incidents fit in one query; the clock filter is in code.
+  const fila = filaNoInstante(await filaDeIncidentes(db, 500), T).slice(0, 60);
   const runIds = fila.map((i) => i.triagem?.runId).filter((x): x is string => !!x);
 
   const [passos, pares] = await Promise.all([

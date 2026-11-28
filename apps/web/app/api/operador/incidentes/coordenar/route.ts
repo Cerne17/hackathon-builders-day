@@ -1,7 +1,8 @@
 import { dadosDoBanco, dadosMonitorDoBanco, investigarETriar, rastroNoBanco } from "@repo/agent";
 import { createDb, triagens } from "@repo/db";
-import { coordenar } from "@repo/incidentes";
+import { coordenar, repositorioNoInstante } from "@repo/incidentes";
 import { repositorioDoBanco } from "@repo/incidentes/db";
+import { instanteDaConsulta } from "@/lib/passageiro";
 import { exigirOperador } from "@/lib/sessao";
 
 // Each incident runs two agent loops (~20 s measured). The coordinator runs
@@ -15,7 +16,8 @@ const TRIAGENS_POR_EXECUCAO = 3;
  * triage agent (Monitor → Triagem, two models) on the representative event of
  * each open incident (highest priority first, up to TRIAGENS_POR_EXECUCAO)
  * and stores the `triagens` row. Incidents left untriaged stay `aberto` and
- * are picked up by the next call.
+ * are picked up by the next call. Only events detected up to the simulated
+ * clock are grouped and triaged (availability rule, #56).
  */
 export async function POST(req: Request) {
   const negado = await exigirOperador(req);
@@ -26,7 +28,7 @@ export async function POST(req: Request) {
   const rastro = rastroNoBanco(db);
 
   const resultado = await coordenar({
-    repo: repositorioDoBanco(db),
+    repo: repositorioNoInstante(repositorioDoBanco(db), await instanteDaConsulta(db)),
     limiteTriagens: TRIAGENS_POR_EXECUCAO,
     async triar(idEvento) {
       const { triagem: r } = await investigarETriar({ idEvento, dados, rastro });
