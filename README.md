@@ -85,6 +85,14 @@ júri por canal privado. Passo a passo detalhado em
 
 ![Painel do operador com fila de incidentes e investigação do agente](docs/screenshots/04-operador-fila.jpg)
 
+**Também no Telegram:** o mesmo assistente de trajeto no chat, sem instalar nada. Ele
+pergunta qual destino quando o nome é ambíguo e devolve a rota com um mapa
+(A = partida, B = chegada, linha cheia = ônibus, pontilhada = caminhada).
+
+| Mapa da rota no chat | Destino ambíguo: o bot pergunta |
+| --- | --- |
+| ![Bot do Telegram enviando o mapa da rota com partida, chegada e linhas 161 e 328](docs/screenshots/05-telegram-mapa-da-rota.jpg) | ![Bot do Telegram perguntando qual Ilha do Governador, com botões de destino](docs/screenshots/06-telegram-qual-destino.jpg) |
+
 ## Problema
 
 Cerca de 3 milhões de pessoas por dia usam o ônibus municipal do Rio. No ponto,
