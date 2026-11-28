@@ -21,7 +21,7 @@ export type Tracado = {
   pontos: PontoNoTracado[];
   /** Planned trip duration (first to last stop), seconds. */
   duracaoViagemS: number | null;
-  /** Saturday frequency bands of every trip on this shape. */
+  /** Frequency bands of every trip on this shape, on the service day of the data. */
   frequencias: Frequencia[];
 };
 
@@ -45,35 +45,46 @@ export function segundosDoHorario(h: string): number {
   return (hh ?? 0) * 3600 + (mm ?? 0) * 60 + (ss ?? 0);
 }
 
-/** Services that run on Saturday (`calendar.txt`). */
-export function servicosDeSabado(calendar: Iterable<Linha>): Set<string> {
+/** `calendar.txt` columns by weekday, as `Date#getDay` numbers them (0 = Sunday). */
+const COLUNAS_DIA = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
+
+/** Services that run on a weekday (0 = Sunday … 6 = Saturday), from `calendar.txt`. */
+export function servicosDoDia(calendar: Iterable<Linha>, diaSemana: number): Set<string> {
+  const coluna = COLUNAS_DIA[diaSemana];
+  if (!coluna) throw new Error(`Dia da semana inválido: ${diaSemana}`);
   const s = new Set<string>();
-  for (const r of calendar) if (r.saturday === "1") s.add(r.service_id!);
+  for (const r of calendar) if (r[coluna] === "1") s.add(r.service_id!);
   return s;
 }
 
+/** Weekday (0 = Sunday) of an instant in Rio time (UTC−3, no daylight saving). */
+export const diaSemanaNoRio = (ms: number) => new Date(ms - 3 * 3_600_000).getUTCDay();
+
 /**
- * One representative trip per shape (a Saturday one when there is), whose
- * `stop_times` give the stop order. Every trip of a shape has the same stops.
+ * One representative trip per shape (one of the service day when there is),
+ * whose `stop_times` give the stop order. Every trip of a shape has the same stops.
  */
-export function escolherViagens(trips: Iterable<Linha>, sabado: Set<string>): Map<string, Linha> {
+export function escolherViagens(trips: Iterable<Linha>, doDia: Set<string>): Map<string, Linha> {
   const rep = new Map<string, Linha>();
   for (const t of trips) {
     const atual = rep.get(t.shape_id!);
-    if (!atual || (!sabado.has(atual.service_id!) && sabado.has(t.service_id!))) rep.set(t.shape_id!, t);
+    if (!atual || (!doDia.has(atual.service_id!) && doDia.has(t.service_id!))) rep.set(t.shape_id!, t);
   }
   return rep;
 }
 
-/** Builds the detector's GTFS model from the feed's tables (rows as objects). */
-export function montarGtfs(tab: TabelasGtfs): Gtfs {
-  const sabado = servicosDeSabado(tab.calendar);
+/**
+ * Builds the detector's GTFS model from the feed's tables (rows as objects),
+ * for the services of one weekday: the day of the GPS data being analysed.
+ */
+export function montarGtfs(tab: TabelasGtfs, diaSemana: number): Gtfs {
+  const doDia = servicosDoDia(tab.calendar, diaSemana);
   const trips = [...tab.trips];
-  const rep = escolherViagens(trips, sabado);
+  const rep = escolherViagens(trips, doDia);
   const shapeDaViagemRep = new Map<string, string>();
   for (const [shape, t] of rep) shapeDaViagemRep.set(t.trip_id!, shape);
-  const shapeDaViagemSabado = new Map<string, string>();
-  for (const t of trips) if (sabado.has(t.service_id!)) shapeDaViagemSabado.set(t.trip_id!, t.shape_id!);
+  const shapeDaViagemDoDia = new Map<string, string>();
+  for (const t of trips) if (doDia.has(t.service_id!)) shapeDaViagemDoDia.set(t.trip_id!, t.shape_id!);
 
   const nomes = new Map<string, { nome: string; lat: number; lon: number }>();
   for (const s of tab.stops) {
@@ -98,7 +109,7 @@ export function montarGtfs(tab: TabelasGtfs): Gtfs {
 
   const freq = new Map<string, Frequencia[]>();
   for (const f of tab.frequencies) {
-    const shape = shapeDaViagemSabado.get(f.trip_id!);
+    const shape = shapeDaViagemDoDia.get(f.trip_id!);
     if (!shape) continue;
     let l = freq.get(shape);
     if (!l) freq.set(shape, (l = []));
