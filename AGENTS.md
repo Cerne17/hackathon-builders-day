@@ -6,6 +6,15 @@ This file is the single source of truth. Tool-specific files (e.g. `CLAUDE.md`) 
 ## Project
 
 1565 X TAICOR — Builder's Day Hackathon. Team of 4 developers.
+Track: **Prefeitura do Rio — Monitor Inteligente da Mobilidade** (bus arrival
+prediction, event detection, AI triage with a human operator).
+
+- Event rules, judging rubric and challenge docs: `docs/evento/` (read
+  `regras-e-criterios.md` and `mobilidade/README.md` first).
+- Architecture decisions: `docs/adr/`. Read them before structural changes; a
+  new decision gets a new ADR.
+- **The product must include an AI agent** that uses tools, decides its steps,
+  asks a human when the action is risky, and logs every step (ADR 0003).
 
 ## Stack
 
@@ -22,12 +31,18 @@ apps/
   api/        # Next.js backend (Route Handlers under app/api/*)
 packages/
   brand/      # Design system "Ascensão": tokens.css, logos, guidelines
+  db/         # Drizzle schema, migrations and Neon client (ADR 0002)
   shared/     # Shared types, schemas, utils used by web + api
+data/         # Event dataset, gitignored; `pnpm data:fetch` (ADR 0004)
+docs/
+  evento/     # Rules, rubric, challenge docs, delivery CSV templates
+  adr/        # Architecture decision records
 ```
 
 Rules:
 - `apps/*` never import from other `apps/*`. Share code through `packages/*`.
 - Environment variables live in Vercel. Commit only `.env.example`, never `.env*` with real values.
+- Never commit the dataset. Large computation runs in code; the agent reads results through tools (ADR 0004).
 
 ## Design
 
@@ -53,7 +68,13 @@ pnpm install                 # install all workspaces
 pnpm dev                     # run all apps
 pnpm --filter web dev        # run one app (web :3000, pitch :3001)
 pnpm lint && pnpm build      # must pass before opening a PR
+pnpm data:fetch              # download + verify the event dataset into data/
+pnpm db:generate             # after editing packages/db/src/schema.ts
+pnpm db:migrate              # apply migrations to Neon
 ```
+
+Local env: `cd apps/web && vercel env pull .env.local` (Neon credentials).
+Never edit the database by hand; change `schema.ts` and commit the migration.
 
 ## Branches
 
@@ -78,7 +99,7 @@ Follow [Conventional Commits](https://www.conventionalcommits.org/):
 ```
 
 - **type**: `feat`, `fix`, `refactor`, `perf`, `style`, `test`, `docs`, `build`, `ci`, `chore`, `revert`
-- **scope** (optional): `web`, `pitch`, `brand`, `api`, `shared`, `deps`, `config`
+- **scope** (optional): `web`, `pitch`, `brand`, `db`, `api`, `shared`, `deps`, `config`
 - **description**: imperative, lowercase, no period, ≤ 72 chars
 - Breaking change: add `!` after type/scope (`feat(api)!: ...`) and a `BREAKING CHANGE:` footer
 
