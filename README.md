@@ -4,7 +4,7 @@
 
 | | |
 | --- | --- |
-| **Time** | Do Fundo do Poço |
+| **Time** | Rato de Ônibus |
 | **Integrantes** | Miguel Badany Cerne · Bernardo Pozzato · Fernando Bruzzi · Enzo Sampaio<!-- TODO(entrega): completar com os outros dois integrantes --> |
 | **Trilha** | Prefeitura do Rio — Monitor Inteligente da Mobilidade (Desafio 10 do Desafio Rio, SMTR) |
 | **Produto** | https://1565.cerne.pro |
