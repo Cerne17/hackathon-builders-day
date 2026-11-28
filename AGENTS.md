@@ -78,6 +78,8 @@ pnpm test:live               # one real triage through AI Gateway (costs ~US$ 0.
 pnpm data:fetch              # download + verify the event dataset into data/
 pnpm db:generate             # after editing packages/db/src/schema.ts
 pnpm db:migrate              # apply migrations to Neon
+pnpm gtfs:load               # load the event GTFS into Neon (needs data:fetch)
+pnpm gtfs:check              # row counts, sample queries, latency, GPS→GTFS link
 ```
 
 Local env: `cd apps/web && vercel env pull .env.local` (Neon credentials).
