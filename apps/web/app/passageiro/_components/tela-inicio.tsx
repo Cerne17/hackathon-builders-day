@@ -43,7 +43,7 @@ export function TelaInicio({
 
   return (
     <div className="relative min-h-0 flex-1">
-      <Mapa key={`${origem.lat},${origem.lon}`} pontos={pontos ?? []} onPonto={onPonto} usuario={usuario} enquadrar={enquadrar} margemInferior={320} />
+      <Mapa key={`${origem.lat},${origem.lon}`} pontos={pontos ?? []} onPonto={onPonto} usuario={usuario} enquadrar={enquadrar} margemInferior={440} />
 
       <div className="absolute inset-x-0 bottom-0 z-10 flex max-h-[60%] flex-col gap-3 rounded-t-[28px] border-t border-surface-2 bg-surface px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-2.5">
         <span className="h-1 w-10 self-center rounded bg-surface-2" />
