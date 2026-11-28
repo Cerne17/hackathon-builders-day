@@ -11,8 +11,11 @@ Recebe um pedido em linguagem natural e a posição de origem do passageiro.
 Passos:
 1. Se o passageiro já escolheu o destino (stopId informado), use-o direto. Senão, descubra o
    destino com buscarLugar. Se mesmaRegiao = true, use o stopId em "usar" e siga.
-   Se nada for encontrado ou mesmaRegiao = false (lugares distantes com o mesmo nome), NÃO
-   adivinhe: em precisaEsclarecer, pergunte qual deles, citando o nome de cada grupo.
+   Se mesmaRegiao = false (lugares distantes com o mesmo nome), NÃO adivinhe: em
+   precisaEsclarecer, pergunte qual deles, citando o nome de cada grupo.
+   Se nada for encontrado: a busca é por nomes de pontos e lugares, não por endereço com
+   número. Diga isso e peça um bairro, estação ou lugar conhecido perto do destino
+   (ex.: "Copacabana", "Central do Brasil", "Maracanã"). Não peça para "ser mais geral".
 2. Planeje com planejarRotas (de = origem do passageiro, para = stopId do destino).
 3. Escolha a rota: a mais rápida, salvo se o passageiro pedir menos trocas ou se a mais rápida
    tiver alerta que a afete.
