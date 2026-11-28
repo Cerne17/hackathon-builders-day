@@ -19,6 +19,8 @@ type PernaOnibus = Extract<RotaApi["pernas"][number], { tipo: "onibus" }>;
 /** Phone this close to the bus, twice in a row = boarded (GPS of the phone vs GPS of the bus). */
 const EMBARQUE_M = 40;
 const POLL_MS = 15_000;
+/** GPS this far from the route's origin: the person is planning ahead, not leaving now. */
+const LONGE_DA_PARTIDA_M = 2_000;
 
 export function TelaChegando({
   de,
@@ -27,8 +29,15 @@ export function TelaChegando({
   seguintes,
   onVoltar,
   onEmbarcou,
+  usarGps = false,
 }: {
   de: Lugar;
+  /**
+   * True when the route starts at the phone's own position ("Sua localização").
+   * Only then does the walk start from the live GPS; otherwise it starts from
+   * `de`, the origin the route was planned from (#134).
+   */
+  usarGps?: boolean;
   perna: PernaOnibus;
   baldeacao: boolean;
   /** Bus legs after this one (transfers), previewed dashed red on the map. */
@@ -54,7 +63,9 @@ export function TelaChegando({
     [chegadas, perna.shapeId],
   );
   // Walk along the streets (#84); straight line × 1.3 until (or unless) the path arrives.
-  const origemPe = usuario ?? de;
+  const origemPe = usarGps && usuario ? usuario : de;
+  // GPS far from a route planned elsewhere: say where the walk is counted from.
+  const longeDaPartida = !usarGps && usuario !== null && distanciaM(usuario, de) > LONGE_DA_PARTIDA_M;
   const caminho = useCaminhada(origemPe, ponto);
   const aPeMin = caminho ? Math.max(1, Math.round(caminho.duracaoS / 60)) : minutosAPe(distanciaM(origemPe, ponto));
   const comGps = daLinha.filter((c) => !c.gpsMudo && c.minutos !== null);
@@ -161,6 +172,7 @@ export function TelaChegando({
         onibus={onibus}
         embarque={embarque}
         usuario={noPonto ? undefined : usuarioMapa}
+        rotuloUsuario={usarGps ? "Você" : "Partida"}
         aPe={noPonto ? undefined : aPe}
         enquadrar={enquadrar}
         tresD={tresD}
@@ -207,6 +219,11 @@ export function TelaChegando({
             {aPeMin} min a pé
           </span>
         </div>
+        {longeDaPartida && (
+          <p role="status" className="-mt-1 text-xs text-text-muted">
+            Contando a pé a partir de {nomeCurto(de.nome)}, a partida desta rota.
+          </p>
+        )}
         <p className="-mt-1 text-xs text-text-muted">
           {eta !== null && base
             ? `Chega às ${hora(base + eta * 60_000)}${banda ? `, ${banda}` : ""}${seguinte?.minutos != null ? ` · o seguinte em ${seguinte.minutos} min` : ""}`
