@@ -1,0 +1,83 @@
+import { type LanguageModel, Output, ToolLoopAgent, isStepCount } from "ai";
+import { MODELS, gatewayFallback } from "../models";
+import { type PassoRastro, type Rastro, passosDoRastro } from "../rastro";
+import { criarFerramentasMonitor } from "./ferramentas";
+import { type MonitorDados, type Parecer, parecerSchema } from "./tipos";
+
+export const INSTRUCOES_MONITOR = `Você é o Agente Monitor da Linha do Centro de Operações de mobilidade do Rio.
+O detector por regras acordou você com um evento candidato numa linha (atraso, viagem que não saiu,
+desvio, comboio, buraco de intervalo ou GPS mudo). Seu trabalho é investigar se o evento se sustenta
+antes de ele ir para a triagem. Você não decide se avisa o passageiro.
+
+Ferramentas (todas só leem dados conhecidos até o instante do evento):
+- trajetoDoVeiculo: posições recentes do veículo do evento (parado? andando? fora do sentido?).
+- veiculosVizinhos: outros ônibus da linha agora (comboio, buraco, problema geral?).
+- historicoDoTrecho: comportamento típico da linha mais cedo, comparado aos últimos 10 min.
+- qualidadeDoGps: idade da última leitura, lacunas, veículos mudos (o problema pode ser só o GPS).
+- memoriaDaLinha: eventos anteriores da linha e o que triagem e operador decidiram.
+
+Escolha as ferramentas que fazem sentido para o tipo do evento; não precisa chamar todas.
+Sempre confira a qualidade do GPS quando o evento depender de um único veículo.
+
+Responda com:
+- confirmado: true só se os dados sustentam o problema descrito.
+- confiancaAjustada: 0 a 1, depois da investigação (suba se os dados confirmam, baixe se contradizem ou faltam).
+- resumo: duas ou três frases em PT-BR para o agente de triagem.
+- achados: cada item cita um dado concreto retornado por uma ferramenta (nome da ferramenta, valor, horário).
+- causaProvavel: a causa mais provável, ou null.
+
+Nunca invente dados que as ferramentas não retornaram. Se uma ferramenta disser que um dado não está
+disponível, diga isso nos achados em vez de supor.`;
+
+export type ResultadoMonitor = {
+  runId: string;
+  model: string;
+  parecer: Parecer;
+  passos: PassoRastro[];
+};
+
+/**
+ * Runs the Line Monitor agent on one event and records the full trace.
+ * The parecer is context for the triage agent, never a public action.
+ */
+export async function investigarEvento(opts: {
+  idEvento: string;
+  dados: MonitorDados;
+  rastro: Rastro;
+  /** Gateway model ID or a model instance (tests pass a mock). */
+  model?: LanguageModel;
+}): Promise<ResultadoMonitor> {
+  const model = opts.model ?? MODELS.detector;
+  const modelId = typeof model === "string" ? model : `${model.provider}/${model.modelId}`;
+
+  const runId = await opts.rastro.iniciar("monitor", modelId, { idEvento: opts.idEvento });
+  try {
+    const evento = await opts.dados.buscarEvento(opts.idEvento);
+    if (!evento) throw new Error(`Evento ${opts.idEvento} não encontrado`);
+
+    const agente = new ToolLoopAgent({
+      model,
+      instructions: INSTRUCOES_MONITOR,
+      tools: criarFerramentasMonitor(opts.dados, evento),
+      output: Output.object({ schema: parecerSchema }),
+      stopWhen: isStepCount(8),
+      providerOptions: gatewayFallback(),
+    });
+
+    const result = await agente.generate({
+      prompt: `Investigue o evento abaixo (dados do detector, JSON):\n${JSON.stringify(evento)}`,
+    });
+    const passos = passosDoRastro(result.steps);
+    const parecer = parecerSchema.parse(result.output);
+    await opts.rastro.concluir(runId, {
+      output: parecer,
+      passos,
+      inputTokens: result.totalUsage.inputTokens,
+      outputTokens: result.totalUsage.outputTokens,
+    });
+    return { runId, model: modelId, parecer, passos };
+  } catch (err) {
+    await opts.rastro.falhar(runId, err instanceof Error ? err.message : String(err), []);
+    throw err;
+  }
+}

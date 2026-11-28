@@ -3,3 +3,6 @@ export { type PassoRastro, type Rastro, passosDoRastro, rastroEmMemoria } from "
 export { dadosDoBanco, rastroNoBanco } from "./db";
 export { INSTRUCOES_TRIAGEM, type ResultadoTriagem, triarEvento } from "./triagem/agente";
 export * from "./triagem/tipos";
+export { INSTRUCOES_MONITOR, type ResultadoMonitor, investigarEvento } from "./monitor/agente";
+export { GPS_MUDO_S, criarFerramentasMonitor, distanciaM, mediana, resumirHistorico } from "./monitor/ferramentas";
+export * from "./monitor/tipos";
