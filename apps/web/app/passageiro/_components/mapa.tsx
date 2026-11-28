@@ -59,6 +59,8 @@ export type PropsMapa = {
   onPonto?: (stopId: string) => void;
   /** Stop ids along `paradas`, same order, so line stops are tappable too. */
   paradasIds?: string[];
+  /** Distance from the top (px) of the Recentralizar / Visão geral buttons, below the screen's own top overlays. */
+  topoControles?: number;
 };
 
 function cssVar(nome: string, fallback: string) {
@@ -161,7 +163,8 @@ export function Mapa(p: PropsMapa) {
         pitch: p.tresD ? 55 : 0,
         attributionControl: { compact: true },
         // Keep the map on Rio: zooming far out showed a tilted view of half the state.
-        minZoom: 10,
+        // 9 so the trip overview (#164) fits a cross-city trip on a phone; maxBounds still keeps Rio.
+      minZoom: 9,
         maxBounds: [
           [-44.1, -23.25],
           [-42.9, -22.6],
@@ -394,7 +397,11 @@ export function Mapa(p: PropsMapa) {
     const b = new maplibregl.LngLatBounds();
     geometriaDaViagem.forEach((c) => b.extend(c));
     setModo("geral");
-    m.fitBounds(b, { padding: padding(), maxZoom: 16, pitch: 0, bearing: 0, duration: 900 });
+    // The bottom sheet is often taller than the declared margin: keep the whole trip
+    // in the upper part of the map, at least 56% of its height clear at the bottom (the sheet covers about half).
+    const alturaMapa = m.getContainer().clientHeight;
+    const pad = { ...padding(), left: 40, right: 60, top: 150, bottom: Math.max((p.margemInferior ?? 0) + 40, Math.round(alturaMapa * 0.56)) };
+    m.fitBounds(b, { padding: pad, maxZoom: 16, pitch: 0, bearing: 0, duration: 900 });
   }
 
   // MapLibre sets `position: relative` on its container, so the container fills
@@ -421,8 +428,8 @@ export function Mapa(p: PropsMapa) {
         </div>
       )}
       {!semMapa && pronto && (temViagem || modo !== "auto") && (
-        // Bottom right, just above the bottom sheet (same margin the framing uses).
-        <div className="absolute right-3 z-10 flex flex-col items-end gap-2" style={{ bottom: (p.margemInferior ?? 0) + 14 }}>
+        // Top right, under the screen's top controls: the bottom sheet's real height varies, so the bottom is not safe.
+        <div className="absolute right-3 z-10 flex flex-col items-end gap-2" style={{ top: p.topoControles ?? 104 }}>
           {temViagem && (
             <button
               type="button"
