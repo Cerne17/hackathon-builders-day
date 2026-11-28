@@ -398,9 +398,9 @@ export function Mapa(p: PropsMapa) {
     geometriaDaViagem.forEach((c) => b.extend(c));
     setModo("geral");
     // The bottom sheet is often taller than the declared margin: keep the whole trip
-    // in the upper part of the map, at least 45% of its height clear at the bottom.
+    // in the upper part of the map, at least 56% of its height clear at the bottom (the sheet covers about half).
     const alturaMapa = m.getContainer().clientHeight;
-    const pad = { ...padding(), left: 40, right: 60, top: 150, bottom: Math.max((p.margemInferior ?? 0) + 40, Math.round(alturaMapa * 0.45)) };
+    const pad = { ...padding(), left: 40, right: 60, top: 150, bottom: Math.max((p.margemInferior ?? 0) + 40, Math.round(alturaMapa * 0.56)) };
     m.fitBounds(b, { padding: pad, maxZoom: 16, pitch: 0, bearing: 0, duration: 900 });
   }
 
