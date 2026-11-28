@@ -18,21 +18,23 @@ export async function GET(req: Request) {
   if (!q.success) return erroConsulta(z.treeifyError(q.error));
 
   const db = createDb();
-  // Signed-in users get the lookup in their history (#22). Runs after the
-  // response, and a failure there never breaks the route itself.
-  const params = new URL(req.url).searchParams;
-  after(async () => {
-    try {
-      const sessao = await lerSessao(req.headers);
-      if (sessao) await registrarTrajeto(db, sessao.user.id, params.get("de")!.trim(), params.get("para")!.trim());
-    } catch (e) {
-      console.error("historico: falha ao registrar trajeto", e);
-    }
-  });
-
   const T = await instanteDaConsulta(db, q.data.t);
   const r = await planejarRotas(db, { de: q.data.de, para: q.data.para, T, k: q.data.k });
   if (!r) return Response.json({ erro: "Ponto de origem ou destino não encontrado" }, { status: 404 });
+
+  // Signed-in users get the lookup in their history (#22), only when a route
+  // was found (#105). Runs after the response; a failure never breaks the route.
+  if (r.maisRapida || r.menosBaldeacoes) {
+    const params = new URL(req.url).searchParams;
+    after(async () => {
+      try {
+        const sessao = await lerSessao(req.headers);
+        if (sessao) await registrarTrajeto(db, sessao.user.id, params.get("de")!.trim(), params.get("para")!.trim());
+      } catch (e) {
+        console.error("historico: falha ao registrar trajeto", e);
+      }
+    });
+  }
 
   return Response.json({ instante: new Date(T).toISOString(), ...r });
 }

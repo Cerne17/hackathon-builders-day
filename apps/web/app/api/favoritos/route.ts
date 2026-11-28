@@ -1,7 +1,7 @@
 import { createDb } from "@repo/db";
 import { LIMITE_FAVORITOS, novoFavorito, removerFavorito } from "@repo/shared";
 import { z } from "zod";
-import { desfavoritar, favoritar, listarFavoritos } from "@/lib/conta";
+import { desfavoritar, favoritar, listarFavoritos, refExiste } from "@/lib/conta";
 import { exigirLogin } from "@/lib/sessao";
 
 const naoAutorizado = (a: { status: number; erro: string }) => Response.json({ erro: a.erro }, { status: a.status });
@@ -21,6 +21,9 @@ export async function POST(req: Request) {
   if (!parsed.success) return Response.json({ erro: "Favorito inválido", detalhes: z.treeifyError(parsed.error) }, { status: 400 });
 
   const db = createDb();
+  if (!(await refExiste(db, parsed.data.tipo, parsed.data.ref))) {
+    return Response.json({ erro: parsed.data.tipo === "ponto" ? "Ponto não encontrado" : "Linha não encontrada" }, { status: 404 });
+  }
   if (!(await favoritar(db, acesso.usuario.id, parsed.data))) {
     return Response.json({ erro: `Limite de ${LIMITE_FAVORITOS} favoritos atingido` }, { status: 409 });
   }

@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: { authInterrupts: true },
+  // Browsers ask for /favicon.ico on their own; the app only ships icon.svg (#105).
+  async redirects() {
+    return [{ source: "/favicon.ico", destination: "/icon.svg", permanent: true }];
+  },
   turbopack: {
     rules: {
       "*.css": {

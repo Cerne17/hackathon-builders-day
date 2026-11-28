@@ -3,7 +3,7 @@
  * lines, and the routes they looked up. Every query is scoped by `usuarioId`,
  * which always comes from the server session, never from the request body.
  */
-import { type Db, and, desc, eq, favoritos, gtfsStops, inArray, sql, trajetosHistorico } from "@repo/db";
+import { and, type Db, desc, eq, favoritos, gtfsRoutes, gtfsShapes, gtfsStops, inArray, sql, trajetosHistorico } from "@repo/db";
 import { type FavoritoApi, LIMITE_FAVORITOS, LIMITE_HISTORICO, type TipoFavorito, type TrajetoApi } from "@repo/shared";
 
 export async function listarFavoritos(db: Db, usuarioId: string): Promise<FavoritoApi[]> {
@@ -16,6 +16,22 @@ export async function listarFavoritos(db: Db, usuarioId: string): Promise<Favori
 }
 
 /** Adds (or relabels) a favorite. `false` when the account already has the maximum. */
+/**
+ * Whether a favorite points at something real (#105): a stop must be a GTFS
+ * stop; a line, a shape id (current favorites) or a line number (older ones).
+ */
+export async function refExiste(db: Db, tipo: TipoFavorito, ref: string) {
+  if (tipo === "ponto") {
+    const r = await db.select({ id: gtfsStops.stopId }).from(gtfsStops).where(eq(gtfsStops.stopId, ref)).limit(1);
+    return r.length > 0;
+  }
+  const [porShape, porNumero] = await Promise.all([
+    db.select({ id: gtfsShapes.shapeId }).from(gtfsShapes).where(eq(gtfsShapes.shapeId, ref)).limit(1),
+    db.select({ id: gtfsRoutes.routeId }).from(gtfsRoutes).where(eq(gtfsRoutes.shortName, ref)).limit(1),
+  ]);
+  return porShape.length > 0 || porNumero.length > 0;
+}
+
 export async function favoritar(db: Db, usuarioId: string, f: { tipo: TipoFavorito; ref: string; rotulo: string }) {
   const [{ n }] = await db
     .select({ n: sql<number>`count(*)::int` })
