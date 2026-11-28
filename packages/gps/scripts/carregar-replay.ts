@@ -10,6 +10,7 @@
 import { createDb, posicoesReplay, relogioSimulado, sql } from "@repo/db";
 import { relogioPadrao } from "../src/index";
 import { GPS_SABADO_A, carregarEnvLocal, snapshotsDoArquivo } from "./comum";
+import { carregarTracados } from "./tracados";
 
 const LOTE = 2_000;
 
@@ -17,12 +18,13 @@ carregarEnvLocal();
 const db = process.env.DATABASE_URL ? createDb() : null;
 if (!db) console.warn("DATABASE_URL não definido: só vou calcular e mostrar as contagens.");
 
-if (db) await db.delete(posicoesReplay);
-
-const gen = snapshotsDoArquivo(GPS_SABADO_A);
+const tracados = await carregarTracados(db);
+const gen = snapshotsDoArquivo(GPS_SABADO_A, tracados);
 let linhas = 0;
 let minutos = 0;
 let r = await gen.next();
+if (r.done) throw new Error("Arquivo GPS sem snapshots.");
+if (db) await db.delete(posicoesReplay);
 while (!r.done) {
   const { instante, posicoes } = r.value;
   minutos++;
@@ -47,7 +49,8 @@ while (!r.done) {
 }
 
 console.log(`\nMinutos: ${minutos}, linhas de snapshot: ${linhas}`);
-console.log("Registros por destino na limpeza:", r.value);
+console.log("Registros por destino na limpeza:", r.value.limpeza);
+console.log("Vínculos ao GTFS removidos:", r.value.vinculos);
 
 if (db) {
   const e = relogioPadrao();
