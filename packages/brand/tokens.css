@@ -1,5 +1,7 @@
 /*
- * Do Fundo do Poço — "Ascensão" design tokens.
+ * "Ascensão" design tokens, purple palette (28/11/2026).
+ * Token names (--esmeralda, --verde) kept from the green palette so no app
+ * code changes; only the values moved to purple, with the same contrast roles.
  * Source of truth: ./README.md. Import after `@import "tailwindcss";`.
  * Fonts come from next/font in each app, exposed as --font-montserrat and
  * --font-plex-mono on <html>.
@@ -9,14 +11,14 @@
   --ink: #f5f3ed;
   --surface: #ffffff;
   --surface-2: #e3ded2;
-  --text: #102c26;
-  --text-muted: #4f5e57;
-  --verde: #0a6e48;
-  --verde-glow: #085a3b;
-  --esmeralda: #16c784;
-  --on-esmeralda: #102c26;
-  --profundo: #102c26;
-  --apoio: #0d4939;
+  --text: #24113a;
+  --text-muted: #5a4e66;
+  --verde: #6a2bb5;
+  --verde-glow: #55208f;
+  --esmeralda: #a06cf5;
+  --on-esmeralda: #24113a;
+  --profundo: #24113a;
+  --apoio: #43206e;
   --on-profundo: #f5f3ed;
   --alerta: #b3261e;
   --info: #1d5fa6;
@@ -40,18 +42,18 @@
   color-scheme: light;
 }
 
-/* Dark theme "fundo do poço": explicit data-theme="dark", or the OS
+/* Dark theme: explicit data-theme="dark", or the OS
    preference unless the page pins data-theme="light". */
 
 [data-theme="dark"] {
-  --ink: #102c26;
-  --surface: #173b33;
-  --surface-2: #24503f;
+  --ink: #1a0d29;
+  --surface: #271840;
+  --surface-2: #3b2858;
   --text: #f5f3ed;
-  --text-muted: #a9bdb3;
-  --verde: #16c784;
-  --verde-glow: #43d79b;
-  --profundo: #0d4939;
+  --text-muted: #bbaed0;
+  --verde: #b48cff;
+  --verde-glow: #cbaeff;
+  --profundo: #43206e;
   --alerta: #ff8a7a;
   --info: #8cbcf5;
   color-scheme: dark;
@@ -59,14 +61,14 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --ink: #102c26;
-    --surface: #173b33;
-    --surface-2: #24503f;
+    --ink: #1a0d29;
+    --surface: #271840;
+    --surface-2: #3b2858;
     --text: #f5f3ed;
-    --text-muted: #a9bdb3;
-    --verde: #16c784;
-    --verde-glow: #43d79b;
-    --profundo: #0d4939;
+    --text-muted: #bbaed0;
+    --verde: #b48cff;
+    --verde-glow: #cbaeff;
+    --profundo: #43206e;
     --alerta: #ff8a7a;
     --info: #8cbcf5;
     color-scheme: dark;
