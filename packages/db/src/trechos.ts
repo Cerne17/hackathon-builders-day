@@ -6,6 +6,10 @@ import { FAIXA_TODAS, gtfsShapeStops, tracadoVelocidades, trechoTempos } from ".
 export const MIN_N_FAIXA = 3;
 /** Minimum observations to trust an all-slots segment time. */
 export const MIN_N_TODAS = 2;
+/** Same physical ceiling as GPS cleaning: 120 km/h, in m/s. */
+export const VELOCIDADE_MAX_MPS = 120 / 3.6;
+export const velocidadeValida = (v: number | undefined): v is number =>
+  v !== undefined && Number.isFinite(v) && v > 0 && v <= VELOCIDADE_MAX_MPS;
 
 export type FonteTempo = "faixa" | "todas" | "velocidade_tracado" | "velocidade_rede";
 
@@ -98,7 +102,11 @@ export function resolverTempos({
     if (naFaixa && naFaixa.n >= MIN_N_FAIXA) out.push({ seqDe, distM, ...pick(naFaixa), fonte: "faixa" });
     else if (todas && todas.n >= MIN_N_TODAS) out.push({ seqDe, distM, ...pick(todas), fonte: "todas" });
     else {
-      const mps = velocidadeTracadoMps ?? velocidadeRedeMps;
+      // Previously stored aggregates may still contain impossible speeds (e.g.
+      // a circular route's start/end observed seconds apart). Reject them here
+      // too, so deployments do not require rebuilding production history.
+      const usaTracado = velocidadeValida(velocidadeTracadoMps);
+      const mps = usaTracado ? velocidadeTracadoMps : velocidadeValida(velocidadeRedeMps) ? velocidadeRedeMps : NaN;
       const s = distM / mps;
       // Without observations, widen the band: ±40% around the estimate.
       out.push({
@@ -108,7 +116,7 @@ export function resolverTempos({
         p10S: s * 0.6,
         p90S: s * 1.4,
         n: 0,
-        fonte: velocidadeTracadoMps ? "velocidade_tracado" : "velocidade_rede",
+        fonte: usaTracado ? "velocidade_tracado" : "velocidade_rede",
       });
     }
   }

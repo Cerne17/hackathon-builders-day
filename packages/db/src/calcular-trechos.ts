@@ -3,6 +3,8 @@ import { createGunzip } from "node:zlib";
 import { parse } from "csv-parse";
 import { FAIXA_TODAS, type tracadoVelocidades, type trechoTempos } from "./schema";
 
+import { VELOCIDADE_MAX_MPS } from "./trechos";
+
 const MIN_S = 1;
 const MAX_S = 30 * 60;
 /** Largest stop gap between two arrivals that we still split over segments. */
@@ -84,6 +86,12 @@ export async function calcularTrechos(opts: {
       if (dt < MIN_S || dt > MAX_S * (b.seq - a.seq)) continue;
       const faixa = faixaDe(new Date(a.t));
       const dist = (distDe.get(`${shape}|${b.seq}`) ?? 0) - (distDe.get(`${shape}|${a.seq}`) ?? 0);
+      // A short GPS window at a circular terminus can look like a whole lap
+      // in seconds. It must not become a typical speed for the entire line.
+      if (dist > 0 && dist / dt > VELOCIDADE_MAX_MPS) {
+        pares.descartados++;
+        continue;
+      }
       if (dist > 0) {
         push(velocidades, `${shape}|${faixa}`, dist / dt);
         push(velocidades, `${shape}|${FAIXA_TODAS}`, dist / dt);
