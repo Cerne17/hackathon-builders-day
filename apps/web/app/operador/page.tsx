@@ -1,10 +1,10 @@
 import { createDb, gtfsStops, inArray } from "@repo/db";
 import { type EstadoAgente, agentesPorLinha, eventoRepresentativo } from "@repo/incidentes";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { forbidden, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { NavOperador } from "@/components/nav-operador";
 import { RelogioOperador } from "@/components/relogio-operador";
 import { painelDoOperador } from "@/lib/operador";
 import { instanteDaConsulta } from "@/lib/passageiro";
@@ -95,22 +95,7 @@ async function Painel() {
     <>
       <header className="grid gap-3 border-b border-surface-2 pb-3">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <Link href="/" className="text-sm font-semibold text-text-muted" title="Início">
-              SMTR · CCO
-            </Link>
-            <nav aria-label="Telas do operador" className="flex gap-1 rounded-md bg-surface-2/60 p-1 text-sm font-semibold">
-              <span aria-current="page" className="rounded-sm bg-surface px-3 py-1.5">
-                Incidentes
-              </span>
-              <Link href="/operador/mapa" className="rounded-sm px-3 py-1.5 text-text-muted hover:text-text">
-                Mapa
-              </Link>
-              <Link href="/operador/recorrencia" className="rounded-sm px-3 py-1.5 text-text-muted hover:text-text">
-                Recorrência
-              </Link>
-            </nav>
-          </div>
+          <NavOperador atual="incidentes" />
           <div className="flex items-center gap-3 text-sm">
             <span className="font-semibold">{acesso.usuario.name}</span>
             {acesso.modoDev ? (
