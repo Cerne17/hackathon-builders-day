@@ -214,7 +214,7 @@ function MapaNoContexto({ relogio }: { relogio: ReturnType<typeof useRelogioSimu
         const p = e.features?.[0]?.properties;
         if (!p) return;
         const observado = p.registradoEm ? new Date(String(p.registradoEm)).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—";
-        const vinculado = p.vinculo === "trip_id" || p.vinculo === "linha_sentido";
+        const vinculado = p.vinculo === "ok" || p.vinculo === "trip_id" || p.vinculo === "linha_sentido";
         new Popup().setLngLat(e.lngLat).setText(`${p.modal === "brt" ? "BRT" : "Ônibus"} · ${p.servico ?? "linha não identificada"} · ${p.idVeiculo} · GPS ${observado} (há ${Math.round(Number(p.idadeS))} s)${vinculado ? "" : " · sem trajeto validado, sem previsão"}`).addTo(m);
       });
       m.on("mouseenter", "veiculos", () => { m.getCanvas().style.cursor = "pointer"; });
@@ -341,7 +341,7 @@ function MapaNoContexto({ relogio }: { relogio: ReturnType<typeof useRelogioSimu
       }
       const para: Coord = [v.lon, v.lat];
       const de = ant && animar ? posicaoEm(ant, agora) : undefined;
-      const caminho = de ? planejarMovimento(de, para, candidatos(de, para, v.shapeId, ant?.shapeId)) : null;
+      const caminho = de && v.shapeId ? planejarMovimento(de, para, candidatos(de, para, v.shapeId, ant?.shapeId)) : null;
       const duracao = caminho && ant ? Math.min(GLIDE_MAX_MS, Math.max(GLIDE_MIN_MS, lido - ant.lido)) : 0;
       novos.set(v.idVeiculo, { para, caminho, inicio: agora, duracao, lido, shapeId: v.shapeId, props });
     }

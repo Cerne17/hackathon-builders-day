@@ -163,7 +163,10 @@ export async function camadasDoMapa(db: Db, consulta: ConsultaOperacao) {
   return {
     fonte: contexto.fonte,
     instante: new Date(T).toISOString(),
-    veiculos: frota.map((v) => ({ ...v, shapeId: vincular(v, tracadosFrota).shapeId, gpsMudo: v.idadeS > GPS_MUDO_S })),
+    veiculos: frota.map((v) => {
+      const validado = vincular(v, tracadosFrota);
+      return { ...v, shapeId: validado.shapeId, vinculo: validado.shapeId ? v.vinculo : "sem_tracado", gpsMudo: v.idadeS > GPS_MUDO_S };
+    }),
     lentos,
     faltaServico,
     incidentes: incidentesNoMapa.sort((a, b) => b.prioridade - a.prioridade),
