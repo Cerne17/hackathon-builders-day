@@ -3,6 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { type GeoJSONSource, Map as MapaLibre } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
+import { descreverJanela } from "@/lib/janela-texto";
 import { useRelogioSimulado } from "@/lib/relogio-cliente";
 import { type Coord, type Tracado, indexarTracados, planejarMovimento, prepararTracado } from "@/lib/trajeto-onibus";
 import { AVISO_SEM_MAPA, webglDisponivel } from "@/lib/webgl";
@@ -410,7 +411,9 @@ export function MapaOperador() {
       )}
       <aside className="flex min-h-0 flex-col gap-5 overflow-y-auto">
         <section className="grid gap-2 rounded-md border border-surface-2 bg-surface p-4">
-          <h2 className="text-sm font-bold">Horário do replay (sábado, 10h–11h10)</h2>
+          <h2 className="text-sm font-bold">
+            Horário do replay{relogio && ` (${descreverJanela(Date.parse(relogio.janela.inicio), Date.parse(relogio.janela.fim))})`}
+          </h2>
           <p className="font-mono text-2xl font-medium">{dados ? hora(dados.instante) : "—"}</p>
           {inicio !== undefined && fim !== undefined && (
             <input
