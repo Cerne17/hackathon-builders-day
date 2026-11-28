@@ -3,7 +3,7 @@
 import type { TipoRelato } from "@repo/shared";
 import { useState } from "react";
 import { minutos } from "../_lib/util";
-import ratoCabeca from "@repo/brand/rato-de-onibus/roxo/cabeca.png";
+import ratoFeliz from "@repo/brand/rato-de-onibus/roxo/feliz.png";
 import Image from "next/image";
 import { IcRelato } from "./icones";
 import { Ouvir } from "./ouvir";
@@ -48,14 +48,15 @@ export function TelaFim({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pb-8 pt-16">
+      <div className="flex flex-col items-center gap-1">
+        <Image src={ratoFeliz} alt="" aria-hidden priority className="h-44 w-auto" />
+        <p className="text-xl font-extrabold text-verde">Aí sim, mermão!</p>
+      </div>
       <div className="flex flex-col gap-2.5 rounded-lg bg-profundo p-5 text-on-profundo">
-        <div className="flex items-center justify-between gap-3">
-          <span className="kicker text-[11px] opacity-80">Você chegou</span>
-          <Image src={ratoCabeca} alt="" aria-hidden className="h-12 w-auto" />
-        </div>
+        <span className="kicker text-[11px] opacity-80">Você chegou</span>
         <div className="flex items-start justify-between gap-3">
           <h1 className="display text-[28px] leading-none">{destino}</h1>
-          <Ouvir escuro texto={`Você chegou em ${destino}. Como foi a viagem? Ruim, ok ou boa?`} />
+          <Ouvir escuro texto={`Aí sim! Você chegou em ${destino}. Como foi a viagem? Ruim, ok ou boa?`} />
         </div>
         <p className="text-sm opacity-90">
           {duracaoS === null
