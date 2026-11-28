@@ -26,6 +26,8 @@ export type OpcoesMotor = {
 };
 
 const DESVIO_MAX_M = 150;
+/** A computed arrival up to this far in the past is "arriving now" (GPS lag); beyond it, the bus passed. */
+const PASSOU_TOLERANCIA_MS = 60_000;
 /** Window of recent records used to measure the vehicle's pace. */
 const JANELA_RITMO_S = 600;
 
@@ -86,6 +88,10 @@ export function preverChegada(
   const pos = posicoes(tr, recentes);
   const atual = pos[pos.length - 1];
   if (!atual) return null;
+  // The latest reading was off the shape (> DESVIO_MAX_M): the bus left the
+  // route or turned back. Forecasting from an older on-shape reading would show
+  // a bus that is gone as "arriving now" (#62).
+  if (atual.t !== ultimo.t) return null;
 
   const alvo = tr.paradas.find((p) => p.stopId === stopId && p.distM >= atual.distM - 30);
   if (!alvo) return null;
@@ -107,7 +113,10 @@ export function preverChegada(
   }
   const fator = 1 + pesoRitmo * (ritmo - 1);
 
-  const chegada = Math.max(T + 15_000, atual.t + base * fator * 1000);
+  const calculada = atual.t + base * fator * 1000;
+  // Well in the past: the bus should already have passed the stop (#62).
+  if (calculada < T - PASSOU_TOLERANCIA_MS) return null;
+  const chegada = Math.max(T + 15_000, calculada);
   return {
     chegada,
     min: Math.max(T, atual.t + p10 * fator * 1000),
