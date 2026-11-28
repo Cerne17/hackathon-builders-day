@@ -27,7 +27,10 @@ export function FormularioConta({ cadastro = false }: { cadastro?: boolean }) {
         : await authClient.signIn.email({ email, password });
 
       if (!error && data) {
-        router.replace(data.user.papel === "operador" ? "/operador" : "/conta");
+        // `?volta=/passageiro` brings the passenger back where they tapped "Entrar" (#59).
+        const volta = new URLSearchParams(window.location.search).get("volta");
+        const seguro = volta && volta.startsWith("/") && !volta.startsWith("//") ? volta : null;
+        router.replace(data.user.papel === "operador" ? "/operador" : (seguro ?? "/conta"));
         router.refresh();
         return;
       }
