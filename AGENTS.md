@@ -33,6 +33,7 @@ apps/
   pitch/      # Next.js pitch site → 1565.pitch.cerne.pro
   api/        # Next.js backend (Route Handlers under app/api/*)
 packages/
+  camadas/    # Operator map layers: bus slowdown, lack of service (#25)
   brand/      # Design system "Ascensão": tokens.css, logos, guidelines
   agent/      # AI agents (AI SDK + AI Gateway): tools, models, trace (ADR 0003)
   db/         # Drizzle schema, migrations and Neon client (ADR 0002)

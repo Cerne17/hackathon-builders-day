@@ -13,6 +13,7 @@
     "@better-auth/drizzle-adapter": "1.7.28",
     "@repo/agent": "workspace:*",
     "@repo/brand": "workspace:*",
+    "@repo/camadas": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/eta": "workspace:*",
     "@repo/gps": "workspace:*",
