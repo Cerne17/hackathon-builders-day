@@ -324,6 +324,7 @@ export const posicoesReplay = pgTable(
  * and the demo's simulated clock (packages/gps/src/relogio.ts, ADR 0010).
  */
 export const relogioSimulado = pgTable("relogio_simulado", {
+  revisao: integer("revisao").notNull().default(1),
   id: integer("id").primaryKey().default(1),
   fonte: fonte(),
   instanteBase: instant("instante_base").notNull(),
