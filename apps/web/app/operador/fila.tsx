@@ -99,7 +99,20 @@ const janela = (i: IncidenteFila) => {
 };
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const decimal = (x: number) => x.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const linhas = (i: IncidenteFila) => `${i.servicos.length > 1 ? "Linhas" : "Linha"} ${i.servicos.join(", ")}`;
+/**
+ * Passenger screen where this incident's alert shows (#101): on the shared
+ * clock, so the passenger sees the same instant as the operator (the alert is
+ * hidden from a passenger clock still before the detection), opened on the
+ * affected stop when the incident has one.
+ */
+function linkPassageiro(i: IncidenteFila) {
+  const q = new URLSearchParams({ relogio: "compartilhado" });
+  const stopId = i.eventos.find((e) => e.stopId)?.stopId;
+  if (stopId) q.set("ponto", stopId);
+  return `/passageiro?${q}`;
+}
+
+const linhas = (i: IncidenteFila) =>`${i.servicos.length > 1 ? "Linhas" : "Linha"} ${i.servicos.join(", ")}`;
 const campo = "w-full rounded-sm border border-surface-2 bg-ink px-3 py-2 text-sm text-text";
 const rotuloSecao = "text-xs font-bold uppercase tracking-wide text-text-muted";
 
@@ -478,6 +491,16 @@ function Cartao({ incidente: i, onConcluido }: { incidente: IncidenteFila; onCon
                 {DECISAO[t.decisao.decisaoHumana] ?? t.decisao.decisaoHumana} · {t.decisao.operador} · {hora(t.decisao.decididoEm)}
               </p>
               <p>{t.decisao.textoFinal ? <>Aviso publicado: “{t.decisao.textoFinal}”</> : "Nenhum aviso publicado."}</p>
+              {t.decisao.textoFinal && (
+                <a
+                  href={linkPassageiro(i)}
+                  target="_blank"
+                  rel="noopener"
+                  className="w-fit font-semibold text-verde underline"
+                >
+                  Ver o aviso como passageiro
+                </a>
+              )}
             </>
           ) : (
             <p>Incidente descartado.</p>
