@@ -23,6 +23,8 @@ const colunasEvento = {
   idVeiculo: eventos.idVeiculo,
   stopId: eventos.stopId,
   confianca: eventos.confianca,
+  escopoTrecho: sql<string | null>`'smtr/' || ${eventos.gtfsVersao} || '/' || ${eventos.modalSmtr} || '/' ||
+    encode(convert_to(${eventos.routeIdSmtr}, 'UTF8'), 'hex')`,
 };
 
 const colunasIncidente = {
@@ -40,19 +42,22 @@ const colunasIncidente = {
  * Production storage for `coordenar` (Neon via Drizzle), restricted to one
  * data source (ADR 0010): demo events never join a live incident.
  */
-export function repositorioDoBanco(db: Db, fonte: Fonte): RepositorioIncidentes {
+export function repositorioDoBanco(db: Db, fonte: Fonte, gtfsVersao?: string | null): RepositorioIncidentes {
+  const eventosDoCatalogo = fonte === "ao_vivo" && gtfsVersao ? eq(eventos.gtfsVersao, gtfsVersao) : undefined;
   return {
     eventosSemIncidente: () =>
       db
         .select(colunasEvento)
         .from(eventos)
-        .where(and(eq(eventos.fonte, fonte), sql`${eventos.idIncidente} is null`))
+        .where(and(eq(eventos.fonte, fonte), eventosDoCatalogo, sql`${eventos.idIncidente} is null`))
         .orderBy(asc(eventos.detectadoEm)),
     incidentesAtivos: (): Promise<Incidente[]> =>
       db
         .select(colunasIncidente)
         .from(incidentes)
-        .where(and(eq(incidentes.fonte, fonte), inArray(incidentes.status, ["aberto", "triado"]))),
+        .where(and(eq(incidentes.fonte, fonte), inArray(incidentes.status, ["aberto", "triado"]),
+          fonte === "ao_vivo" && gtfsVersao ? sql`starts_with(${incidentes.trecho}, ${"smtr/" + gtfsVersao + "/"})` : undefined,
+        )),
     async eventosDosIncidentes(ids) {
       if (!ids.length) return [];
       const rows = await db

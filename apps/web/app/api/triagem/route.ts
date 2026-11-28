@@ -1,8 +1,8 @@
-import { dadosOperacao } from "@/lib/dados-operacao";
 import { rastroNoBanco, triarEvento } from "@repo/agent";
 import { createDb, triagens } from "@repo/db";
 import { z } from "zod";
 import { contextoDaConsulta, validarContexto } from "@/lib/relogio";
+import { dadosDoIncidente } from "@/lib/dados-incidentes-smtr";
 import { exigirOperador } from "@/lib/sessao";
 
 // The agent loop makes several model calls; give it room.
@@ -30,8 +30,8 @@ export async function POST(req: Request) {
   const contexto = await contextoDaConsulta(db);
   const conflito = validarContexto(req, contexto);
   if (conflito) return conflito;
-  const dados = dadosOperacao(db, contexto);
-  if (!(await dados.buscarEvento(parsed.data.idEvento))) {
+  const dados = await dadosDoIncidente(db, contexto, parsed.data.idEvento);
+  if (!dados || !(await dados.buscarEvento(parsed.data.idEvento))) {
     return Response.json({ erro: "Evento não encontrado" }, { status: 404 });
   }
 

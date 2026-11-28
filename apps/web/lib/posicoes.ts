@@ -3,7 +3,7 @@ import type { ContextoOperacao } from "@repo/shared";
 import { minutoDoInstante } from "@repo/gps";
 
 export type LinhaPosicao = typeof posicoesReplay.$inferSelect & { modal?: "onibus" | "brt"; vinculo?: string; publicadoEm?: Date; routeId?: string | null; tripId?: string | null; rumo?: number | null };
-export type FiltroPosicoes = { servico?: string; idVeiculo?: string };
+export type FiltroPosicoes = { servico?: string; idVeiculo?: string; modal?: "onibus" | "brt"; routeId?: string };
 export interface LeituraPosicoes {
   frota(consulta: ContextoOperacao, shapes?: string[] | "todos"): Promise<LinhaPosicao[]>;
   trilhas(consulta: ContextoOperacao, desde: number, shapes: string[] | "todos", filtro?: FiltroPosicoes): Promise<LinhaPosicao[]>;
@@ -35,6 +35,8 @@ export function leituraPosicoes(db: Db): LeituraPosicoes {
       lte(posicoesAoVivo.registradoEm, new Date(c.instante)),
       shapes === "todos" ? undefined : inArray(posicoesAoVivo.shapeId, shapes),
       filtro?.servico ? eq(posicoesAoVivo.servico, filtro.servico) : undefined,
+      filtro?.modal ? eq(posicoesAoVivo.modal, filtro.modal) : undefined,
+      filtro?.routeId ? eq(posicoesAoVivo.routeId, filtro.routeId) : undefined,
       filtro?.idVeiculo ? eq(posicoesAoVivo.idVeiculo, filtro.idVeiculo) : undefined);
     return ultima
       ? db.selectDistinctOn([posicoesAoVivo.idVeiculo], colunas).from(posicoesAoVivo).where(condicao).orderBy(posicoesAoVivo.idVeiculo, desc(posicoesAoVivo.registradoEm))

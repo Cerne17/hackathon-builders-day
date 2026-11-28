@@ -10,7 +10,8 @@
     "auth:seed": "tsx scripts/seed-auth.ts",
     "test": "tsx --test lib/*.test.ts",
     "smtr:catalogar": "tsx scripts/catalogar-smtr.ts",
-    "smtr:coletar": "tsx scripts/coletar-smtr.ts"
+    "smtr:coletar": "tsx scripts/coletar-smtr.ts",
+    "smtr:detectar": "tsx scripts/detectar-incidentes-smtr.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.28",
@@ -18,6 +19,7 @@
     "@repo/brand": "workspace:*",
     "@repo/camadas": "workspace:*",
     "@repo/db": "workspace:*",
+    "@repo/detector": "workspace:*",
     "@repo/eta": "workspace:*",
     "@repo/gps": "workspace:*",
     "@repo/incidentes": "workspace:*",

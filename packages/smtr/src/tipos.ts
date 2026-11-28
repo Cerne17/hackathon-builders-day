@@ -16,6 +16,7 @@ export type PosicaoSmtr = Posicao & {
   publicadoEm: number;
   versaoGtfs: string;
   vinculo: Vinculo;
+  shapeCandidatoId?: string | null;
 };
 export type Snapshot = {
   modal: Modal;

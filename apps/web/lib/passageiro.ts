@@ -4,6 +4,7 @@
  */
 import {
   type Db,
+  and,
   decisoes,
   desc,
   eq,
@@ -13,13 +14,14 @@ import {
   gtfsShapeStops,
   gtfsShapes,
   inArray,
+  lte,
   sql,
   tracadoVelocidades,
   trechoTempos,
   triagens,
 } from "@repo/db";
 import { type Rede, type RegistroGps, carregarRede, montarRede, preverChegada } from "@repo/eta";
-import { publicaAviso } from "@repo/incidentes";
+import { avisosAoVivoPublicos, publicaAviso, VIGENCIA_AVISO_AO_VIVO_MS } from "@repo/incidentes";
 import { type AlertaApi, type ChegadaApi, type ContextoOperacao, type Fonte, GPS_MUDO_S } from "@repo/shared";
 import { prepararEtaSmtr } from "./eta-smtr";
 import { leituraPosicoes } from "./posicoes";
@@ -213,8 +215,9 @@ export async function alertasPublicados(
    * `fonte`: only alerts of that data source (ADR 0010). `T`: only alerts on
    * events detected by then (availability rule, #83); omit for all.
    */
-  filtro: { fonte: Fonte; stopIds?: string[]; servicos?: string[]; limite?: number; T?: number },
+  filtro: { fonte: Fonte; gtfsVersao?: string | null; stopIds?: string[]; servicos?: string[]; limite?: number; T?: number },
 ): Promise<AlertaApi[]> {
+  if (filtro.fonte === "ao_vivo" && (!filtro.gtfsVersao || filtro.T === undefined)) return [];
   const rows = await db
     .selectDistinctOn([decisoes.triagemId], {
       id: decisoes.id,
@@ -228,11 +231,19 @@ export async function alertasPublicados(
       descricao: eventos.descricao,
       detectadoEm: eventos.detectadoEm,
       decididoEm: decisoes.decididoEm,
+      operador: decisoes.operador,
+      modal: eventos.modalSmtr,
+      routeId: eventos.routeIdSmtr,
+      gtfsVersao: eventos.gtfsVersao,
+      retiradoEm: eventos.avisoRetiradoEm,
     })
     .from(decisoes)
     .innerJoin(triagens, eq(decisoes.triagemId, triagens.id))
     .innerJoin(eventos, eq(triagens.idEvento, eventos.idEvento))
-    .where(eq(eventos.fonte, filtro.fonte))
+    .where(and(eq(eventos.fonte, filtro.fonte),
+      filtro.fonte === "ao_vivo" && filtro.gtfsVersao ? eq(eventos.gtfsVersao, filtro.gtfsVersao) : undefined,
+      filtro.fonte === "ao_vivo" && filtro.T !== undefined ? lte(decisoes.decididoEm, new Date(filtro.T)) : undefined,
+    ))
     .orderBy(decisoes.triagemId, desc(decisoes.decididoEm));
 
   const stops = filtro.stopIds && new Set(filtro.stopIds);
@@ -244,7 +255,25 @@ export async function alertasPublicados(
     // clock's future must wait until the passenger's clock gets there.
     .filter((r) => filtro.T === undefined || r.detectadoEm.getTime() <= filtro.T)
     .sort((a, b) => b.decididoEm.getTime() - a.decididoEm.getTime())
-    .filter((r) => semFiltro || (stops && r.stopId && stops.has(r.stopId)) || (servicos && servicos.has(r.servico)))
+    .filter((r) => {
+      if (filtro.fonte === "ao_vivo") {
+        if (!r.modal || !r.routeId || !r.gtfsVersao || !filtro.gtfsVersao || filtro.T === undefined) return false;
+        if (servicos && !servicos.has(r.servico)) return false;
+        const aprovadoEm = r.decididoEm.getTime();
+        const existe = avisosAoVivoPublicos([{
+          id: r.id, fonte: "ao_vivo", gtfsSha256: r.gtfsVersao, modal: r.modal, routeId: r.routeId,
+          stopId: r.stopId, decisao: r.decisao, operadorId: r.operador, texto: r.textoFinal ?? r.textoSugerido ?? "",
+          decididoEm: aprovadoEm, vigenteDesde: aprovadoEm, vigenteAte: aprovadoEm + VIGENCIA_AVISO_AO_VIVO_MS,
+          retiradoEm: r.retiradoEm?.getTime() ?? null,
+        }], {
+          fonte: "ao_vivo", gtfsSha256: filtro.gtfsVersao, instante: filtro.T,
+          linhas: r.stopId || !stops || servicos ? [{ modal: r.modal, routeId: r.routeId }] : [],
+          stopIds: filtro.stopIds ?? (r.stopId ? [r.stopId] : []),
+        });
+        return existe.length > 0;
+      }
+      return semFiltro || (stops && r.stopId && stops.has(r.stopId)) || (servicos && servicos.has(r.servico));
+    })
     .slice(0, filtro.limite ?? 50)
     .map((r) => ({
       id: r.id,
