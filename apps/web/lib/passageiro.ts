@@ -52,12 +52,12 @@ export function redeEta(db: Db) {
 }
 
 /**
- * Recent GPS track of every vehicle on the given shapes, as known at T, from
+ * Recent GPS track of every vehicle on the given shapes (or all), as known at T, from
  * the per-minute replay. The replay already applies the availability rule;
  * each distinct reading becomes one record.
  */
-export async function trilhasRecentes(db: Db, shapeIds: string[], T: number) {
-  if (shapeIds.length === 0) return new Map<string, RegistroGps[]>();
+export async function trilhasRecentes(db: Db, shapeIds: string[] | "todos", T: number) {
+  if (shapeIds !== "todos" && shapeIds.length === 0) return new Map<string, RegistroGps[]>();
   const ate = minutoDoInstante(T);
   const rows = await db
     .select({
@@ -74,7 +74,7 @@ export async function trilhasRecentes(db: Db, shapeIds: string[], T: number) {
       and(
         gte(posicoesReplay.instante, new Date(ate - JANELA_TRILHA_MS)),
         lte(posicoesReplay.instante, new Date(ate)),
-        inArray(posicoesReplay.shapeId, shapeIds),
+        shapeIds === "todos" ? undefined : inArray(posicoesReplay.shapeId, shapeIds),
       ),
     );
 

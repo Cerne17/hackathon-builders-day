@@ -5,6 +5,7 @@ import {
   type RepositorioIncidentes,
   agruparEventos,
   coordenar,
+  eventoRepresentativo,
   prioridade,
   trechoDoEvento,
 } from "./index";
@@ -30,6 +31,14 @@ describe("trechoDoEvento", () => {
   it("uses the stop, else the line", () => {
     expect(trechoDoEvento({ stopId: "P1", servico: "371" })).toBe("P1");
     expect(trechoDoEvento({ stopId: null, servico: "371" })).toBe("servico:371");
+  });
+});
+
+describe("eventoRepresentativo", () => {
+  it("picks the main type even when a less severe event is more confident", () => {
+    const comboio = ev({ hora: "14:00", tipo: "comboio", confianca: 0.9 });
+    const buraco = ev({ hora: "14:02", tipo: "buraco", confianca: 0.6 });
+    expect(eventoRepresentativo([comboio, buraco]).idEvento).toBe(buraco.idEvento);
   });
 });
 
@@ -105,8 +114,10 @@ function repoEmMemoria(eventos: EventoAgrupavel[], incidentes: Incidente[] = [],
     async incidentesAtivos() {
       return [...incs.values()].filter((i) => i.status === "aberto" || i.status === "triado");
     },
-    async eventosDoIncidente(id) {
-      return eventos.filter((e) => vinculos.get(e.idEvento) === id);
+    async eventosDosIncidentes(ids) {
+      return eventos
+        .filter((e) => ids.includes(vinculos.get(e.idEvento) ?? ""))
+        .map((e) => ({ ...e, idIncidente: vinculos.get(e.idEvento)! }));
     },
     async criarIncidente(dados) {
       const id = `inc-${++n}`;

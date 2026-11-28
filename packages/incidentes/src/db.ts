@@ -48,8 +48,14 @@ export function repositorioDoBanco(db: Db): RepositorioIncidentes {
         .select(colunasIncidente)
         .from(incidentes)
         .where(inArray(incidentes.status, ["aberto", "triado"])),
-    eventosDoIncidente: (id) =>
-      db.select(colunasEvento).from(eventos).where(eq(eventos.idIncidente, id)),
+    async eventosDosIncidentes(ids) {
+      if (!ids.length) return [];
+      const rows = await db
+        .select({ ...colunasEvento, idIncidente: eventos.idIncidente })
+        .from(eventos)
+        .where(inArray(eventos.idIncidente, ids));
+      return rows.map((r) => ({ ...r, idIncidente: r.idIncidente! }));
+    },
     async criarIncidente(dados) {
       const [r] = await db.insert(incidentes).values(dados).returning({ id: incidentes.id });
       return r.id;

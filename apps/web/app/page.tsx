@@ -10,7 +10,10 @@ export default function Home() {
       <Image src={logo} alt="Do Fundo do Poço" width={240} priority className="dark:hidden" />
       <Image src={logoDark} alt="Do Fundo do Poço" width={240} priority className="hidden dark:block" />
       <p className="kicker text-sm text-text-muted">1565 X TAICOR</p>
-      <h1 className="display">Hello, world!</h1>
+      <h1 className="display">Monitor da mobilidade</h1>
+      <Link href="/passageiro" className="btn-cta relative z-10 self-start">
+        Sou passageiro
+      </Link>
       <Link href="/conta" className="relative z-10 w-fit font-semibold text-verde underline">Minha conta</Link>
       <Image
         src={curves}

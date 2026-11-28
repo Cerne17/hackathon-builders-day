@@ -93,6 +93,17 @@ export const POSICOES: PosicaoReplay[] = Array.from({ length: 70 }, (_, i) => {
   ];
 }).flat();
 
+/**
+ * GTFS polylines ([lon, lat]). n2a4 runs north along lon -43.346, about 400 m
+ * east of where SA-00087 drives (lon -43.35): the desvio of ev-0003.
+ */
+export const TRACADOS: Record<string, [number, number][]> = {
+  n2a4: [
+    [-43.346, -23.0],
+    [-43.346, -22.8],
+  ],
+};
+
 /** What the triage and the operator did with earlier events (by id). */
 const DESFECHOS: Record<string, Pick<MemoriaLinha, "recomendacao" | "confiancaTriagem" | "decisaoHumana">> = {
   "ev-0003": { recomendacao: "nao_avisar", confiancaTriagem: 0.4, decisaoHumana: "aceitou" },
@@ -124,6 +135,10 @@ export function dadosMonitorEmMemoria(): MonitorDados & TriagemDados & { chamada
         desde,
         ate,
       );
+    },
+    async tracado(shapeId) {
+      chamadas.push(`tracado:${shapeId}`);
+      return TRACADOS[shapeId] ?? null;
     },
     async memoriaDaLinha(servico, antesDe, limite) {
       chamadas.push(`memoriaDaLinha:${servico}`);

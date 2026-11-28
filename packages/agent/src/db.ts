@@ -8,6 +8,7 @@ import {
   eq,
   eventos,
   gte,
+  gtfsShapes,
   lt,
   lte,
   posicoesReplay,
@@ -95,6 +96,14 @@ export function dadosMonitorDoBanco(db: Db): MonitorDados {
     posicoesDaLinha,
     async historicoDoTrecho(servico, shapeId, desde, ate) {
       return resumirHistorico(await posicoesDaLinha(servico, desde, ate), shapeId, desde, ate);
+    },
+    async tracado(shapeId) {
+      const [s] = await db
+        .select({ pontos: gtfsShapes.pontos })
+        .from(gtfsShapes)
+        .where(eq(gtfsShapes.shapeId, shapeId))
+        .limit(1);
+      return s ? s.pontos.map(([lon, lat]) => [lon, lat] as [number, number]) : null;
     },
     async memoriaDaLinha(servico, antesDe, limite) {
       // Left joins: an event may have no triage yet, a triage no decision yet.

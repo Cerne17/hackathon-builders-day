@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { HistoricoDeTrajetos, MeusFavoritos } from "@/components/conta";
 import { lerSessao } from "@/lib/sessao";
 import { Sair } from "./sair";
 
@@ -17,6 +18,14 @@ async function ContaAutenticada() {
       {sessao.user.papel === "operador" && (
         <Link href="/operador" className="w-fit font-semibold text-verde underline">Painel do operador</Link>
       )}
+      <section aria-labelledby="favoritos" className="grid gap-3">
+        <h2 id="favoritos" className="text-xl font-extrabold">Favoritos</h2>
+        <MeusFavoritos />
+      </section>
+      <section aria-labelledby="trajetos" className="grid gap-3">
+        <h2 id="trajetos" className="text-xl font-extrabold">Trajetos recentes</h2>
+        <HistoricoDeTrajetos />
+      </section>
       <Sair />
     </>
   );

@@ -1,0 +1,165 @@
+"use client";
+
+import type { RotaApi } from "@repo/shared";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { buscarChegadas, buscarLinha } from "../_lib/api";
+import { Avisos } from "@/components/avisos";
+import { usePolling } from "../_lib/use-linhas";
+import { distanciaM, hora } from "../_lib/util";
+import { IcCheck, IcSino } from "./icones";
+import { Linha } from "./linha";
+import { Mapa } from "./mapa";
+import { Ouvir } from "./ouvir";
+
+type PernaOnibus = Extract<RotaApi["pernas"][number], { tipo: "onibus" }>;
+
+const POLL_MS = 15_000;
+/** Vibrate this many stops before getting off. */
+const AVISO_PARADAS = 2;
+
+export function TelaViagem({
+  perna,
+  idVeiculo,
+  temBaldeacao,
+  onDesceu,
+}: {
+  perna: PernaOnibus;
+  idVeiculo: string | null;
+  temBaldeacao: boolean;
+  onDesceu: () => void;
+}) {
+  const destino = perna.paradas.at(-1)!;
+  const lerChegadas = useCallback(() => buscarChegadas(destino.stopId), [destino.stopId]);
+  const lerLinha = useCallback(() => buscarLinha(perna.shapeId), [perna.shapeId]);
+  const { dado: chegadas } = usePolling(lerChegadas, POLL_MS);
+  const { dado: linha } = usePolling(lerLinha, POLL_MS);
+  const [notificar, setNotificar] = useState(false);
+  const vibrou = useRef(false);
+
+  // The bus we are on: the one we boarded, else the next of this line to reach our stop.
+  const minha = useMemo(() => {
+    const daLinha = (chegadas?.chegadas ?? []).filter((c) => c.shapeId === perna.shapeId && c.minutos !== null);
+    return daLinha.find((c) => c.idVeiculo === idVeiculo) ?? daLinha.sort((a, b) => (a.minutos ?? 0) - (b.minutos ?? 0))[0];
+  }, [chegadas, perna.shapeId, idVeiculo]);
+  const veiculo = linha?.veiculos.find((v) => v.idVeiculo === (minha?.idVeiculo ?? idVeiculo));
+
+  // Next stop: nearest stop of the leg to the bus, or the one after it once passed.
+  const proximaParada = useMemo(() => {
+    if (!veiculo) return perna.paradas[1] ?? destino;
+    let i = 0;
+    perna.paradas.forEach((p, k) => {
+      if (distanciaM(p, veiculo) < distanciaM(perna.paradas[i], veiculo)) i = k;
+    });
+    return distanciaM(perna.paradas[i], veiculo) < 60 ? (perna.paradas[i + 1] ?? destino) : perna.paradas[i];
+  }, [veiculo, perna.paradas, destino]);
+
+  const restantes = minha?.paradasRestantes ?? perna.paradas.length - 1;
+  const min = minha?.minutos ?? Math.round(perna.viagemS / 60);
+  const chegou = restantes <= 0 || (veiculo ? distanciaM(veiculo, destino) < 80 : false);
+  const base = chegadas ? Date.parse(chegadas.instante) : null;
+
+  useEffect(() => {
+    if (restantes <= AVISO_PARADAS && !vibrou.current) {
+      vibrou.current = true;
+      try {
+        navigator.vibrate?.([300, 150, 300]);
+      } catch {}
+    }
+  }, [restantes]);
+
+  // Web version of the lock-screen widget: one notification, replaced on every update.
+  useEffect(() => {
+    if (!notificar || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    try {
+      new Notification(`${perna.linha} · ${chegou ? "desça agora" : `desça em ${restantes} pontos`}`, {
+        body: `${destino.nome} · ${min} min`,
+        tag: "viagem",
+        silent: true,
+      });
+    } catch {}
+  }, [notificar, restantes, min, chegou, perna.linha, destino.nome]);
+
+  const instrucao = chegou ? "Desça agora" : restantes === 1 ? "Desça no próximo ponto" : `Desça em ${restantes} pontos`;
+  const fala = `Você está no ${perna.linha}. ${instrucao}, em ${destino.nome}. ${chegou ? "" : `Faltam ${min} minutos. O celular vibra ${AVISO_PARADAS} pontos antes.`}`;
+
+  const paradas = useMemo(() => perna.paradas.map((p) => ({ lat: p.lat, lon: p.lon })), [perna.paradas]);
+  const desembarque = useMemo(() => ({ lat: destino.lat, lon: destino.lon, nome: destino.nome }), [destino]);
+  const onibus = useMemo(
+    () => (veiculo ? [{ id: veiculo.idVeiculo, lat: veiculo.lat, lon: veiculo.lon, destaque: true, mudo: veiculo.gpsMudo }] : []),
+    [veiculo],
+  );
+  const seguir = useMemo(() => (veiculo ? { lat: veiculo.lat, lon: veiculo.lon } : undefined), [veiculo]);
+  const enquadrar = useMemo(() => [perna.paradas[0], destino], [perna.paradas, destino]);
+
+  return (
+    <div className="relative min-h-0 flex-1">
+      <div className="absolute inset-x-0 top-0 bottom-[44%]">
+        <Mapa tracado={linha?.tracado} cor={linha?.cor} numeroLinha={perna.linha} onibus={onibus} paradas={paradas} desembarque={desembarque} seguir={seguir} enquadrar={enquadrar} tresD={false} />
+      </div>
+
+      <div className="absolute inset-x-3.5 top-14 z-10 grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 rounded-[20px] bg-profundo px-4 py-3.5 text-on-profundo">
+        <span className="flex items-center gap-2 text-xs font-bold opacity-80">
+          <Linha numero={perna.linha} cor={linha?.cor} pequeno />
+          Você está no ônibus
+        </span>
+        <span className="row-span-2 text-right text-[30px] font-extrabold leading-none tabular-nums">
+          {min}
+          <small className="block text-[11px] font-semibold opacity-80">min</small>
+        </span>
+        <b className="text-[22px] font-extrabold leading-tight">{instrucao}</b>
+      </div>
+      <Ouvir texto={fala} className="absolute left-4 top-[164px] z-10" />
+
+      <div className="absolute inset-x-0 bottom-0 top-[52%] z-10 flex flex-col gap-3 rounded-t-[28px] border-t border-surface-2 bg-surface px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-2.5">
+        <span className="h-1 w-10 self-center rounded bg-surface-2" />
+        <div className="h-1.5 overflow-hidden rounded bg-surface-2">
+          <i
+            className="block h-full bg-esmeralda transition-[width] duration-700"
+            style={{ width: `${Math.round(100 * (1 - restantes / Math.max(1, perna.paradas.length - 1)))}%` }}
+          />
+        </div>
+        <div className="max-h-28 overflow-y-auto empty:hidden">
+          <Avisos pontos={[destino.stopId]} linhas={[perna.linha]} />
+        </div>
+        <div className="flex flex-col gap-0.5 text-sm">
+          <div className="grid grid-cols-[20px_1fr_auto] items-center gap-2.5">
+            <span className="size-3.5 justify-self-center rounded-full border-[3px] bg-surface" style={{ borderColor: "currentColor" }} />
+            <span className="truncate">
+              Próximo: <b className="font-extrabold">{proximaParada.nome}</b>
+            </span>
+          </div>
+          <div className="ml-[8.5px] h-3.5 w-[3px] rounded bg-surface-2" />
+          <div className="pl-[30px] text-[12.5px] font-semibold text-text-muted">
+            {Math.max(0, restantes - 1)} pontos depois · vibra {AVISO_PARADAS} antes de descer
+          </div>
+          <div className="ml-[8.5px] h-3.5 w-[3px] rounded bg-surface-2" />
+          <div className="grid grid-cols-[20px_1fr_auto] items-center gap-2.5">
+            <span className="size-3.5 justify-self-center rounded-[3px] bg-text" />
+            <b className="truncate font-extrabold">{destino.nome}</b>
+            <time className="font-mono text-[12.5px] text-text-muted">{base ? hora(base + min * 60_000) : ""}</time>
+          </div>
+        </div>
+        <div className="mt-auto flex items-center justify-between gap-2">
+          <button
+            type="button"
+            aria-pressed={notificar}
+            onClick={async () => {
+              if (!notificar && typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission().catch(() => {});
+              setNotificar((v) => !v);
+            }}
+            className="flex items-center gap-2 text-[13px] font-bold"
+          >
+            <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${notificar ? "bg-esmeralda" : "bg-surface-2"}`}>
+              <span className={`absolute top-[3px] size-[18px] rounded-full bg-surface transition-[left] ${notificar ? "left-[19px]" : "left-[3px]"}`} />
+            </span>
+            <IcSino className="size-4" /> Avisar fora do app
+          </button>
+          <button type="button" onClick={onDesceu} className={`flex items-center gap-1.5 rounded-md px-3.5 py-2.5 text-sm font-extrabold ${chegou ? "bg-esmeralda text-on-esmeralda" : "text-verde"}`}>
+            <IcCheck className="size-4" />
+            {chegou ? (temBaldeacao ? "Desci, próxima linha" : "Desci") : "Já desci"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
