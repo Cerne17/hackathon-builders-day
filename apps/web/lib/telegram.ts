@@ -58,7 +58,18 @@ type Dependencias = {
   buscarOrigem: (nome: string) => Promise<{ id: string; nome: string } | undefined>;
   /** Stops the loading spinner on a tapped button (answerCallbackQuery). Optional: needs the bot token. */
   confirmarBotao?: (callbackId: string) => Promise<void>;
+  /** Short-lived state per chat (telegram_conversas). Optional: without it only "Reply" answers are understood. */
+  conversas?: Conversas;
 };
+
+/** What the bot already knows in a chat: where the person leaves from, or where they go. */
+export type EstadoConversa = { partida: string | null; nomePartida: string | null; destino: string | null; atualizadoEm: number };
+export type Conversas = {
+  ler(chatId: string): Promise<EstadoConversa | null>;
+  gravar(chatId: string, estado: Omit<EstadoConversa, "atualizadoEm"> | null): Promise<void>;
+};
+/** After this the conversation starts over: a location from an hour ago is not where the person is. */
+export const CONVERSA_VALIDA_MS = 30 * 60_000;
 
 /** Start keyboard: share the location in one tap, or a full example. */
 const INICIO: Teclado = {
@@ -119,7 +130,7 @@ export async function receberTelegram(req: Request, segredo: string | undefined,
 
   let resposta: Resposta;
   try {
-    resposta = await responderTelegram(entrada, deps);
+    resposta = await responderTelegram(String(conversa.id), entrada, deps);
   } catch {
     resposta = {
       texto: "Não consegui consultar o trajeto agora. Tente de novo em instantes ou abra o app.",
@@ -139,31 +150,36 @@ const destinoDaPergunta = (t?: string) => t?.split("\n").find((l) => l.startsWit
 const partidaDaPergunta = (t?: string) =>
   t?.split("\n").find((l) => l.startsWith(MARCA_PARTIDA))?.match(/\((-?\d+\.\d+),\s*(-?\d+\.\d+)\)/)?.slice(1, 3).join(",");
 
-async function responderTelegram({ texto, localizacao, respondendoA }: Entrada, deps: Dependencias): Promise<Resposta> {
-  const destinoPendente = destinoDaPergunta(respondendoA);
-  const partidaPendente = partidaDaPergunta(respondendoA);
+async function responderTelegram(
+  chatId: string,
+  { texto, localizacao, respondendoA }: Entrada,
+  deps: Dependencias,
+): Promise<Resposta> {
+  const salvo = await deps.conversas?.ler(chatId).catch(() => null);
+  const estado = salvo && Date.now() - salvo.atualizadoEm < CONVERSA_VALIDA_MS ? salvo : null;
+  const gravar = (e: Omit<EstadoConversa, "atualizadoEm"> | null) => deps.conversas?.gravar(chatId, e).catch(() => {});
+  // A "Reply" to the bot's question wins; otherwise what the chat already told us.
+  const destinoPendente = destinoDaPergunta(respondendoA) ?? (respondendoA ? undefined : (estado?.destino ?? undefined));
+  const partidaPendente = partidaDaPergunta(respondendoA) ?? (respondendoA ? undefined : (estado?.partida ?? undefined));
+  const nomePartidaPendente = partidaDaPergunta(respondendoA) ? "sua localização" : (estado?.nomePartida ?? "sua partida");
 
   // Location shared: it is the starting point.
   if (localizacao) {
     const origem = coordenada(localizacao);
-    if (destinoPendente) return planejar(deps, { pergunta: destinoPendente, origem, nomeOrigem: "sua localização" });
+    if (destinoPendente) {
+      await gravar({ partida: origem, nomePartida: "sua localização", destino: null });
+      return planejar(deps, { pergunta: destinoPendente, origem, nomeOrigem: "sua localização" });
+    }
+    await gravar({ partida: origem, nomePartida: "sua localização", destino: null });
     return {
-      texto: `Recebi sua localização.\n${MARCA_PARTIDA}(${origem.replace(",", ", ")})\nPara onde você vai? Responda esta mensagem com o destino.`,
+      texto: `Recebi sua localização.\n${MARCA_PARTIDA}(${origem.replace(",", ", ")})\nPara onde você vai?`,
       teclado: { force_reply: true, input_field_placeholder: "Ex.: Maracanã até 11:30" },
     };
   }
 
-  if (/^\/(start|help)(?:\s|@|$)/i.test(texto)) return { texto: AJUDA, teclado: INICIO };
-  if (texto.length < 3 || texto.length > 300) return { texto: AJUDA, teclado: INICIO };
-
-  // Answer to "Para onde você vai?" after a shared location.
-  if (partidaPendente) return planejar(deps, { pergunta: texto, origem: partidaPendente, nomeOrigem: "sua localização" });
-
-  // Answer to "De onde você vai sair?" after a destination.
-  if (destinoPendente) {
-    const ponto = await deps.buscarOrigem(texto);
-    if (!ponto) return perguntarOrigem(destinoPendente, `Não encontrei “${texto}”. `);
-    return planejar(deps, { pergunta: destinoPendente, origem: ponto.id, nomeOrigem: ponto.nome });
+  if (/^\/(start|help)(?:\s|@|$)/i.test(texto) || texto.length < 3 || texto.length > 300) {
+    await gravar(null);
+    return { texto: AJUDA, teclado: INICIO };
   }
 
   const selecao = texto.match(/^\/ponto\s+([\w.-]+)\s+(\S+)(?:\s+(\d{1,2}:\d{2}))?$/i);
@@ -173,22 +189,44 @@ async function responderTelegram({ texto, localizacao, respondendoA }: Entrada, 
   }
   if (texto.startsWith("/")) return { texto: AJUDA, teclado: INICIO };
 
-  // "Da Praça Tiradentes para o Maracanã": both in one message.
+  // "Da Praça Tiradentes para o Maracanã": both in one message, whatever was pending.
   const completo = texto.match(/^(?:de|da|do)\s+(.+?)\s+para\s+(.+)$/i);
   if (completo) {
     const ponto = await deps.buscarOrigem(completo[1]);
-    if (!ponto) return perguntarOrigem(completo[2], `Não encontrei a partida “${completo[1]}”. `);
+    if (!ponto) {
+      await gravar({ partida: null, nomePartida: null, destino: completo[2] });
+      return perguntarOrigem(completo[2], `Não encontrei a partida “${completo[1]}”. `);
+    }
+    await gravar({ partida: ponto.id, nomePartida: ponto.nome, destino: null });
     return planejar(deps, { pergunta: completo[2], origem: ponto.id, nomeOrigem: ponto.nome });
   }
 
+  // We know where the person leaves from: this text is the destination.
+  if (partidaPendente) return planejar(deps, { pergunta: texto, origem: partidaPendente, nomeOrigem: nomePartidaPendente });
+
+  // We know where they go: this text is the starting point.
+  if (destinoPendente) {
+    const ponto = await deps.buscarOrigem(texto);
+    if (!ponto) return perguntarOrigem(destinoPendente, `Não encontrei “${texto}”. `);
+    await gravar({ partida: ponto.id, nomePartida: ponto.nome, destino: null });
+    return planejar(deps, { pergunta: destinoPendente, origem: ponto.id, nomeOrigem: ponto.nome });
+  }
+
   // Only a destination: ask where the person leaves from instead of assuming.
-  return perguntarOrigem(texto.replace(/^(quero\s+)?(ir|chegar)\s+(a|ao|à|para|pra|no|na)\s+/i, "").trim() || texto);
+  const destino = texto.replace(/^(quero\s+)?(ir|chegar)\s+(a|ao|à|para|pra|no|na)\s+/i, "").trim() || texto;
+  await gravar({ partida: null, nomePartida: null, destino });
+  return perguntarOrigem(destino);
 }
 
 function perguntarOrigem(destino: string, prefixo = ""): Resposta {
   return {
-    texto: `${prefixo}${MARCA_DESTINO}${destino}\nDe onde você vai sair? Responda esta mensagem com o ponto, a estação ou o bairro de partida.`,
-    teclado: { force_reply: true, input_field_placeholder: "Ex.: Central do Brasil" },
+    texto: `${prefixo}${MARCA_DESTINO}${destino}\nDe onde você vai sair? Envie sua localização ou escreva o ponto, a estação ou o bairro de partida.`,
+    teclado: {
+      keyboard: [[{ text: "Enviar minha localização", request_location: true }]],
+      resize_keyboard: true,
+      one_time_keyboard: true,
+      input_field_placeholder: "Ex.: Central do Brasil",
+    },
   };
 }
 
