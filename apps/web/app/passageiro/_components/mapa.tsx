@@ -1,0 +1,224 @@
+"use client";
+
+import "maplibre-gl/dist/maplibre-gl.css";
+import maplibregl, { type GeoJSONSource, type Map as MapaML, type Marker } from "maplibre-gl";
+import { useEffect, useRef, useState } from "react";
+import { corDaLinha } from "../_lib/util";
+
+/** Free vector tiles, no key (openfreemap.org). Liberty has 3D buildings. */
+const ESTILO = "https://tiles.openfreemap.org/styles/liberty";
+/** Centro do Rio: fallback when nothing else is on the map. */
+const CENTRO: [number, number] = [-43.1909, -22.9035];
+
+export type Ponto = { lat: number; lon: number };
+export type OnibusNoMapa = Ponto & { id: string; destaque?: boolean; mudo?: boolean };
+
+export type PropsMapa = {
+  /** [lon, lat] polyline of the line being followed. */
+  tracado?: [number, number][];
+  /** Part of the line already travelled (drawn muted). */
+  percorrido?: [number, number][];
+  cor?: string | null;
+  onibus?: OnibusNoMapa[];
+  numeroLinha?: string;
+  paradas?: Ponto[];
+  embarque?: Ponto & { nome: string };
+  desembarque?: Ponto & { nome: string };
+  usuario?: Ponto;
+  /** Walking path, [lon, lat]. */
+  aPe?: [number, number][];
+  /** Keep this point in view (the followed bus). */
+  seguir?: Ponto;
+  /** Points the first view must contain. */
+  enquadrar?: Ponto[];
+  tresD?: boolean;
+  /** Pixels hidden by panels at the bottom, so framing keeps things visible. */
+  margemInferior?: number;
+};
+
+function cssVar(nome: string, fallback: string) {
+  if (typeof window === "undefined") return fallback;
+  return getComputedStyle(document.documentElement).getPropertyValue(nome).trim() || fallback;
+}
+
+const linhaGeo = (coords: [number, number][] | undefined) => ({
+  type: "Feature" as const,
+  properties: {},
+  geometry: { type: "LineString" as const, coordinates: coords && coords.length > 1 ? coords : [] },
+});
+const pontosGeo = (ps: Ponto[] | undefined) => ({
+  type: "FeatureCollection" as const,
+  features: (ps ?? []).map((p) => ({
+    type: "Feature" as const,
+    properties: {},
+    geometry: { type: "Point" as const, coordinates: [p.lon, p.lat] },
+  })),
+});
+
+function elOnibus(numero: string, cor: string) {
+  const el = document.createElement("div");
+  el.className = "onibus-mk";
+  el.innerHTML = `<div class="rot"><span class="seta"></span></div><div class="corpo"><svg viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 012 2v10a2 2 0 01-2 2v2h-3v-2H8v2H5v-2a2 2 0 01-2-2V6a2 2 0 012-2zm0 3v5h14V7z"/></svg></div><span class="num"></span>`;
+  el.style.setProperty("--cor", cor);
+  (el.querySelector(".num") as HTMLElement).textContent = numero;
+  return el;
+}
+
+function elRotulo(texto: string, classe: string) {
+  const el = document.createElement("div");
+  el.className = `rotulo-mk ${classe}`;
+  el.textContent = texto;
+  return el;
+}
+
+/** Interpolates a marker to its new position over `ms`, turning the arrow to the heading. */
+function moverSuave(m: Marker, para: Ponto, ms = 1200) {
+  const de = m.getLngLat();
+  const dx = para.lon - de.lng;
+  const dy = para.lat - de.lat;
+  if (Math.abs(dx) + Math.abs(dy) > 1e-6) {
+    const ang = (Math.atan2(dx * Math.cos((para.lat * Math.PI) / 180), dy) * 180) / Math.PI;
+    const rot = m.getElement().querySelector(".rot") as HTMLElement | null;
+    if (rot) rot.style.transform = `rotate(${ang}deg)`;
+  }
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || Math.abs(dx) + Math.abs(dy) > 0.02) {
+    m.setLngLat([para.lon, para.lat]);
+    return;
+  }
+  const t0 = performance.now();
+  const passo = (t: number) => {
+    const k = Math.min(1, (t - t0) / ms);
+    m.setLngLat([de.lng + dx * k, de.lat + dy * k]);
+    if (k < 1) requestAnimationFrame(passo);
+  };
+  requestAnimationFrame(passo);
+}
+
+export function Mapa(p: PropsMapa) {
+  const caixa = useRef<HTMLDivElement>(null);
+  const mapa = useRef<MapaML | null>(null);
+  const onibus = useRef(new Map<string, Marker>());
+  const extras = useRef<Marker[]>([]);
+  const enquadrado = useRef(false);
+  const [pronto, setPronto] = useState(false);
+  const cor = corDaLinha(p.cor);
+
+  useEffect(() => {
+    if (!caixa.current) return;
+    const m = new maplibregl.Map({
+      container: caixa.current,
+      style: ESTILO,
+      center: p.seguir ? [p.seguir.lon, p.seguir.lat] : p.enquadrar?.[0] ? [p.enquadrar[0].lon, p.enquadrar[0].lat] : CENTRO,
+      zoom: 15,
+      pitch: p.tresD ? 55 : 0,
+      attributionControl: { compact: true },
+    });
+    mapa.current = m;
+    m.on("load", () => {
+      const texto = cssVar("--text", "black");
+      m.addSource("percorrido", { type: "geojson", data: linhaGeo(undefined) });
+      m.addSource("tracado", { type: "geojson", data: linhaGeo(undefined) });
+      m.addSource("ape", { type: "geojson", data: linhaGeo(undefined) });
+      m.addSource("paradas", { type: "geojson", data: pontosGeo(undefined) });
+      m.addLayer({ id: "percorrido", type: "line", source: "percorrido", paint: { "line-color": cssVar("--text-muted", "gray"), "line-width": 6, "line-opacity": 0.7 }, layout: { "line-cap": "round", "line-join": "round" } });
+      m.addLayer({ id: "tracado-borda", type: "line", source: "tracado", paint: { "line-color": cssVar("--surface", "white"), "line-width": 10 }, layout: { "line-cap": "round", "line-join": "round" } });
+      m.addLayer({ id: "tracado", type: "line", source: "tracado", paint: { "line-color": cor, "line-width": 6 }, layout: { "line-cap": "round", "line-join": "round" } });
+      m.addLayer({ id: "ape", type: "line", source: "ape", paint: { "line-color": texto, "line-width": 3.5, "line-dasharray": [0.2, 2] }, layout: { "line-cap": "round" } });
+      m.addLayer({ id: "paradas", type: "circle", source: "paradas", paint: { "circle-radius": 4.5, "circle-color": cssVar("--surface", "white"), "circle-stroke-color": cor, "circle-stroke-width": 2.5 } });
+      setPronto(true);
+    });
+    const ons = onibus.current;
+    return () => {
+      ons.forEach((mk) => mk.remove());
+      ons.clear();
+      m.remove();
+      mapa.current = null;
+    };
+    // The map is created once; props are applied by the effects below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Line, walking path, stops.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !pronto) return;
+    (m.getSource("tracado") as GeoJSONSource).setData(linhaGeo(p.tracado));
+    (m.getSource("percorrido") as GeoJSONSource).setData(linhaGeo(p.percorrido));
+    (m.getSource("ape") as GeoJSONSource).setData(linhaGeo(p.aPe));
+    (m.getSource("paradas") as GeoJSONSource).setData(pontosGeo(p.paradas));
+    m.setPaintProperty("tracado", "line-color", cor);
+    m.setPaintProperty("paradas", "circle-stroke-color", cor);
+  }, [pronto, p.tracado, p.percorrido, p.aPe, p.paradas, cor]);
+
+  // Boarding / alighting / user markers.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !pronto) return;
+    extras.current.forEach((x) => x.remove());
+    extras.current = [];
+    if (p.embarque) {
+      const el = document.createElement("div");
+      el.className = "embarque-mk";
+      extras.current.push(new maplibregl.Marker({ element: el }).setLngLat([p.embarque.lon, p.embarque.lat]).addTo(m));
+      extras.current.push(new maplibregl.Marker({ element: elRotulo(p.embarque.nome, ""), anchor: "bottom", offset: [0, -16] }).setLngLat([p.embarque.lon, p.embarque.lat]).addTo(m));
+    }
+    if (p.desembarque) {
+      const el = document.createElement("div");
+      el.className = "desembarque-mk";
+      extras.current.push(new maplibregl.Marker({ element: el }).setLngLat([p.desembarque.lon, p.desembarque.lat]).addTo(m));
+      extras.current.push(new maplibregl.Marker({ element: elRotulo(p.desembarque.nome, ""), anchor: "bottom", offset: [0, -14] }).setLngLat([p.desembarque.lon, p.desembarque.lat]).addTo(m));
+    }
+    if (p.usuario) {
+      const el = document.createElement("div");
+      el.className = "usuario-mk";
+      extras.current.push(new maplibregl.Marker({ element: el }).setLngLat([p.usuario.lon, p.usuario.lat]).addTo(m));
+    }
+  }, [pronto, p.embarque, p.desembarque, p.usuario]);
+
+  // Buses: create, move smoothly, remove.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !pronto) return;
+    const vistos = new Set<string>();
+    for (const o of p.onibus ?? []) {
+      vistos.add(o.id);
+      let mk = onibus.current.get(o.id);
+      if (!mk) {
+        mk = new maplibregl.Marker({ element: elOnibus(p.numeroLinha ?? "", cor) }).setLngLat([o.lon, o.lat]).addTo(m);
+        onibus.current.set(o.id, mk);
+      } else moverSuave(mk, o);
+      const el = mk.getElement();
+      el.classList.toggle("destaque", !!o.destaque);
+      el.classList.toggle("mudo", !!o.mudo);
+      el.style.zIndex = o.destaque ? "3" : "1";
+    }
+    for (const [id, mk] of onibus.current) if (!vistos.has(id)) {
+      mk.remove();
+      onibus.current.delete(id);
+    }
+  }, [pronto, p.onibus, p.numeroLinha, cor]);
+
+  // Framing: fit once to what matters, then follow the bus gently.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !pronto) return;
+    const pad = { top: 140, left: 40, right: 40, bottom: (p.margemInferior ?? 0) + 40 };
+    const pts = (p.enquadrar ?? []).filter(Boolean);
+    if (!enquadrado.current && pts.length >= 2) {
+      const b = new maplibregl.LngLatBounds();
+      pts.forEach((x) => b.extend([x.lon, x.lat]));
+      m.fitBounds(b, { padding: pad, maxZoom: 16.5, pitch: p.tresD ? 55 : 0, duration: 0 });
+      enquadrado.current = true;
+    } else if (p.seguir) {
+      m.easeTo({ center: [p.seguir.lon, p.seguir.lat], padding: pad, duration: 1200 });
+    }
+  }, [pronto, p.enquadrar, p.seguir, p.margemInferior, p.tresD]);
+
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !pronto) return;
+    m.easeTo({ pitch: p.tresD ? 55 : 0, duration: 700 });
+  }, [pronto, p.tresD]);
+
+  return <div ref={caixa} className="absolute inset-0 bg-surface-2" aria-label="Mapa" role="img" />;
+}
