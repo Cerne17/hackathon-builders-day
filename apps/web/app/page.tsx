@@ -4,6 +4,8 @@ import curves from "@repo/brand/logo/10_elemento_curvas.svg";
 import logoDark from "@repo/brand/logo/02_logo_horizontal_fundo_escuro.svg";
 import logo from "@repo/brand/logo/01_logo_horizontal.svg";
 import ratoDeOnibus from "@repo/brand/rato-de-onibus/logo-opcao-1.png";
+import { AtalhoModoDev } from "@/components/modo-dev";
+import { operadorSemLoginLigado } from "@/lib/modo-dev";
 
 export default function Home() {
   return (
@@ -27,6 +29,7 @@ export default function Home() {
           <span className="w-fit rounded-md border-2 border-text px-4 py-2 text-sm font-bold">Sou operador</span>
         </Link>
       </div>
+      {operadorSemLoginLigado() && <AtalhoModoDev />}
       <Link href="/conta" className="relative z-10 w-fit font-semibold text-verde underline">Minha conta</Link>
       <Image
         src={curves}
@@ -37,3 +40,4 @@ export default function Home() {
     </main>
   );
 }
+

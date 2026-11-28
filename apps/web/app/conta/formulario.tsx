@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { Suspense, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 
@@ -18,7 +18,7 @@ function AvisoMotivo() {
 
 const campo = "w-full rounded-sm border border-surface-2 bg-ink px-3 py-2 text-base text-text";
 
-export function FormularioConta({ cadastro = false }: { cadastro?: boolean }) {
+export function FormularioConta({ cadastro = false, extra }: { cadastro?: boolean; extra?: ReactNode }) {
   const router = useRouter();
   const [pendente, setPendente] = useState(false);
   const [erro, setErro] = useState<string>();
@@ -90,6 +90,7 @@ export function FormularioConta({ cadastro = false }: { cadastro?: boolean }) {
       <Link href={cadastro ? "/entrar" : "/criar-conta"} className="self-start text-sm font-semibold text-verde underline">
         {cadastro ? "Já tenho conta" : "Criar conta de passageiro"}
       </Link>
+      {extra}
     </main>
   );
 }
