@@ -56,6 +56,10 @@ e números.
 
 - As duas pranchas são **referência em imagem**, geradas com IA a partir do
   briefing do time. Ainda não servem para recortar logo ou ícone.
-- **Falta:** escolher uma das 3 propostas de logo e vetorizar o logo e o ícone
-  em SVG em `logo/`, seguindo a numeração da Ascensão. Só depois disso usar
-  nas telas e no favicon.
+- **Logo escolhido: proposta 1** (rato no ônibus). Recortes em PNG, com o fundo
+  off-white da marca, para usar com cantos arredondados nos dois temas:
+  - `logo-opcao-1.png`: símbolo + nome
+  - `simbolo-opcao-1.png`: só o símbolo (cabeçalho do app, avatar)
+
+  Import: `import logo from "@repo/brand/rato-de-onibus/logo-opcao-1.png"`.
+- **Falta:** vetorizar o logo e o ícone em SVG (para favicon e impressão).
