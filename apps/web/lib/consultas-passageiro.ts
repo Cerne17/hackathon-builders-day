@@ -104,7 +104,7 @@ function comPreco<R extends { pernas: Perna[] }>(rota: R | null): (R & { preco: 
 }
 
 /** Next buses at a stop at instant T, plus the lines that serve it. Null if the stop does not exist. */
-export async function chegadasDoPonto(db: Db, stopId: string, T: number) {
+export async function chegadasDoPonto(db: Db, stopId: string, T: number, uso: "embarque" | "desembarque" = "embarque") {
   const [ponto] = await db
     .select({ stopId: gtfsStops.stopId, nome: gtfsStops.stopName, lat: gtfsStops.lat, lon: gtfsStops.lon })
     .from(gtfsStops)
@@ -116,7 +116,7 @@ export async function chegadasDoPonto(db: Db, stopId: string, T: number) {
   const linhas = await linhasDoPonto(db, stopId);
   const unicas = [...new Map(linhas.map((l) => [l.shapeId, l])).values()];
   const [chegadas, intervalos] = await Promise.all([
-    chegadasNoPonto(db, stopId, unicas.map((l) => l.shapeId), T),
+    chegadasNoPonto(db, stopId, unicas.map((l) => l.shapeId), T, uso),
     Promise.all(unicas.map((l) => intervaloPlanejado(db, { shapeId: l.shapeId, dia, segundosDoDia: minutosDoDia * 60 }))),
   ]);
   return {

@@ -17,7 +17,8 @@ const lugarParam = (l: Lugar) => (l.stopId ? l.stopId : `${l.lat},${l.lon}`);
 export const buscarRotas = (de: Lugar, para: Lugar) =>
   get<RespostaRotas>(`/api/rotas?de=${encodeURIComponent(lugarParam(de))}&para=${encodeURIComponent(lugarParam(para))}`);
 
-export const buscarChegadas = (stopId: string) => get<RespostaChegadas>(`/api/pontos/${encodeURIComponent(stopId)}/chegadas`);
+export const buscarChegadas = (stopId: string, uso: "embarque" | "desembarque" = "embarque") =>
+  get<RespostaChegadas>(`/api/pontos/${encodeURIComponent(stopId)}/chegadas${uso === "desembarque" ? "?uso=desembarque" : ""}`);
 
 export const buscarLinha = (shapeId: string) => get<RespostaLinha>(`/api/linhas/${encodeURIComponent(shapeId)}`);
 

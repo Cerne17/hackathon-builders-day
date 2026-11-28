@@ -37,7 +37,7 @@ export function TelaViagem({
   onDesceu: () => void;
 }) {
   const destino = perna.paradas.at(-1)!;
-  const lerChegadas = useCallback(() => buscarChegadas(destino.stopId), [destino.stopId]);
+  const lerChegadas = useCallback(() => buscarChegadas(destino.stopId, "desembarque"), [destino.stopId]);
   const lerLinha = useCallback(() => buscarLinha(perna.shapeId), [perna.shapeId]);
   const { dado: chegadas } = usePolling(lerChegadas, POLL_MS);
   const { dado: linha } = usePolling(lerLinha, POLL_MS);

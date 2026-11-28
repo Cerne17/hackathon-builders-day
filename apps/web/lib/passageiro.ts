@@ -169,7 +169,7 @@ export async function infoTracados(db: Db, shapeIds: string[]): Promise<Map<stri
  * silent (> GPS_MUDO_S) is listed with its last-seen age and no forecast,
  * so the screen can say "última posição há X min" instead of inventing an ETA.
  */
-export async function chegadasNoPonto(db: Db, stopId: string, shapeIds: string[], T: number): Promise<ChegadaApi[]> {
+export async function chegadasNoPonto(db: Db, stopId: string, shapeIds: string[], T: number, uso: "embarque" | "desembarque" = "embarque"): Promise<ChegadaApi[]> {
   const [r, trilhas, info] = await Promise.all([redeEta(db, shapeIds), trilhasRecentes(db, shapeIds, T), infoTracados(db, shapeIds)]);
   const iso = (ms: number) => new Date(ms).toISOString();
   const out: ChegadaApi[] = [];
@@ -182,12 +182,12 @@ export async function chegadasNoPonto(db: Db, stopId: string, shapeIds: string[]
     const base = { idVeiculo, shapeId: meta.shapeId, linha: meta.linha, destino: meta.destino, idadeGpsS };
     if (idadeGpsS > GPS_MUDO_S) {
       // Only worth showing when the stop is still ahead of the last known position.
-      const semIdade = preverChegada(r, trilha, stopId, ultimo.t + 1000);
+      const semIdade = preverChegada(r, trilha, stopId, ultimo.t + 1000, { somenteEmbarque: uso === "embarque" });
       if (semIdade)
         out.push({ ...base, chegada: null, min: null, max: null, minutos: null, paradasRestantes: semIdade.paradasRestantes, gpsMudo: true });
       continue;
     }
-    const p = preverChegada(r, trilha, stopId, T);
+    const p = preverChegada(r, trilha, stopId, T, { somenteEmbarque: uso === "embarque" });
     if (!p) continue;
     out.push({
       ...base,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { consultaAlertas, consultaPontos, consultaRotas } from "./passageiro";
+import { consultaAlertas, consultaChegadasPonto, consultaPontos, consultaRotas } from "./passageiro";
 
 describe("passenger query schemas", () => {
   it("coerces lat/lon and defaults the radius", () => {
@@ -17,6 +17,12 @@ describe("passenger query schemas", () => {
   it("accepts the passenger's clock instant on alerts", () => {
     expect(consultaAlertas.parse({ ponto: "a", t: "2026-01-03T13:15:00.000Z" }).t).toBe("2026-01-03T13:15:00.000Z");
     expect(consultaAlertas.safeParse({ ponto: "a", t: "ontem" }).success).toBe(false);
+  });
+
+  it("separa as consultas de embarque e desembarque no ponto", () => {
+    expect(consultaChegadasPonto.parse({}).uso).toBe("embarque");
+    expect(consultaChegadasPonto.parse({ uso: "desembarque" }).uso).toBe("desembarque");
+    expect(consultaChegadasPonto.safeParse({ uso: "qualquer" }).success).toBe(false);
   });
 
   it("requires ponto or linha for alerts", () => {
