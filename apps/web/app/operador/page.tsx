@@ -1,4 +1,4 @@
-import { createDb } from "@repo/db";
+import { createDb, gtfsStops, inArray } from "@repo/db";
 import { type EstadoAgente, agentesPorLinha, eventoRepresentativo } from "@repo/incidentes";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -30,10 +30,20 @@ async function Painel() {
     painelDoOperador(db, T),
     relatosParaOperador(db, T),
   ]);
+  // `trecho` is a stop_id (or a shape_id when the event has no stop): show the stop's name.
+  const trechos = [...new Set(cartoes.map((c) => c.trecho))];
+  const nomes = new Map(
+    trechos.length
+      ? (await db.select({ id: gtfsStops.stopId, nome: gtfsStops.stopName }).from(gtfsStops).where(inArray(gtfsStops.stopId, trechos))).map(
+          (s) => [s.id, s.nome.split(" :: ")[0]],
+        )
+      : [],
+  );
   // Plain JSON for the client component: dates as ISO strings.
   const incidentes: IncidenteFila[] = cartoes.map((c) => ({
     id: c.id,
     trecho: c.trecho,
+    local: nomes.get(c.trecho) ?? null,
     janelaInicio: c.janelaInicio.toISOString(),
     janelaFim: c.janelaFim.toISOString(),
     tipoPrincipal: c.tipoPrincipal,
@@ -70,72 +80,67 @@ async function Painel() {
     monitor: c.monitor,
   }));
 
+  const agentes = agentesPorLinha(
+    cartoes.map((c) => ({
+      servicos: c.servicos,
+      status: c.status,
+      prioridade: c.prioridade,
+      ultimoRun: (c.monitor?.status as "running" | "waiting_human" | "succeeded" | "failed" | undefined) ?? null,
+      temTriagem: !!c.triagem,
+      decidido: !!c.triagem?.decisao,
+    })),
+  );
+
   return (
     <>
-      <header className="flex flex-wrap items-end justify-between gap-6 border-b border-surface-2 pb-6">
-        <div className="grid gap-2">
-          <p className="kicker text-sm text-verde">SMTR / CCO</p>
-          <h1 className="text-3xl font-extrabold">Fila de incidentes</h1>
-          <nav className="flex gap-4">
-            <Link href="/operador/mapa" className="w-fit text-sm font-semibold text-verde underline">
-              Mapa da operação
+      <header className="grid gap-3 border-b border-surface-2 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <Link href="/" className="text-sm font-semibold text-text-muted" title="Início">
+              SMTR · CCO
             </Link>
-            <Link href="/operador/recorrencia" className="w-fit text-sm font-semibold text-verde underline">
-              Relatório de recorrência
-            </Link>
-          </nav>
+            <nav aria-label="Telas do operador" className="flex gap-1 rounded-md bg-surface-2/60 p-1 text-sm font-semibold">
+              <span aria-current="page" className="rounded-sm bg-surface px-3 py-1.5">
+                Incidentes
+              </span>
+              <Link href="/operador/mapa" className="rounded-sm px-3 py-1.5 text-text-muted hover:text-text">
+                Mapa
+              </Link>
+              <Link href="/operador/recorrencia" className="rounded-sm px-3 py-1.5 text-text-muted hover:text-text">
+                Recorrência
+              </Link>
+            </nav>
+          </div>
+          <div className="flex items-center gap-3 text-sm">
+            <span className="font-semibold">{acesso.usuario.name}</span>
+            {acesso.modoDev ? (
+              <a href="/api/operador/modo-dev?sair=1" className="text-xs font-semibold text-verde underline">
+                Sair do modo dev
+              </a>
+            ) : (
+              <Sair />
+            )}
+          </div>
         </div>
-        <dl className="flex gap-8 text-sm">
-          <div>
-            <dt className="text-text-muted">Concordância IA × humano</dt>
-            <dd className="font-mono text-2xl font-medium">
-              {concordancia.taxa === null ? "—" : `${Math.round(concordancia.taxa * 100)}%`}
-            </dd>
-            <dd className="text-xs text-text-muted">
-              {concordancia.total} decisões · {concordancia.aceitou} aceitas · {concordancia.ajustou} ajustadas ·{" "}
-              {concordancia.rejeitou} rejeitadas
-            </dd>
-          </div>
-          <div>
-            <dt className="text-text-muted">Operador</dt>
-            <dd className="font-semibold">{acesso.usuario.name}</dd>
-            <dd>
-              {acesso.modoDev ? (
-                <a href="/api/operador/modo-dev?sair=1" className="text-sm font-semibold text-verde underline">
-                  Sair do modo dev
-                </a>
-              ) : (
-                <Sair />
-              )}
-            </dd>
-          </div>
-        </dl>
+        <RelogioOperador atualizarPagina compacto />
       </header>
-      <RelogioOperador atualizarPagina />
-      <AgentesAtivos
-        agentes={agentesPorLinha(
-          cartoes.map((c) => ({
-            servicos: c.servicos,
-            status: c.status,
-            prioridade: c.prioridade,
-            ultimoRun: (c.monitor?.status as "running" | "waiting_human" | "succeeded" | "failed" | undefined) ?? null,
-            temTriagem: !!c.triagem,
-            decidido: !!c.triagem?.decisao,
-          })),
-        )}
+      <Fila
+        incidentes={incidentes}
+        concordancia={concordancia}
+        lateral={
+          <>
+            <RelatosPassageiros grupos={relatosAgrupados} />
+            <AgentesAtivos agentes={agentes} />
+          </>
+        }
       />
-      <RelatosPassageiros grupos={relatosAgrupados} />
-      <Fila incidentes={incidentes} />
     </>
   );
 }
 
 export default function Operador() {
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-8 py-8">
-      <Link href="/" className="w-fit text-sm font-semibold text-verde underline">
-        Início
-      </Link>
+    <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-6 py-4 lg:max-h-dvh lg:overflow-hidden">
       <Suspense fallback={<p>Carregando painel…</p>}>
         <Painel />
       </Suspense>
@@ -151,26 +156,26 @@ const ESTADO: Record<EstadoAgente, string> = {
   concluido: "Concluído",
 };
 
-/** "Agentes de linha ativos agora" (fluxo 2, #61): lines with an open incident and their agents' state. */
+/** "Agentes de linha ativos agora" (fluxo 2, #61): lines with an open incident and their agents' state. Collapsed: the queue already shows the same incidents. */
 function AgentesAtivos({ agentes }: { agentes: ReturnType<typeof agentesPorLinha> }) {
   return (
-    <section aria-label="Agentes de linha ativos agora" className="grid gap-2">
-      <h2 className="text-sm font-bold">Agentes de linha ativos agora ({agentes.length})</h2>
+    <details aria-label="Agentes de linha ativos agora" className="rounded-md border border-surface-2 bg-surface p-3 text-sm">
+      <summary className="cursor-pointer font-bold">Agentes por linha ({agentes.length})</summary>
       {agentes.length === 0 ? (
-        <p className="text-sm text-text-muted">Nenhuma linha com incidente aberto neste horário.</p>
+        <p className="mt-2 text-text-muted">Nenhuma linha com incidente aberto neste horário.</p>
       ) : (
-        <ul className="flex flex-wrap gap-2">
-          {agentes.slice(0, 24).map((a) => (
-            <li key={a.servico} className="rounded-pill border border-surface-2 bg-surface px-3 py-1 text-sm">
-              <span className="font-semibold">{a.servico}</span>{" "}
+        <ul className="mt-2 grid gap-1">
+          {agentes.map((a) => (
+            <li key={a.servico} className="flex justify-between gap-2">
+              <span className="font-semibold">{a.servico}</span>
               <span className={a.estado === "falhou" ? "text-alerta" : "text-text-muted"}>
                 {ESTADO[a.estado]}
-                {a.incidentes > 1 ? ` · ${a.incidentes} incidentes` : ""}
+                {a.incidentes > 1 ? ` · ${a.incidentes}` : ""}
               </span>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </details>
   );
 }
