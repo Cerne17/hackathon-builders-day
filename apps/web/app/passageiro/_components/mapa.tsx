@@ -252,5 +252,7 @@ export function Mapa(p: PropsMapa) {
     m.easeTo({ pitch: p.tresD ? 55 : 0, duration: 700 });
   }, [pronto, p.tresD]);
 
-  return <div ref={caixa} className="absolute inset-0 bg-surface-2" aria-label="Mapa" role="img" />;
+  // Inline position: maplibre-gl.css sets `.maplibregl-map { position: relative }` after Tailwind,
+  // which beat the `absolute inset-0` class and left the map 0 px tall.
+  return <div ref={caixa} style={{ position: "absolute", inset: 0 }} className="bg-surface-2" aria-label="Mapa" role="img" />;
 }

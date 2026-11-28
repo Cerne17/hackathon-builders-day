@@ -93,7 +93,7 @@ export function TelaPonto({
                     <span className="min-w-0">
                       <b className="block truncate text-sm">{c.destino ?? ""}</b>
                       <span className="block text-xs text-text-muted">
-                        {min !== null && max !== null ? `entre ${min} e ${max} min` : ""}
+                        {min !== null && max !== null && max > min ? `entre ${min} e ${max} min` : ""}
                         {c.paradasRestantes != null ? ` · ${c.paradasRestantes} pontos antes` : ""}
                         {c.idadeGpsS > 120 ? ` · GPS de ${Math.round(c.idadeGpsS / 60)} min atrás` : ""}
                       </span>
