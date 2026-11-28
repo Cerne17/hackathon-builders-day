@@ -16,8 +16,10 @@ export type OnibusNoMapa = Ponto & { id: string; destaque?: boolean; mudo?: bool
 export type PropsMapa = {
   /** [lon, lat] polyline of the line being followed. */
   tracado?: [number, number][];
-  /** Part of the line already travelled (drawn muted). */
+  /** Rest of the line, outside what this trip uses (drawn thin and muted). */
   percorrido?: [number, number][];
+  /** Stretch the passenger rides, boarding → alighting (drawn strong red, on top). */
+  trajeto?: [number, number][];
   cor?: string | null;
   onibus?: OnibusNoMapa[];
   numeroLinha?: string;
@@ -144,11 +146,18 @@ export function Mapa(p: PropsMapa) {
       m.addSource("percorrido", { type: "geojson", data: linhaGeo(undefined) });
       m.addSource("tracado", { type: "geojson", data: linhaGeo(undefined) });
       m.addSource("ape", { type: "geojson", data: linhaGeo(undefined) });
+      m.addSource("trajeto", { type: "geojson", data: linhaGeo(undefined) });
       m.addSource("paradas", { type: "geojson", data: pontosGeo(undefined) });
-      m.addLayer({ id: "percorrido", type: "line", source: "percorrido", paint: { "line-color": cssVar("--text-muted", "gray"), "line-width": 6, "line-opacity": 0.7 }, layout: { "line-cap": "round", "line-join": "round" } });
+      m.addLayer({ id: "percorrido", type: "line", source: "percorrido", paint: { "line-color": cssVar("--text-muted", "gray"), "line-width": 4, "line-opacity": 0.45 }, layout: { "line-cap": "round", "line-join": "round" } });
       m.addLayer({ id: "tracado-borda", type: "line", source: "tracado", paint: { "line-color": cssVar("--surface", "white"), "line-width": 10 }, layout: { "line-cap": "round", "line-join": "round" } });
       m.addLayer({ id: "tracado", type: "line", source: "tracado", paint: { "line-color": cor, "line-width": 6 }, layout: { "line-cap": "round", "line-join": "round" } });
-      m.addLayer({ id: "ape", type: "line", source: "ape", paint: { "line-color": texto, "line-width": 3.5, "line-dasharray": [0.2, 2] }, layout: { "line-cap": "round" } });
+      // The ride itself: strong red over a white casing, so the useful stretch stands out from the rest of the line.
+      m.addLayer({ id: "trajeto-borda", type: "line", source: "trajeto", paint: { "line-color": "white", "line-width": 12 }, layout: { "line-cap": "round", "line-join": "round" } });
+      m.addLayer({ id: "trajeto", type: "line", source: "trajeto", paint: { "line-color": cssVar("--alerta", "red"), "line-width": 7 }, layout: { "line-cap": "round", "line-join": "round" } });
+      // Walking: the basemap is always light, so a dark dotted line over a white casing
+      // (--on-esmeralda is dark in both themes; --text is off-white in the dark theme).
+      m.addLayer({ id: "ape-borda", type: "line", source: "ape", paint: { "line-color": "white", "line-width": 9, "line-opacity": 0.95 }, layout: { "line-cap": "round", "line-join": "round" } });
+      m.addLayer({ id: "ape", type: "line", source: "ape", paint: { "line-color": cssVar("--on-esmeralda", "black"), "line-width": 5, "line-dasharray": [0.1, 1.7] }, layout: { "line-cap": "round", "line-join": "round" } });
       m.addLayer({ id: "paradas", type: "circle", source: "paradas", paint: { "circle-radius": 4.5, "circle-color": cssVar("--surface", "white"), "circle-stroke-color": cor, "circle-stroke-width": 2.5 } });
       m.addSource("pontos", { type: "geojson", data: pontosGeo(undefined) });
       m.addLayer({
@@ -191,11 +200,12 @@ export function Mapa(p: PropsMapa) {
     (m.getSource("tracado") as GeoJSONSource).setData(linhaGeo(p.tracado));
     (m.getSource("percorrido") as GeoJSONSource).setData(linhaGeo(p.percorrido));
     (m.getSource("ape") as GeoJSONSource).setData(linhaGeo(p.aPe));
+    (m.getSource("trajeto") as GeoJSONSource).setData(linhaGeo(p.trajeto));
     (m.getSource("paradas") as GeoJSONSource).setData(pontosGeo(p.paradas, p.paradasIds));
     (m.getSource("pontos") as GeoJSONSource).setData(pontosGeo(p.pontos, p.pontos?.map((x) => x.stopId)));
     m.setPaintProperty("tracado", "line-color", cor);
     m.setPaintProperty("paradas", "circle-stroke-color", cor);
-  }, [pronto, p.tracado, p.percorrido, p.aPe, p.paradas, p.paradasIds, p.pontos, cor]);
+  }, [pronto, p.tracado, p.percorrido, p.trajeto, p.aPe, p.paradas, p.paradasIds, p.pontos, cor]);
 
   // Boarding / alighting / user markers.
   useEffect(() => {
