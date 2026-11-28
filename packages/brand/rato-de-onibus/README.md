@@ -38,14 +38,14 @@ ficam diretos e sem gíria: "Desça em 3 pontos", "Ligue 190".
 
 ## Cores e tipo
 
-Iguais às da Ascensão. Use os tokens, nunca hex nas apps.
+Iguais às da Ascensão (paleta roxa desde 28/11; a arte em PNG ainda é verde). Use os tokens, nunca hex nas apps.
 
 | Papel | Token | Hex |
 | --- | --- | --- |
-| Base, texto | `--text` / `--profundo` | `#102C26` |
-| Ação, boné do rato | `--esmeralda` | `#16C784` |
+| Base, texto | `--text` / `--profundo` | `#24113A` |
+| Ação, boné do rato | `--esmeralda` | `#A06CF5` |
 | Fundo claro | `--ink` | `#F5F3ED` |
-| Apoio | `--apoio` | `#0D4939` |
+| Apoio | `--apoio` | `#43206E` |
 | Alerta (raro, sempre com palavra) | `--alerta` | `#B3261E` |
 
 As linhas de ônibus mantêm a cor oficial do GTFS (por exemplo, o azul da 483).
