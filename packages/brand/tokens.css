@@ -25,6 +25,14 @@
   --mapa-trajeto: #b3261e;
   --mapa-passado: #2e7d32;
   --mapa-resto: #4a4a4a;
+  /* Operator map: one hue family per layer, intensity by color (not size). */
+  --mapa-lento-1: #f2b43c;
+  --mapa-lento-2: #e0702a;
+  --mapa-lento-3: #b3261e;
+  --mapa-falta-1: #7fcfc4;
+  --mapa-falta-2: #1f9384;
+  --mapa-falta-3: #0b4f47;
+  --mapa-onibus: #6a2bb5;
   --info: #1d5fa6;
 
   --font-display: var(--font-montserrat), system-ui, sans-serif;

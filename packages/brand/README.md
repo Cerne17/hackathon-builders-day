@@ -54,6 +54,11 @@ fontes via `next/font/google` em cada app. Nunca use hex nas apps: use os tokens
   `--mapa-trajeto` (`#B3261E`) é o trecho que a pessoa ainda vai percorrer de ônibus (cheio) e as próximas linhas da baldeação (tracejado);
   `--mapa-passado` (`#2E7D32`) é o trecho que o ônibus já percorreu com a pessoa;
   `--mapa-resto` (`#4A4A4A`) é o resto da linha, fora da viagem.
+- **Cores do mapa do operador** (iguais nos dois temas): cada camada tem uma família de
+  cor própria e a intensidade muda a cor, não o tamanho, para não poluir o mapa.
+  Lentidão `--mapa-lento-1/2/3` (âmbar → laranja → vermelho, 1,3× → 3×);
+  falta de serviço `--mapa-falta-1/2/3` (verde-água claro → petróleo, 2 → 6 intervalos);
+  ônibus `--mapa-onibus` (roxo, ponto pequeno). Incidentes seguem `--apoio`/`--esmeralda`.
 - **Piso de contraste:** texto corrido ≥ 7:1; acento de texto ≥ 4,5:1; forma com
   significado ≥ 3:1.
 - **Sem logo.** O produto se apresenta pelo nome ("Monitor da mobilidade") e, no
