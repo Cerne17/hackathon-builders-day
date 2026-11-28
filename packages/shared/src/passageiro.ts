@@ -100,6 +100,7 @@ export const chegada = z.object({
 export type ChegadaApi = z.infer<typeof chegada>;
 
 export const respostaChegadas = z.object({
+  fonte: z.enum(["demonstracao", "ao_vivo"]).optional(),
   instante: z.string(),
   ponto,
   linhas: z.array(linhaDoPonto.extend({ intervaloMin: z.number().nullable() })),
@@ -108,6 +109,8 @@ export const respostaChegadas = z.object({
 export type RespostaChegadas = z.infer<typeof respostaChegadas>;
 
 export const veiculo = z.object({
+  modal: z.enum(["onibus", "brt"]).optional(),
+  registradoEm: z.string().optional(),
   idVeiculo: z.string(),
   lat: z.number(),
   lon: z.number(),
@@ -116,6 +119,7 @@ export const veiculo = z.object({
 });
 
 export const respostaLinha = z.object({
+  fonte: z.enum(["demonstracao", "ao_vivo"]).optional(),
   instante: z.string(),
   shapeId: z.string(),
   linha: z.string(),
