@@ -237,8 +237,8 @@ Detalhes em [ADR 0006](docs/adr/0006-escopo-da-poc.md).
 
 | Na solução proposta | Na POC | Caminho |
 | --- | --- | --- |
-| Trajetos com baldeação (ônibus, BRT, metrô, VLT) | Linhas diretas da origem ao destino | Roteamento multimodal (RAPTOR) sobre o GTFS de todos os modos |
-| Alertas nos trajetos que a pessoa costuma fazer | Favoritos explícitos | Contas e histórico de trajetos, com consentimento (LGPD) |
+| Trajetos multimodais (ônibus, BRT, metrô, VLT) com horários exatos | Baldeação entre ônibus (até 3 trocas), espera pelo intervalo planejado | Roteamento multimodal (RAPTOR) sobre o GTFS de todos os modos |
+| Rotina aprendida e alerta antes de sair de casa | Login, histórico de trajetos e favoritos; alertas ao abrir o app | Modelo de rotina sobre o histórico, com consentimento (LGPD), e push |
 | App nativo com push | Web responsiva | PWA com push, depois app nativo sobre a mesma API |
 | Trânsito geral em tempo real | Lentidão dos ônibus por trecho (GPS × histórico) | Fonte de tráfego (CET-Rio ou provedor comercial) |
 | Mapa de onde estão as pessoas | Falta de serviço por ponto | Bilhetagem eletrônica e matriz origem-destino da SMTR |
@@ -248,6 +248,7 @@ Detalhes em [ADR 0006](docs/adr/0006-escopo-da-poc.md).
 | Previsão de demanda para reforço de frota | Recorrência nos 5 sábados | Histórico completo + modelo de demanda |
 | Feed GTFS-realtime | Avisos no próprio app | Exportar Trip Updates, Vehicle Positions e Service Alerts |
 | Coordenador de incidentes como agente | Coordenador em código | Agente quando houver várias fontes conflitantes |
+| Destino por endereço (rua e número) | Busca por nome de ponto, bairro ou lugar; número e "rua" ignorados | Geocodificação (ex.: Nominatim/OpenStreetMap, dentro da política de uso) ligando o endereço aos pontos próximos |
 
 ## Rodar localmente
 
