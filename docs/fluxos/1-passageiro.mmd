@@ -3,6 +3,9 @@ flowchart TD
     U(["Passageiro<br/>(mobile-first / web)"]) --> E{"Abre o app"}
     E --> M["Mapa centralizado na localização<br/>pontos de ônibus próximos"]
     E -.-> APP["App nativo<br/>(push, uso offline)"]
+    E --> LOGIN{"Entrar?<br/>(opcional)"}
+    LOGIN -->|"sim"| CONTA["Conta de passageiro<br/>histórico + favoritos salvos"]
+    LOGIN -->|"não"| M
 
     M --> S{"Seleciona"}
     S --> P["Ponto"]
@@ -15,14 +18,18 @@ flowchart TD
     LE --> P
     LP --> L
 
-    D --> RD["Linhas diretas origem → destino<br/>ordenadas por ETA"]
-    D -.-> RB["Trajeto com baldeação<br/>(ônibus + BRT + metrô + VLT)"]
+    D --> RD["Rotas com até 3 baldeações<br/>(Bellman-Ford limitado + trechos a pé)<br/>mais rápida × menos trocas"]
+    D -.-> RB["Rotas multimodais<br/>(ônibus + BRT + metrô + VLT)"]
+    D --> AGP["Agente de trajeto<br/>“como chego em X?”<br/>usa rotas, ETA e alertas"]
+    AGP --> RD
+    RD --> HIST["Histórico de trajetos<br/>(com login)"]
+    CONTA --> HIST
     RD --> P
 
     P --> FAV["Salvar ponto / linha<br/>como favorito"]
     L --> FAV
     FAV --> AF["Alertas nos favoritos<br/>e ao redor do destino"]
-    FAV -.-> HAB["Trajetos habituais aprendidos<br/>(conta de usuário)"]
+    HIST -.-> HAB["Rotina aprendida + alerta<br/>antes de sair de casa (push)"]
 
     PE --> AL["Alertas aprovados pelo operador<br/>que afetam este ponto / linha"]
     LE --> AL
@@ -35,5 +42,7 @@ flowchart TD
     classDef alerta fill:#1b4332,stroke:#52b788,color:#ffffff
     classDef futuro fill:#2b2b2b,stroke:#9e9e9e,color:#d0d0d0,stroke-dasharray:5 5
     class PE,LE,OK,WARN,RD eta
+    classDef agente fill:#5a3e00,stroke:#f4a261,color:#ffffff
+    class AGP agente
     class AL,AF alerta
     class APP,RB,HAB futuro

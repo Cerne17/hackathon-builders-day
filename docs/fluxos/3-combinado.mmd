@@ -5,17 +5,19 @@ flowchart TB
         MA --> SA{"Seleciona"}
         SA --> PA["Ponto"] --> PEA["Próximos ônibus<br/>ETA com faixa"]
         SA --> LA["Linha"] --> LEA["Ônibus da linha<br/>+ ETA por ponto"]
-        SA --> DA["Destino"] --> RDA["Linhas diretas<br/>origem → destino"]
-        DA -.-> RBA["Trajeto com baldeação"]
+        SA --> DA["Destino"] --> RDA["Rotas com até 3 baldeações"]
+        DA --> AGA["Agente de trajeto"] --> RDA
+        DA -.-> RBA["Rotas multimodais"]
+        RDA --> HIA["Histórico de trajetos (login)"]
         PA --> FA["Favoritos"]
-        FA -.-> HA["Trajetos habituais aprendidos"]
+        HIA -.-> HA["Rotina aprendida + push"]
         PEA --> AA["Alertas aprovados<br/>neste ponto / linha / favoritos"]
         LEA --> AA
         FA --> AA
     end
 
     subgraph USER_B ["Usuário B — Operador SMTR (desktop)"]
-        UB(["Entra no painel<br/>(relógio simulado)"]) -->|Views| DB["Fila de incidentes"]
+        UB(["Login de operador →<br/>painel (relógio simulado)"]) -->|Views| DB["Fila de incidentes"]
         UB -->|Views| MB["Mapa: ônibus · lentidão dos ônibus ·<br/>falta de serviço · linhas"]
         UB -->|Views| AGB["Agentes de linha<br/>ativos agora"]
         MB -.-> MBF["Trânsito geral ·<br/>heat map de demanda"]
@@ -62,5 +64,5 @@ flowchart TB
     class B1 superior
     class RB rejeita
     class ETA,DET motor
-    class AL,CO agente
+    class AL,CO,AGA agente
     class RBA,HA,MBF futuro

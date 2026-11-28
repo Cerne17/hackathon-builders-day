@@ -1,6 +1,6 @@
 # 0006. Escopo da POC e evolução da solução
 
-**Status:** aceita · 28/11/2026
+**Status:** aceita · 28/11/2026 · linhas 1 e 2 revistas pelos ADRs 0007 e 0008
 
 ## Contexto
 A solução proposta atende dois usuários finais:
@@ -40,7 +40,10 @@ Nos diagramas, o que está fora da POC aparece com **contorno cinza tracejado**.
 | A | Ônibus da linha no mapa + ETA por ponto; linhas de um ponto | `shapes`, sequência de pontos, GPS |
 | A | Aviso de GPS mudo ("última posição há X min") | `datetime` do GPS × relógio simulado |
 | A | Alertas aprovados pelo operador no ponto, na linha e nos favoritos | Tabela `decisoes` |
-| A | Linhas diretas da origem ao destino, por ETA | GTFS + motor de ETA |
+| A | Trajetos com baldeação (até 3 trocas), a pé entre pontos próximos | Bellman-Ford limitado (ADR 0007) |
+| A | Login, histórico de trajetos e favoritos | Better Auth no Neon (ADR 0008) |
+| A | Agente de trajeto ("como chego em X?") com ferramentas de rota, ETA e alertas | ADR 0003 + 0008 |
+| B | Área do operador só com login de papel `operador` | ADR 0008 |
 | B | Fila de incidentes com cartão, evidência, confiança e texto sugerido | Detector (nível 2) + agentes (nível 3) |
 | B | Agente Monitor da Linha (modelo A) + Agente de Triagem (modelo B) | ADR 0003 |
 | B | Decisão do operador (aceitar, ajustar, rejeitar) registrada | `decisoes` + concordância IA × humano |
@@ -51,8 +54,8 @@ Nos diagramas, o que está fora da POC aparece com **contorno cinza tracejado**.
 ### Simplificações e evolução prevista
 | # | Na solução proposta | Na POC | Por quê | Caminho para a solução completa |
 | --- | --- | --- | --- | --- |
-| 1 | Trajetos recomendados com baldeação (ônibus, BRT, metrô, VLT) | Só linhas diretas da origem ao destino | Prazo: roteamento multimodal (algoritmo RAPTOR) não cabe em 6h30 | Motor de roteamento sobre o GTFS completo + GTFS de outros modos |
-| 2 | Alertas nos trajetos que a pessoa costuma fazer, aprendidos pelo uso | Favoritos explícitos, salvos no navegador | Prazo e custo: exige contas e histórico de uso; não há usuários reais | Contas de usuário + histórico de trajetos (com consentimento, LGPD) |
+| 1 | Trajetos multimodais (ônibus, BRT, metrô, VLT) com horários exatos | Baldeação só entre ônibus, com espera média pelo intervalo planejado | Dados e prazo: o dataset só tem ônibus; horários exatos pedem `stop_times` absolutos | GTFS dos outros modos + roteamento por horário (RAPTOR completo) |
+| 2 | Trajetos habituais aprendidos e alertas proativos antes de sair de casa | Histórico e favoritos com login; alertas ao abrir o app | Prazo e custo: aprender rotina exige uso real e notificação push | Modelo de rotina sobre o histórico (com consentimento, LGPD) + push |
 | 3 | App nativo com notificação push | Web responsiva, mobile-first | Prazo: a web roda no deploy obrigatório e escala sem loja de apps | PWA com push e, depois, app nativo sobre a mesma API |
 | 4 | Trânsito geral em tempo real | Lentidão **dos ônibus** por trecho (GPS × histórico) | Custo e dados: tráfego geral exige fonte paga ou parceria; o dataset só tem ônibus | Integração com fonte de tráfego (ex.: CET-Rio, provedores comerciais) |
 | 5 | Heat map de onde estão as pessoas e para onde querem ir | Mapa de **falta de serviço** por ponto (espera estimada, buracos de intervalo) | Dados: o dataset não tem passageiros, bilhetagem nem origem-destino | Bilhetagem eletrônica + matriz origem-destino da SMTR; demanda declarada pelo app |
