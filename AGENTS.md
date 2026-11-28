@@ -1,0 +1,96 @@
+# AGENTS.md
+
+Shared guide for humans and AI coding agents (Claude Code, Codex, Cursor, Copilot, etc.).
+This file is the single source of truth. Tool-specific files (e.g. `CLAUDE.md`) only point here.
+
+## Project
+
+1565 X TAICOR — Builder's Day Hackathon. Team of 4 developers.
+
+## Stack
+
+- **Monorepo** with pnpm workspaces
+- **Next.js** (App Router, TypeScript) for frontend and backend
+- **Vercel** for deploys (one Vercel project per app, root directory set to the app folder)
+
+## Structure
+
+```
+apps/
+  web/        # Next.js frontend (UI)
+  api/        # Next.js backend (Route Handlers under app/api/*)
+packages/
+  shared/     # Shared types, schemas, utils used by web + api
+```
+
+Rules:
+- `apps/*` never import from other `apps/*`. Share code through `packages/*`.
+- Environment variables live in Vercel. Commit only `.env.example`, never `.env*` with real values.
+
+## Commands
+
+Run from repo root:
+
+```bash
+pnpm install                 # install all workspaces
+pnpm dev                     # run all apps
+pnpm --filter web dev        # run one app
+pnpm lint && pnpm build      # must pass before opening a PR
+```
+
+## Branches
+
+- `main` is protected and always deployable. Vercel deploys it to production.
+- Never commit directly to `main`. Every change goes through a Pull Request.
+- Branch from latest `main`, named `<type>/<short-description>` in kebab-case:
+  - `feat/login-page`
+  - `fix/api-cors-headers`
+  - `chore/setup-eslint`
+- Keep branches short-lived (hours, not days). Rebase on `main` often: `git pull --rebase origin main`.
+- Every PR gets a Vercel preview URL. Check it before merging.
+- Merge with **squash** or **rebase**, then delete the branch.
+
+## Commits
+
+Follow [Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+<type>(<scope>): <description>
+
+[optional body: why, not what]
+```
+
+- **type**: `feat`, `fix`, `refactor`, `perf`, `style`, `test`, `docs`, `build`, `ci`, `chore`, `revert`
+- **scope** (optional): `web`, `api`, `shared`, `deps`, `config`
+- **description**: imperative, lowercase, no period, ≤ 72 chars
+- Breaking change: add `!` after type/scope (`feat(api)!: ...`) and a `BREAKING CHANGE:` footer
+
+Examples:
+
+```
+feat(web): add sign-in form
+fix(api): return 404 when project is missing
+refactor(shared): extract date helpers
+chore(deps): bump next to 15.1
+```
+
+### Atomic commits
+
+- One logical change per commit. If the message needs "and", split it.
+- Each commit should build and pass lint on its own.
+- Don't mix refactors, formatting, and features in the same commit.
+- Stage selectively (`git add -p`) instead of `git add .`.
+
+## Pull Requests
+
+- Title follows the same Conventional Commits format (it becomes the squash commit).
+- Description: what changed, why, how to test, preview URL / screenshots for UI.
+- Small PRs. At least 1 teammate review before merge.
+
+## Notes for AI agents
+
+- Follow the branch and commit rules above exactly. Never push to `main`.
+- Make atomic commits as you go; don't bundle unrelated changes.
+- Don't commit secrets, `.env` files, or build output.
+- Run `pnpm lint && pnpm build` before declaring work done.
+- Keep this file updated when structure or commands change.
