@@ -80,6 +80,10 @@ para indicar uma origem e um horário-limite.
    ```
 
 4. Abra o bot no Telegram, envie `/start` e teste um pedido de trajeto.
+   O `/start` mostra atalhos de exemplo; destino ambíguo vira botões, e a rota
+   traz o botão "Abrir no app". Os toques nos botões chegam como
+   `callback_query`: rode de novo o passo 3 sempre que o script mudar.
+   Com `TELEGRAM_BOT_TOKEN` também no deploy, o botão tocado para de carregar na hora.
    Cada bot tem um webhook ativo. Use bots separados para demo e testes.
 
 O webhook pode ser validado localmente com `pnpm --filter web test`.
