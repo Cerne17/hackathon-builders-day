@@ -1,12 +1,12 @@
 import { and, asc, createDb, eq, posicoesReplay } from "@repo/db";
-import { JANELA_SABADO_A, minutoDoInstante } from "@repo/gps";
-import { instanteDaConsulta } from "@/lib/relogio";
+import { minutoDoInstante } from "@repo/gps";
+import { instanteDaConsulta, janelaDoReplay } from "@/lib/relogio";
 
 /**
  * GET /api/replay/veiculos?t=<ISO>&servico=<linha>
  *
  * Fleet positions known at instant `t` (default: the shared simulated clock),
- * from the per-minute replay of Saturday A. `t` is floored to its minute: the
+ * from the per-minute replay of the loaded GPS data (any day and hours). `t` is floored to its minute: the
  * snapshot at minute T only holds records with `datetime` and `minuto_utc`
  * before T, so nothing from the future of `t` leaks in.
  */
@@ -21,12 +21,13 @@ export async function GET(req: Request) {
   }
   // Explicit historical requests retain their validation. At the shared
   // clock's start the snapshot is empty until the first GPS minute arrives.
-  if (historico !== undefined && (historico < JANELA_SABADO_A.inicio + 60_000 || historico > JANELA_SABADO_A.fim)) {
+  const janela = await janelaDoReplay(db);
+  if (historico !== undefined && (historico < janela.inicio + 60_000 || historico > janela.fim)) {
     return Response.json({
       erro: "Fora da janela do replay",
       janela: {
-        inicio: new Date(JANELA_SABADO_A.inicio + 60_000).toISOString(),
-        fim: new Date(JANELA_SABADO_A.fim).toISOString(),
+        inicio: new Date(janela.inicio + 60_000).toISOString(),
+        fim: new Date(janela.fim).toISOString(),
       },
     }, { status: 400 });
   }

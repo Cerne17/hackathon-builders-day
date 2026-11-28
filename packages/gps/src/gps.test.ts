@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { criarLimpador } from "./limpeza";
-import { comandar, instanteSimulado, JANELA_SABADO_A, relogioPadrao } from "./relogio";
+import { comandar, instanteSimulado, type Janela, JANELA_PADRAO, relogioPadrao } from "./relogio";
 import { criarReplay } from "./replay";
 import type { Posicao, RegistroGps } from "./tipos";
 
@@ -90,16 +90,25 @@ describe("criarReplay", () => {
 
 describe("relógio simulado", () => {
   it("anda na velocidade, pausa, retoma e fica dentro da janela", () => {
+    const J = JANELA_PADRAO;
     const t0 = 1_000_000;
-    let e = comandar(relogioPadrao(t0), { acao: "iniciar", velocidade: 10 }, t0);
-    expect(instanteSimulado(e, t0 + 6_000)).toBe(JANELA_SABADO_A.inicio + 60_000);
+    let e = comandar(relogioPadrao(J, t0), { acao: "iniciar", velocidade: 10 }, J, t0);
+    expect(instanteSimulado(e, J, t0 + 6_000)).toBe(J.inicio + 60_000);
 
-    e = comandar(e, { acao: "pausar" }, t0 + 6_000);
-    expect(instanteSimulado(e, t0 + 60_000)).toBe(JANELA_SABADO_A.inicio + 60_000);
+    e = comandar(e, { acao: "pausar" }, J, t0 + 6_000);
+    expect(instanteSimulado(e, J, t0 + 60_000)).toBe(J.inicio + 60_000);
 
-    e = comandar(e, { acao: "retomar" }, t0 + 60_000);
-    expect(instanteSimulado(e, t0 + 66_000)).toBe(JANELA_SABADO_A.inicio + 120_000);
+    e = comandar(e, { acao: "retomar" }, J, t0 + 60_000);
+    expect(instanteSimulado(e, J, t0 + 66_000)).toBe(J.inicio + 120_000);
 
-    expect(instanteSimulado(e, t0 + 10 ** 9)).toBe(JANELA_SABADO_A.fim);
+    expect(instanteSimulado(e, J, t0 + 10 ** 9)).toBe(J.fim);
+  });
+
+  it("funciona em qualquer dia e horário: uma terça às 18h", () => {
+    const terca: Janela = { inicio: Date.parse("2026-03-10T21:00:00Z"), fim: Date.parse("2026-03-10T23:00:00Z") };
+    const e = relogioPadrao(terca, 0);
+    expect(instanteSimulado(e, terca, 0)).toBe(terca.inicio + 30 * 60_000);
+    const fim = comandar(e, { acao: "ajustar", instante: Date.parse("2026-03-11T05:00:00Z") }, terca, 0);
+    expect(instanteSimulado(fim, terca, 0)).toBe(terca.fim);
   });
 });

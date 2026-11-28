@@ -38,7 +38,7 @@ export function useRelogio() {
     ancoraReal: base.lidoEm,
     velocidade: base.velocidade,
     pausado: base.pausado,
-  }, Math.max(base.lidoEm, agora));
+  }, { inicio: Date.parse(base.janela.inicio), fim: Date.parse(base.janela.fim) }, Math.max(base.lidoEm, agora));
   return { ms, pausado: base.pausado, fim: ms >= Date.parse(base.janela.fim) };
 }
 

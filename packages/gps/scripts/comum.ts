@@ -5,8 +5,8 @@ import { lerArquivoGps } from "../src/ler";
 
 const raiz = fileURLToPath(new URL("../../../", import.meta.url));
 
-/** Saturday A of the main case, fetched by `pnpm data:fetch`. */
-export const GPS_SABADO_A =
+/** Default GPS file: the event's main case, fetched by `pnpm data:fetch`. Any other day works. */
+export const GPS_PADRAO =
   process.env.GPS_ARQUIVO ?? `${raiz}data/builders-day-rio/mobilidade/caso-principal/gps-sabado-a.jsonl.xz`;
 
 /** Loads Neon credentials from apps/web/.env.local when present (`vercel env pull`). */
@@ -17,8 +17,7 @@ export function carregarEnvLocal() {
 
 /**
  * Reads a GPS file and yields one snapshot per minute boundary, from the end
- * of the first minute to the end of the last (14:10Z for Saturday A, the
- * instant of the prediction requests).
+ * of the first minute to the end of the last.
  */
 export async function* snapshotsDoArquivo(caminho: string, tracados: ReadonlyMap<string, TracadoGps>) {
   const limpador = criarLimpador();
