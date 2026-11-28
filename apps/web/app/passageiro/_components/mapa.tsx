@@ -136,7 +136,10 @@ export function Mapa(p: PropsMapa) {
       m.addLayer({ id: "percorrido", type: "line", source: "percorrido", paint: { "line-color": cssVar("--text-muted", "gray"), "line-width": 6, "line-opacity": 0.7 }, layout: { "line-cap": "round", "line-join": "round" } });
       m.addLayer({ id: "tracado-borda", type: "line", source: "tracado", paint: { "line-color": cssVar("--surface", "white"), "line-width": 10 }, layout: { "line-cap": "round", "line-join": "round" } });
       m.addLayer({ id: "tracado", type: "line", source: "tracado", paint: { "line-color": cor, "line-width": 6 }, layout: { "line-cap": "round", "line-join": "round" } });
-      m.addLayer({ id: "ape", type: "line", source: "ape", paint: { "line-color": texto, "line-width": 3.5, "line-dasharray": [0.2, 2] }, layout: { "line-cap": "round" } });
+      // The basemap is always light: in the dark theme --text is off-white and the walk vanished.
+      // --on-esmeralda is dark green in both themes; a light casing keeps it readable over streets.
+      m.addLayer({ id: "ape-borda", type: "line", source: "ape", paint: { "line-color": cssVar("--surface", "white"), "line-width": 7, "line-opacity": 0.9 }, layout: { "line-cap": "round", "line-join": "round" } });
+      m.addLayer({ id: "ape", type: "line", source: "ape", paint: { "line-color": cssVar("--on-esmeralda", "black"), "line-width": 4, "line-dasharray": [0.1, 1.8] }, layout: { "line-cap": "round", "line-join": "round" } });
       m.addLayer({ id: "paradas", type: "circle", source: "paradas", paint: { "circle-radius": 4.5, "circle-color": cssVar("--surface", "white"), "circle-stroke-color": cor, "circle-stroke-width": 2.5 } });
       m.addSource("pontos", { type: "geojson", data: pontosGeo(undefined) });
       m.addLayer({
