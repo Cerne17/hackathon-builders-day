@@ -1,0 +1,50 @@
+import { and, createDb, eq, gte, lte, or, relatos, sql } from "@repo/db";
+import { type RespostaRelato, corpoRelato } from "@repo/shared";
+import { z } from "zod";
+import { erroConsulta, instanteDaConsulta } from "@/lib/passageiro";
+
+/** Window for counting similar reports, in simulated time. */
+const JANELA_MS = 15 * 60_000;
+
+/**
+ * POST /api/relatos { tipo, servico?, shapeId?, stopId?, idVeiculo?, lat?, lon?, texto? }
+ * A passenger reports a problem on the trip (shooting, fire, breakdown, delay…).
+ * Stored as a candidate at the simulated instant, with no user data. Returns how
+ * many similar reports the same line or stop got in the last 15 minutes.
+ */
+export async function POST(req: Request) {
+  const q = corpoRelato.safeParse(await req.json().catch(() => null));
+  if (!q.success) return erroConsulta(z.treeifyError(q.error));
+  const r = q.data;
+  const db = createDb();
+  const T = await instanteDaConsulta(db);
+  const instante = new Date(T);
+
+  const [novo] = await db
+    .insert(relatos)
+    .values({ ...r, texto: r.texto || null, instante })
+    .returning({ id: relatos.id });
+
+  const mesmoLugar = [r.servico && eq(relatos.servico, r.servico), r.stopId && eq(relatos.stopId, r.stopId)].filter(
+    (x): x is NonNullable<typeof x> & object => Boolean(x),
+  );
+  let parecidos = 0;
+  if (mesmoLugar.length) {
+    const [c] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(relatos)
+      .where(
+        and(
+          eq(relatos.tipo, r.tipo),
+          gte(relatos.instante, new Date(T - JANELA_MS)),
+          lte(relatos.instante, instante),
+          or(...mesmoLugar),
+          sql`${relatos.id} <> ${novo.id}`,
+        ),
+      );
+    parecidos = c?.n ?? 0;
+  }
+
+  const resposta: RespostaRelato = { id: novo.id, instante: instante.toISOString(), parecidos };
+  return Response.json(resposta, { status: 201 });
+}

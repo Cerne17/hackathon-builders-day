@@ -431,3 +431,42 @@ export const recorrenciaEventos = pgTable(
   },
   (t) => [primaryKey({ columns: [t.dia, t.idEvento] }), index("recorrencia_servico_idx").on(t.servico, t.tipo)],
 );
+
+/** What a passenger reports from the app (issue: safety and service reports). */
+export const tipoRelato = pgEnum("tipo_relato", [
+  "tiroteio",
+  "fogo",
+  "acidente",
+  "quebrou",
+  "desvio",
+  "assedio",
+  "atraso",
+  "nao_passou",
+  "lotado",
+  "nao_parou",
+  "outro",
+]);
+
+/**
+ * Passenger reports. A report is a candidate, never a fact: the operator
+ * decides what reaches other passengers (ADR 0003). Located by stop / line /
+ * vehicle and coordinates, never by a person: no user id is stored.
+ */
+export const relatos = pgTable(
+  "relatos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    criadoEm: instant("criado_em").notNull().defaultNow(),
+    /** Simulated replay instant the report refers to (ADR 0004). */
+    instante: instant("instante").notNull(),
+    tipo: tipoRelato("tipo").notNull(),
+    servico: text("servico"),
+    shapeId: text("shape_id"),
+    stopId: text("stop_id"),
+    idVeiculo: text("id_veiculo"),
+    lat: doublePrecision("lat"),
+    lon: doublePrecision("lon"),
+    texto: text("texto"),
+  },
+  (t) => [index("relatos_servico_idx").on(t.servico, t.instante), index("relatos_tipo_idx").on(t.tipo, t.instante)],
+);

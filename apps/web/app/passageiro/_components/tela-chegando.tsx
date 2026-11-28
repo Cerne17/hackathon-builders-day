@@ -197,7 +197,12 @@ export function TelaChegando({
             Seu celular passa a andar junto com o GPS do ônibus.
           </span>
         </div>
-        <button type="button" onClick={() => onEmbarcou(proximo?.idVeiculo ?? null)} className="flex items-center justify-center gap-1.5 self-end py-1 text-[13px] font-bold text-verde">
+        <button
+          type="button"
+          disabled={!chegadas}
+          onClick={() => onEmbarcou(proximo?.idVeiculo ?? null)}
+          className="flex items-center justify-center gap-1.5 self-end py-1 text-[13px] font-bold text-verde disabled:opacity-40"
+        >
           <IcCheck className="size-4" /> Já embarquei
         </button>
       </div>

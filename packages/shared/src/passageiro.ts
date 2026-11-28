@@ -186,3 +186,43 @@ export const erroApi = z.object({ erro: z.string(), detalhes: z.unknown().option
 
 /** A vehicle silent for longer than this shows "última posição há X min" (same as the line monitor). */
 export const GPS_MUDO_S = 300;
+
+// ---------------------------------------------------------------------------
+// Passenger reports (safety and service problems)
+// ---------------------------------------------------------------------------
+
+export const TIPOS_RELATO = [
+  "tiroteio",
+  "fogo",
+  "acidente",
+  "quebrou",
+  "desvio",
+  "assedio",
+  "atraso",
+  "nao_passou",
+  "lotado",
+  "nao_parou",
+  "outro",
+] as const;
+export type TipoRelato = (typeof TIPOS_RELATO)[number];
+
+/** POST /api/relatos body. Located by line / stop / vehicle, never by person. */
+export const corpoRelato = z.object({
+  tipo: z.enum(TIPOS_RELATO),
+  servico: z.string().max(20).optional(),
+  shapeId: z.string().max(40).optional(),
+  stopId: z.string().max(40).optional(),
+  idVeiculo: z.string().max(40).optional(),
+  lat: z.number().min(-23.2).max(-22.6).optional(),
+  lon: z.number().min(-43.9).max(-43.0).optional(),
+  texto: z.string().trim().max(280).optional(),
+});
+export type CorpoRelato = z.infer<typeof corpoRelato>;
+
+export const respostaRelato = z.object({
+  id: z.string(),
+  instante: z.string(),
+  /** Other reports of the same kind on the same line or stop in the last 15 simulated minutes. */
+  parecidos: z.number(),
+});
+export type RespostaRelato = z.infer<typeof respostaRelato>;

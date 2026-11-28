@@ -237,7 +237,8 @@ export function Mapa(p: PropsMapa) {
   useEffect(() => {
     const m = mapa.current;
     if (!m || !pronto) return;
-    const pad = { top: 140, left: 40, right: 40, bottom: (p.margemInferior ?? 0) + 40 };
+    // Side padding leaves room for the stop labels drawn above markers.
+    const pad = { top: 140, left: 90, right: 90, bottom: (p.margemInferior ?? 0) + 40 };
     const pts = (p.enquadrar ?? []).filter(Boolean);
     if (!enquadrado.current && pts.length >= 2) {
       const b = new maplibregl.LngLatBounds();
@@ -245,7 +246,8 @@ export function Mapa(p: PropsMapa) {
       m.fitBounds(b, { padding: pad, maxZoom: 16.5, pitch: p.tresD ? 55 : 0, duration: 0 });
       enquadrado.current = true;
     } else if (p.seguir) {
-      m.easeTo({ center: [p.seguir.lon, p.seguir.lat], padding: pad, duration: 1200 });
+      // Close enough to see the streets around the bus.
+      m.easeTo({ center: [p.seguir.lon, p.seguir.lat], zoom: Math.max(m.getZoom(), 14.5), padding: pad, duration: 1200 });
     }
   }, [pronto, p.enquadrar, p.seguir, p.margemInferior, p.tresD]);
 

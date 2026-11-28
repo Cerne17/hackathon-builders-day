@@ -4,7 +4,7 @@ import * as schema from "./schema";
 
 export * from "./schema";
 // Query operators, re-exported so every package uses this package's drizzle-orm.
-export { and, asc, desc, eq, gt, gte, inArray, lt, lte, sql } from "drizzle-orm";
+export { and, asc, desc, eq, gt, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
 export { intervaloPlanejado, linhasDoPonto, pontosDoTracado, pontosProximos } from "./gtfs";
 export { arquivosDeChegadas, calcularTrechos } from "./calcular-trechos";
 export { type FonteTempo, MIN_N_FAIXA, MIN_N_TODAS, type TempoTrecho, faixaDoMinuto, resolverTempos, temposDoTracado } from "./trechos";
