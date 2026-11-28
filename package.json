@@ -13,7 +13,8 @@
     "gtfs:load": "pnpm --filter @repo/db gtfs:load",
     "gtfs:check": "pnpm --filter @repo/db gtfs:check",
     "trechos:build": "pnpm --filter @repo/db trechos:build",
-    "trechos:check": "pnpm --filter @repo/db trechos:check"
+    "trechos:check": "pnpm --filter @repo/db trechos:check",
+    "eta:avaliar": "pnpm --filter @repo/eta avaliar"
   },
   "packageManager": "pnpm@11.19.0"
 }
