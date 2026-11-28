@@ -1,5 +1,5 @@
 import { and, createDb, eq, gtfsRoutes, gtfsShapes, intervaloPlanejado, pontosDoTracado, posicoesReplay } from "@repo/db";
-import { minutoDoInstante } from "@repo/gps";
+import { minutoDoInstante, motivoVinculoInvalido } from "@repo/gps";
 import { GPS_MUDO_S, consultaChegadas } from "@repo/shared";
 import { z } from "zod";
 import { erroConsulta, horaLocal, instanteDaConsulta } from "@/lib/passageiro";
@@ -50,6 +50,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/linhas/[id]">) {
     db
       .select({
         idVeiculo: posicoesReplay.idVeiculo,
+        servico: posicoesReplay.servico,
         lat: posicoesReplay.latitude,
         lon: posicoesReplay.longitude,
         idadeS: posicoesReplay.idadeS,
@@ -68,7 +69,9 @@ export async function GET(req: Request, ctx: RouteContext<"/api/linhas/[id]">) {
     cor: shape.cor,
     tracado: simplificar(shape.pontos),
     pontos: pontos.map((p) => ({ seq: p.seq, stopId: p.stopId, nome: p.stopName, lat: p.lat, lon: p.lon })),
-    veiculos: veiculos.map((v) => ({ ...v, gpsMudo: v.idadeS > GPS_MUDO_S })),
+    veiculos: veiculos
+      .filter((v) => motivoVinculoInvalido(v, shape) === null)
+      .map(({ idVeiculo, lat, lon, idadeS }) => ({ idVeiculo, lat, lon, idadeS, gpsMudo: idadeS > GPS_MUDO_S })),
     intervaloMin: intervalo === null ? null : Math.round(intervalo / 60),
   });
 }
