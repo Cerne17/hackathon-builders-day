@@ -203,6 +203,10 @@ table.cmp td:first-child{font-weight:600}
   .print-page .slide{display:flex!important;position:absolute;inset:0}
   .print-tag{position:absolute!important;top:18px;right:72px}
 }
+.pessoa img{width:150px;height:150px;border-radius:50%;object-fit:cover;display:block;margin-bottom:12px;border:4px solid var(--esmeralda)}
+.pessoa h3{margin:0 0 4px}.pessoa p{margin:0 0 4px}
+.print-bot{width:100%;height:auto;border-radius:16px;border:4px solid var(--profundo);display:block}
+.video-demo{width:100%;max-height:520px;border-radius:24px;background:var(--profundo);display:block}
 </style>
 </head>
 <body data-event="1565 X TAICOR · Builder's Day Rio" data-topic="Monitor Inteligente da Mobilidade">
@@ -211,55 +215,68 @@ table.cmp td:first-child{font-weight:600}
 <!-- 1 · CAPA -->
 <section class="slide cover" data-min="0.25" data-title="Capa"
   data-notes="Abrir com a pergunta, não com o nome do time.
-Fala: 'Você está no ponto. Quando o próximo ônibus chega? Hoje, no Rio, ninguém sabe responder.'
-Ação: nada, já começar falando.
-Gancho: 'E não é pouca gente nesse ponto.'">
+Fala: 'Você está no ponto. O ônibus está perto, longe ou nem vem? Hoje, no Rio, ninguém te garante.'
+Gancho: 'E é exatamente nos dias ruins que isso mais pesa.'">
   <svg class="curvas" viewBox="0 0 1920 1080" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><path class="c1" d="M1130 1080C1240 520 1570 180 1920 50V1080Z"/><path class="c2" d="M1040 1080C1330 770 1640 740 1920 730V900C1630 870 1390 930 1220 1080Z"/></svg>
   <p class="eb" style="margin-top:28px"><b>Trilha</b> / Prefeitura do Rio</p>
   <h1 class="big">Monitor Inteligente da Mobilidade</h1>
-  <p class="lead" style="margin-top:12px">Quando o próximo ônibus chega, o que saiu do planejado e o que vale avisar ao passageiro.</p>
-  <div class="meta"><b>Miguel Badany Cerne · Bernardo Pozzato · Fernando Bruzzi · Enzo Sampaio</b><br>1565 X TAICOR · Builder's Day Rio · 28/11/2026</div>
+  <p class="lead" style="margin-top:12px">Feito para os dias em que o ônibus <b class="ac">não</b> chega no horário.</p>
+  <div class="meta"><b>Bernardo Pozzato · Enzo Sampaio · Fernando Bruzzi · Miguel Cerne</b><br>1565 X TAICOR · Builder's Day Rio · 28/11/2026</div>
 </section>
 
-<!-- 2 · DIVISOR -->
-<section class="slide divider" data-min="0.1" data-title="Divisor · O problema" data-notes="Pausa de 2 segundos. Virar.">
-  <p class="eb"><b>01</b> / Parte 1</p>
-  <h2 class="big">O problema</h2>
+<!-- QUEM SOMOS -->
+<section class="slide" data-min="0.25" data-title="Quem somos"
+  data-notes="Fala: 'Somos quatro alunos do 8º período de Engenharia de Computação e Eletrônica da UFRJ.'
+'Dois de nós trabalham com dados de mercado na JGP; o Enzo vem do GRIS, de segurança; o Fernando, do laboratório LIRA.'
+Gancho: 'E a gente pega ônibus no Rio.'">
+  <p class="eb"><b>00</b> / Quem somos</p>
+  <h2 class="t">Quatro engenheiros da UFRJ que andam de ônibus no Rio</h2>
+  <div class="g4 fill" style="margin-top:12px;align-items:start">
+    <div class="card pessoa"><img src="/deck/midia/bernardo.jpg" alt="Bernardo Pozzato" width="150" height="150"><h3>Bernardo Pozzato</h3><p>Eng. de Computação · 8º período · UFRJ</p><p class="ro">Estagiário de equity na JGP</p></div>
+    <div class="card pessoa"><img src="/deck/midia/enzo.jpg" alt="Enzo Sampaio" width="150" height="150"><h3>Enzo Sampaio</h3><p>Eng. de Computação · 8º período · UFRJ</p><p class="ro">GRIS UFRJ</p></div>
+    <div class="card pessoa"><img src="/deck/midia/fernando.jpg" alt="Fernando Bruzzi" width="150" height="150"><h3>Fernando Bruzzi</h3><p>Eng. de Computação · 8º período · UFRJ</p><p class="ro">Laboratório LIRA</p></div>
+    <div class="card pessoa"><img src="/deck/midia/miguel.jpg" alt="Miguel Cerne" width="150" height="150"><h3>Miguel Cerne</h3><p>Eng. Eletrônica e de Computação · 8º período · UFRJ</p><p class="ro">Estagiário de equity na JGP</p></div>
+  </div>
 </section>
 
-<!-- 3 · NÚMERO GRANDE -->
-<section class="slide" data-min="0.45" data-title="O problema em um número"
-  data-notes="Falar o número devagar.
-Fala: 'Três milhões de pessoas por dia. A SMTR sabe onde cada ônibus está, pelo GPS. Sabe o que foi planejado, pelo GTFS. Só que as duas coisas não se cruzam em tempo real.'
-'Atraso, viagem que não saiu, desvio: tudo isso é apurado horas depois, quando já não dá para avisar ninguém.'
-Gancho: 'Isso dói em duas pessoas diferentes.'">
+<!-- 2 · O PROBLEMA -->
+<section class="slide" data-min="0.6" data-title="O problema"
+  data-notes="Fala: 'Quem pega ônibus hoje não tem garantia nenhuma: não sabe se o seu ônibus está perto, longe ou vindo.'
+'Os apps de hoje usam o histórico para acertar o caso médio. Só que o caso médio não importa.'
+'Não é no caso médio que o ônibus quebra, sai do trajeto ou, infelizmente, passa por um tiroteio.'
+'São as exceções que marcam as pessoas, traumatizam e atrapalham a vida.'
+Gancho: 'E quem compete com a gente olha justamente para a média.'">
   <p class="eb"><b>01</b> / O problema</p>
-  <div class="row fill" style="align-items:center;gap:56px">
-    <div class="col" style="flex:none;gap:8px">
-      <span class="big ac" style="font-size:180px;line-height:.9">3 mi</span>
-      <span class="ro">de passageiros por dia, sem saber quando o ônibus chega</span>
+  <h2 class="t">No ponto, ninguém tem garantia de nada</h2>
+  <div class="row fill" style="align-items:center;gap:56px;margin-top:8px">
+    <div class="col" style="flex:none;gap:8px;max-width:520px">
+      <span class="big ac" style="font-size:96px;line-height:1">O caso médio não importa.</span>
     </div>
     <ul class="pts" style="flex:1">
-      <li>O planejado (GTFS) e o realizado (GPS) não se cruzam em tempo real.</li>
-      <li>Atraso, viagem que não saiu e desvio são apurados <b class="ac">horas depois</b>.</li>
-      <li>O GPS tem ruído: relógio errado, saltos, veículo sem viagem informada.</li>
+      <li><b>A dor:</b> o passageiro não sabe se o ônibus está perto, longe ou vindo por aí.</li>
+      <li><b>Hoje:</b> os apps usam dados históricos para acertar o caso médio.</li>
+      <li><b>O problema:</b> não é na média que o ônibus quebra, desvia do trajeto ou passa por um tiroteio.</li>
+      <li><b>O impacto:</b> são as <b class="ac">exceções</b> que marcam as pessoas e travam a rotina da cidade.</li>
     </ul>
   </div>
-  <p class="src">Fonte: SMTR, Desafio 10 do Desafio Rio (Anexo I da Consulta Pública Desafio Rio 2025, p. 32–40).</p>
+  <p class="src">~3 milhões de passageiros por dia no ônibus municipal (SMTR, Desafio 10 do Desafio Rio, Anexo I, p. 32–40).</p>
 </section>
 
-<!-- 4 · DOIS USUÁRIOS -->
-<section class="slide" data-min="0.3" data-title="Dois usuários"
-  data-notes="Fala: 'No ponto, o passageiro vê horário de tabela que já não vale. No CCO, o operador da SMTR só descobre o problema no dia seguinte, e ainda precisa separar problema real de dado ruim do GPS, na mão.'
-Gancho: 'A gente construiu uma coisa só que atende os dois.'">
-  <p class="eb"><b>01</b> / Quem sente</p>
-  <h2 class="t">A mesma falha, dos dois lados do sistema</h2>
+<!-- 3 · COMPETIÇÃO -->
+<section class="slide" data-min="0.5" data-title="Competição"
+  data-notes="Fala: 'Moovit e Google Maps já fazem rota. Nós não competimos em rota: competimos no imprevisto.'
+'Eles olham pelo retrovisor, para a média. Nós detectamos a exceção no GPS, investigamos e avisamos: a meta da Prefeitura é em até 2 minutos.'
+'E não paramos no aviso: o operador da SMTR decide e adapta a operação, e o passageiro recebe a decisão.'
+Gancho: 'Quem faz esse trabalho são agentes.'">
+  <p class="eb"><b>02</b> / Competição</p>
+  <h2 class="t">Eles otimizam a média. Nós reagimos ao imprevisto.</h2>
   <div class="g2 fill" style="margin-top:8px;align-items:start">
-    <div class="card"><span class="ro"><b>A</b> · no ponto</span><h3>Passageiro</h3>
-      <p>Vê o horário de tabela mesmo quando ele já não vale. Espera sem saber se o ônibus atrasou, se a viagem saiu ou se mudou de trajeto.</p></div>
-    <div class="card"><span class="ro"><b>B</b> · no CCO</span><h3>Operador da SMTR</h3>
-      <p>Descobre o problema horas depois. Separar evento real de ruído do GPS é trabalho manual, e o aviso ao público chega tarde ou não chega.</p></div>
+    <div class="card"><span class="ro"><b>hoje</b> · Moovit, Google Maps e afins</span><h3>Retrovisor</h3>
+      <p>Rota e horário a partir do histórico, para o dia comum. O imprevisto chega ao passageiro tarde, ou não chega. A operação não fica sabendo.</p></div>
+    <div class="card hi"><span class="ro"><b>nós</b> · Monitor da Mobilidade</span><h3>Exceção em tempo real</h3>
+      <p>Detecta buraco de intervalo, desvio, comboio, viagem que não saiu e GPS mudo. Aviso ao passageiro com meta de <b>até 2 minutos</b>. E fecha o laço: o operador da SMTR decide e adapta.</p></div>
   </div>
+  <p class="src">Não somos um app de rotas: transformamos GPS sujo em avisos verificados e auditáveis.</p>
 </section>
 
 <!-- 5 · DIVISOR -->
@@ -288,25 +305,36 @@ Gancho: 'Os agentes merecem um slide só para eles.'">
   <p class="lead" style="margin-top:auto">O passageiro só vê o aviso que o operador <b class="ac">aprovou</b>.</p>
 </section>
 
-<!-- 7 · AGENTES -->
-<section class="slide" data-min="0.5" data-title="Os agentes"
-  data-notes="Fala: 'Dois agentes, de fornecedores diferentes, como a Prefeitura pede: quem investiga não é quem faz a triagem.'
-'O Monitor da Linha decide sozinho o que consultar: trajeto, ônibus vizinhos, histórico do trecho, qualidade do GPS. Ele responde: isso é real ou é ruído?'
-'A Triagem dá confiança, recomenda avisar ou não e escreve o texto. E para aí: nada sai sem o operador.'
-'Cada passo fica gravado: modelo, ferramenta, resultado e a decisão da pessoa.'
-Pergunta provável: 'por que o coordenador não é agente?' → 'agrupar por trecho e janela é regra, não decisão; usar modelo ali só gastaria e erraria mais'.
-Gancho: 'Chega de slide. Vamos ver rodando.'">
-  <p class="eb"><b>02</b> / Fluxo agêntico</p>
-  <h2 class="t">A IA investiga e recomenda. A pessoa decide.</h2>
+<!-- 7 · AGENTES: 3 FRENTES -->
+<section class="slide" data-min="0.6" data-title="Fluxo agêntico"
+  data-notes="Fala: 'Três frentes de agentes, não um chat.'
+'Um: o Monitor da Linha investiga cada imprevisto com ferramentas de verdade: trajeto do ônibus, vizinhos, histórico do trecho, qualidade do GPS. Isso é real ou é ruído?'
+'Dois: a Triagem, de outro fornecedor de IA, recomenda avisar ou não e escreve o texto. Quem decide é o operador da SMTR.'
+'Três: o assistente do passageiro planeja com baldeação e confere o horário em código antes de responder, no app e no Telegram.'
+'Cada passo fica gravado. Isso nos separa de quem só tem um chat em cima de um prompt.'
+Gancho: 'Vamos ver rodando.'">
+  <p class="eb"><b>03</b> / Fluxo agêntico</p>
+  <h2 class="t">Três frentes de agentes. Quem decide é uma pessoa.</h2>
   <div class="g3 fill" style="margin-top:8px;align-items:start">
-    <div class="card"><span class="ro"><b>modelo A</b> · gpt-oss-120b</span><h3>Monitor da Linha</h3>
-      <p>Escolhe as ferramentas: trajeto do veículo, vizinhos, histórico do trecho, qualidade do GPS, memória da linha. Devolve um parecer com evidência.</p></div>
-    <div class="card"><span class="ro"><b>modelo B</b> · gemini-2.5-flash</span><h3>Triagem</h3>
-      <p>Outro fornecedor. Dá confiança, recomenda avisar ou não e sugere o texto ao passageiro, com base em eventos e decisões passadas.</p></div>
-    <div class="card hi"><span class="ro"><b>humano</b> · operador SMTR</span><h3>Decisão</h3>
-      <p>Aceita, ajusta o texto ou rejeita. Só então o aviso chega ao ponto. Cada passo e cada decisão ficam no rastro.</p></div>
+    <div class="card"><span class="ro"><b>1 · investiga</b> · gpt-oss-120b</span><h3>Monitor da Linha</h3>
+      <p>Acordado pelo detector. Escolhe as ferramentas: trajeto, vizinhos, histórico do trecho, qualidade do GPS, memória da linha. Devolve parecer com evidência.</p></div>
+    <div class="card"><span class="ro"><b>2 · recomenda</b> · gemini-2.5-flash</span><h3>Triagem + operador</h3>
+      <p>Outro fornecedor. Confiança, avisar ou não e o texto. O operador da SMTR aceita, ajusta ou rejeita e pode acionar a operadora.</p></div>
+    <div class="card hi"><span class="ro"><b>3 · orienta</b> · app e Telegram</span><h3>Assistente do passageiro</h3>
+      <p>"Como chego no Maracanã até 11h30?" Acha o destino, planeja com baldeação e confere o horário em código antes de responder.</p></div>
   </div>
-  <p class="src">Ferramentas só leem. Saída validada por schema. Reserva automática: llama-4-scout, pelo AI Gateway.</p>
+  <p class="src">Ferramentas só leem. Saída validada por schema. Cada passo e cada decisão humana ficam no rastro.</p>
+</section>
+
+<!-- VÍDEO DEMO -->
+<section class="slide" data-min="1" data-title="Vídeo demo"
+  data-notes="Dar play. Se a internet ou o projetor falharem, este vídeo é o plano B da demo ao vivo.
+Fala por cima: 'Passageiro escolhe o destino, vê o ônibus real no mapa com a previsão. No CCO, o agente investiga, a Triagem recomenda, o operador aprova, e o aviso aparece no ponto.'
+Gancho: 'Agora ao vivo.'">
+  <p class="eb"><b>03</b> / Demo</p>
+  <div class="fill" style="display:flex;align-items:center;justify-content:center;margin-top:8px">
+    <video class="video-demo" src="/deck/media/monitor-da-mobilidade.mp4" poster="/deck/media/capa.jpg" controls preload="metadata" playsinline aria-label="Vídeo demo do Monitor da Mobilidade: passageiro, agentes e operador"></video>
+  </div>
 </section>
 
 <!-- 8 · DEMO AO VIVO -->
@@ -388,7 +416,7 @@ Gancho: 'E o caminho para chegar lá.'">
   <table class="cmp" style="margin-top:8px">
     <tr><th>Na solução proposta</th><th>Na POC de hoje</th><th>Por que ficou para depois</th></tr>
     <tr><td>Tempo real direto da frota</td><td>Replay de sábado real, relógio simulado</td><td>Avaliação reproduzível</td></tr>
-    <tr><td>Trajetos com baldeação</td><td>Linhas diretas da origem ao destino</td><td>Prazo de 6h30</td></tr>
+    <tr><td>Trajetos multimodais (BRT, metrô, VLT)</td><td>Baldeação entre ônibus, até 3 trocas</td><td>GTFS do evento só tem ônibus</td></tr>
     <tr><td>Trânsito geral</td><td>Lentidão dos ônibus por trecho</td><td>Sem fonte de tráfego no evento</td></tr>
     <tr><td>Onde estão as pessoas</td><td>Falta de serviço por ponto</td><td>Sem bilhetagem no evento</td></tr>
     <tr class="us"><td>Aviso decidido por pessoa</td><td class="ac">Pronto, com rastro</td><td>É o núcleo do produto</td></tr>
@@ -396,6 +424,29 @@ Gancho: 'E o caminho para chegar lá.'">
 </section>
 
 <!-- 12 · PRÓXIMOS PASSOS -->
+<!-- TELEGRAM -->
+<section class="slide" data-min="0.4" data-title="Também no Telegram"
+  data-notes="Fala: 'O mesmo assistente funciona no Telegram, sem instalar nada.'
+'A pessoa manda a localização e o destino. Se o nome é ambíguo, como Ilha do Governador, o bot pergunta qual. E devolve a rota com um mapa: A é a partida, B a chegada, linha cheia é ônibus, pontilhada é caminhada.'
+Gancho: 'E o próximo passo desse canal é o WhatsApp.'">
+  <p class="eb"><b>03</b> / Fluxo agêntico no chat</p>
+  <div class="row fill" style="align-items:center;gap:48px">
+    <div class="col" style="flex:none;gap:12px;width:330px">
+      <img class="print-bot" src="/deck/midia/telegram-mapa.jpg" alt="Bot do Telegram enviando o mapa da rota, com partida A, chegada B e linhas 161 e 328">
+      <img class="print-bot" src="/deck/midia/telegram-destino.jpg" alt="Bot do Telegram perguntando qual Ilha do Governador, com botões de destino">
+    </div>
+    <div class="col" style="flex:1;gap:16px">
+      <h2 class="t">O mesmo assistente, no Telegram</h2>
+      <ul class="pts">
+        <li>Manda a localização e o destino, em texto ou voz.</li>
+        <li>Nome ambíguo? O bot <b class="ac">pergunta</b> qual destino, com botões.</li>
+        <li>Responde com a rota passo a passo e um <b>mapa</b>: A partida, B chegada.</li>
+        <li>Sem instalar app. Próximo canal: <b>WhatsApp</b>, que a maioria dos planos não desconta da franquia.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
 <section class="slide" data-min="0.45" data-title="Próximos passos"
   data-notes="Fala: 'Para demonstrar o assistente em um chat, escolhemos o Telegram. O próximo canal é o WhatsApp. Alguns planos incluem WhatsApp sem descontar da franquia, o que pode levar rotas e avisos a mais passageiros. A plataforma da Meta cobra em determinados tipos de mensagem, então vamos validar o custo da operação antes de expandir. Também queremos ligar a frota ao vivo, publicar em GTFS-realtime e usar bilhetagem para orientar o reforço de frota.'
 Fonte sobre custos: https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing
