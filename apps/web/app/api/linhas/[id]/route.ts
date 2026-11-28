@@ -54,8 +54,8 @@ export async function GET(req: Request, ctx: RouteContext<"/api/linhas/[id]">) {
   const { dia, minutosDoDia } = faixa;
   const [pontos, veiculos, intervalo, rede] = await Promise.all([
     pontosDoTracado(db, id),
-    leituraPosicoes(db).frota(contexto, [id]).then(ps => ps.map(p => ({ idVeiculo: p.idVeiculo, servico: p.servico,
-      lat: p.latitude, lon: p.longitude, idadeS: p.idadeS }))),
+    leituraPosicoes(db).frota(contexto, [id]).then(ps => ps.filter(p => contexto.fonte !== "ao_vivo" || p.idadeS <= 600).map(p => ({ idVeiculo: p.idVeiculo, servico: p.servico,
+      modal: p.modal ?? "onibus", registradoEm: p.registradoEm.toISOString(), lat: p.latitude, lon: p.longitude, idadeS: p.idadeS }))),
     intervaloPlanejado(db, { shapeId: id, dia, segundosDoDia: minutosDoDia * 60 }),
     redeEta(db, [id]),
   ]);
@@ -103,7 +103,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/linhas/[id]">) {
         proximoMin: c === undefined ? null : Math.max(0, Math.round((c - T) / 60_000)),
       };
     }),
-    veiculos: veiculosDaLinha.map(({ idVeiculo, lat, lon, idadeS }) => ({ idVeiculo, lat, lon, idadeS, gpsMudo: idadeS > GPS_MUDO_S })),
+    veiculos: veiculosDaLinha.map(({ idVeiculo, lat, lon, idadeS, modal, registradoEm }) => ({ idVeiculo, lat, lon, idadeS, modal, registradoEm, gpsMudo: idadeS > (contexto.fonte === "ao_vivo" ? 120 : GPS_MUDO_S) })),
     intervaloMin: intervalo === null ? null : Math.round(intervalo / 60),
   });
 }

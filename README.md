@@ -58,6 +58,8 @@ júri por canal privado. Passo a passo detalhado em
   exemplos ([detalhes](#previsão-de-chegada-nível-1)).
 - **Rotas com baldeação.** Bellman-Ford limitado a 4 embarques, com trechos a pé e
   espera pelo ETA real no primeiro ônibus ([ADR 0007](docs/adr/0007-roteamento-baldeacao.md)).
+- **Também no Telegram.** Um bot leva o mesmo assistente de trajeto para o chat: o passageiro
+  pergunta como chegar e recebe a rota sem instalar nada (`apps/web/app/api/telegram`).
 - **Feito para quem está no ponto.** Web mobile-first, áudio em todas as telas,
   linguagem direta, "Você"/"Partida" e legenda no mapa.
 - **Engenharia para produção.** Monorepo TypeScript, schema e migrations em código
