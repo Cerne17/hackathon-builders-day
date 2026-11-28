@@ -18,7 +18,8 @@
     "rotas:check": "pnpm --filter @repo/routing rotas:check",
     "trechos:build": "pnpm --filter @repo/db trechos:build",
     "trechos:check": "pnpm --filter @repo/db trechos:check",
-    "eta:avaliar": "pnpm --filter @repo/eta avaliar"
+    "eta:avaliar": "pnpm --filter @repo/eta avaliar",
+    "entregas:previsoes": "pnpm --filter @repo/eta entregas:previsoes"
   },
   "packageManager": "pnpm@11.19.0"
 }

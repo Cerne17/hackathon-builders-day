@@ -92,6 +92,7 @@ pnpm rotas:check             # real route Central → Maracanã and its latency 
 pnpm trechos:build           # typical segment times from history arrivals (after gtfs:load)
 pnpm trechos:check           # coverage and sample segments
 pnpm eta:avaliar             # ETA score on the 5 solved examples (official script, no leakage)
+pnpm entregas:previsoes      # write + check entregas/previsoes-caso-{principal,adicional}.csv
 ```
 
 Local env: `cd apps/web && vercel env pull .env.local` (Neon credentials).
