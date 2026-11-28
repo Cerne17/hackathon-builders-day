@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Workspace packages ship TypeScript source.
-  transpilePackages: ["@repo/agent", "@repo/db"],
+  transpilePackages: ["@repo/agent", "@repo/db", "@repo/gps"],
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
