@@ -34,6 +34,12 @@ export type PropsMapa = {
   tresD?: boolean;
   /** Pixels hidden by panels at the bottom, so framing keeps things visible. */
   margemInferior?: number;
+  /** Tappable bus stops (home map, #58). */
+  pontos?: (Ponto & { stopId: string; nome: string })[];
+  /** Stop tapped: on `pontos`, or on `paradas` when they carry a stopId. */
+  onPonto?: (stopId: string) => void;
+  /** Stop ids along `paradas`, same order, so line stops are tappable too. */
+  paradasIds?: string[];
 };
 
 function cssVar(nome: string, fallback: string) {
@@ -46,11 +52,11 @@ const linhaGeo = (coords: [number, number][] | undefined) => ({
   properties: {},
   geometry: { type: "LineString" as const, coordinates: coords && coords.length > 1 ? coords : [] },
 });
-const pontosGeo = (ps: Ponto[] | undefined) => ({
+const pontosGeo = (ps: Ponto[] | undefined, ids?: string[]) => ({
   type: "FeatureCollection" as const,
-  features: (ps ?? []).map((p) => ({
+  features: (ps ?? []).map((p, i) => ({
     type: "Feature" as const,
-    properties: {},
+    properties: { stopId: ids?.[i] ?? "" },
     geometry: { type: "Point" as const, coordinates: [p.lon, p.lat] },
   })),
 });
@@ -101,7 +107,12 @@ export function Mapa(p: PropsMapa) {
   const extras = useRef<Marker[]>([]);
   const enquadrado = useRef(false);
   const [pronto, setPronto] = useState(false);
+  const aoTocar = useRef(p.onPonto);
   const cor = corDaLinha(p.cor);
+
+  useEffect(() => {
+    aoTocar.current = p.onPonto;
+  }, [p.onPonto]);
 
   useEffect(() => {
     if (!caixa.current) return;
@@ -125,6 +136,26 @@ export function Mapa(p: PropsMapa) {
       m.addLayer({ id: "tracado", type: "line", source: "tracado", paint: { "line-color": cor, "line-width": 6 }, layout: { "line-cap": "round", "line-join": "round" } });
       m.addLayer({ id: "ape", type: "line", source: "ape", paint: { "line-color": texto, "line-width": 3.5, "line-dasharray": [0.2, 2] }, layout: { "line-cap": "round" } });
       m.addLayer({ id: "paradas", type: "circle", source: "paradas", paint: { "circle-radius": 4.5, "circle-color": cssVar("--surface", "white"), "circle-stroke-color": cor, "circle-stroke-width": 2.5 } });
+      m.addSource("pontos", { type: "geojson", data: pontosGeo(undefined) });
+      m.addLayer({
+        id: "pontos",
+        type: "circle",
+        source: "pontos",
+        paint: {
+          "circle-radius": 9,
+          "circle-color": cssVar("--surface", "white"),
+          "circle-stroke-color": texto,
+          "circle-stroke-width": 3,
+        },
+      });
+      for (const camada of ["pontos", "paradas"]) {
+        m.on("click", camada, (e) => {
+          const id = e.features?.[0]?.properties?.stopId as string | undefined;
+          if (id) aoTocar.current?.(id);
+        });
+        m.on("mouseenter", camada, () => (m.getCanvas().style.cursor = "pointer"));
+        m.on("mouseleave", camada, () => (m.getCanvas().style.cursor = ""));
+      }
       setPronto(true);
     });
     const ons = onibus.current;
@@ -145,10 +176,11 @@ export function Mapa(p: PropsMapa) {
     (m.getSource("tracado") as GeoJSONSource).setData(linhaGeo(p.tracado));
     (m.getSource("percorrido") as GeoJSONSource).setData(linhaGeo(p.percorrido));
     (m.getSource("ape") as GeoJSONSource).setData(linhaGeo(p.aPe));
-    (m.getSource("paradas") as GeoJSONSource).setData(pontosGeo(p.paradas));
+    (m.getSource("paradas") as GeoJSONSource).setData(pontosGeo(p.paradas, p.paradasIds));
+    (m.getSource("pontos") as GeoJSONSource).setData(pontosGeo(p.pontos, p.pontos?.map((x) => x.stopId)));
     m.setPaintProperty("tracado", "line-color", cor);
     m.setPaintProperty("paradas", "circle-stroke-color", cor);
-  }, [pronto, p.tracado, p.percorrido, p.aPe, p.paradas, cor]);
+  }, [pronto, p.tracado, p.percorrido, p.aPe, p.paradas, p.paradasIds, p.pontos, cor]);
 
   // Boarding / alighting / user markers.
   useEffect(() => {
