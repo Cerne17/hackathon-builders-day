@@ -1,11 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 export type IncidenteFila = {
   id: string;
   trecho: string;
+  /** Stop name when `trecho` is a stop. */
+  local: string | null;
   janelaInicio: string;
   janelaFim: string;
   tipoPrincipal: string;
@@ -55,109 +57,226 @@ const TIPO: Record<string, string> = {
   buraco: "Buraco de intervalo",
   gps_mudo: "GPS mudo",
 };
-const STATUS: Record<IncidenteFila["status"], string> = {
-  aberto: "Aguardando triagem",
-  triado: "Aguardando decisão",
-  decidido: "Decidido",
-  descartado: "Descartado",
-};
 const DECISAO: Record<string, string> = { aceitou: "Aceitou", ajustou: "Ajustou o texto", rejeitou: "Rejeitou" };
+
+/**
+ * What the operator has to do with each incident. The queue is split by this,
+ * so the incidents that only need a click to decide come first.
+ */
+type Etapa = "decidir" | "investigar" | "resolvido";
+const etapa = (i: IncidenteFila): Etapa =>
+  i.status === "decidido" || i.status === "descartado" || i.triagem?.decisao
+    ? "resolvido"
+    : i.status === "triado" && i.triagem
+      ? "decidir"
+      : "investigar";
+
+const ABAS: { id: Etapa | "todos"; rotulo: string; dica: string }[] = [
+  { id: "decidir", rotulo: "Decidir", dica: "Os agentes já investigaram: falta a sua decisão" },
+  { id: "investigar", rotulo: "Investigar", dica: "Ainda sem análise dos agentes" },
+  { id: "resolvido", rotulo: "Resolvidos", dica: "Já decididos ou descartados" },
+  { id: "todos", rotulo: "Todos", dica: "Todos os incidentes" },
+];
+
+const ETAPA_ROTULO: Record<Etapa, string> = { decidir: "Decidir", investigar: "Investigar", resolvido: "Resolvido" };
+
+/** Priority as a level the operator can read at a glance; the raw score stays in the tooltip. */
+function nivel(p: number) {
+  // Scores run ~2–8 (packages/incidentes/src/prioridade.ts): a high-confidence
+  // trip-not-run or service gap is ≥ 6, a single convoy or delay below 4.5.
+  if (p >= 6) return { rotulo: "Alta", classe: "text-alerta" };
+  if (p >= 4.5) return { rotulo: "Média", classe: "text-text" };
+  return { rotulo: "Baixa", classe: "text-text-muted" };
+}
 
 const hora = (s: string) =>
   new Date(s).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+/** "10:40" or "10:14–10:19": no repeated time for one-minute windows. */
+const janela = (i: IncidenteFila) => {
+  const a = hora(i.janelaInicio);
+  const b = hora(i.janelaFim);
+  return a === b ? a : `${a}–${b}`;
+};
 const pct = (x: number) => `${Math.round(x * 100)}%`;
+const decimal = (x: number) => x.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const linhas = (i: IncidenteFila) => `${i.servicos.length > 1 ? "Linhas" : "Linha"} ${i.servicos.join(", ")}`;
 const campo = "w-full rounded-sm border border-surface-2 bg-ink px-3 py-2 text-sm text-text";
+const rotuloSecao = "text-xs font-bold uppercase tracking-wide text-text-muted";
 
-export function Fila({ incidentes }: { incidentes: IncidenteFila[] }) {
+type Concordancia = { taxa: number | null; total: number; aceitou: number; ajustou: number; rejeitou: number };
+
+export function Fila({
+  incidentes,
+  concordancia,
+  lateral,
+}: {
+  incidentes: IncidenteFila[];
+  concordancia: Concordancia;
+  lateral?: ReactNode;
+}) {
   const router = useRouter();
-  const [selecionado, setSelecionado] = useState(incidentes[0]?.id);
+  const contagem = { decidir: 0, investigar: 0, resolvido: 0, todos: incidentes.length };
+  for (const i of incidentes) contagem[etapa(i)]++;
+  const [aba, setAba] = useState<Etapa | "todos">(
+    contagem.decidir ? "decidir" : contagem.investigar ? "investigar" : "todos",
+  );
+  const visiveis = aba === "todos" ? incidentes : incidentes.filter((i) => etapa(i) === aba);
+  const [selecionado, setSelecionado] = useState(visiveis[0]?.id);
   const [coordenando, setCoordenando] = useState(false);
   const [erroFila, setErroFila] = useState<string>();
-  const atual = incidentes.find((i) => i.id === selecionado) ?? incidentes[0];
+  const atual = incidentes.find((i) => i.id === selecionado) ?? visiveis[0];
+
+  function trocarAba(nova: Etapa | "todos") {
+    setAba(nova);
+    const lista = nova === "todos" ? incidentes : incidentes.filter((i) => etapa(i) === nova);
+    setSelecionado(lista[0]?.id);
+  }
+
+  /** After a decision or an investigation, move on to the next incident of the same tab. */
+  function proximo() {
+    const k = visiveis.findIndex((i) => i.id === atual?.id);
+    const seguinte = visiveis[k + 1] ?? visiveis[k - 1];
+    if (seguinte) setSelecionado(seguinte.id);
+  }
 
   async function coordenar() {
     setCoordenando(true);
     setErroFila(undefined);
     const r = await fetch("/api/operador/incidentes/coordenar", { method: "POST" }).catch(() => null);
-    if (!r?.ok) setErroFila("Não foi possível agrupar os eventos. Tente novamente.");
+    if (!r?.ok) setErroFila("Não foi possível buscar novos eventos. Tente novamente.");
     setCoordenando(false);
     router.refresh();
   }
 
   return (
-    <div className="grid min-h-[60vh] grid-cols-[minmax(18rem,26rem)_1fr] gap-6">
-      <section aria-label="Incidentes por prioridade" className="flex flex-col gap-3">
+    <div className="grid gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(20rem,24rem)_1fr] lg:grid-rows-[minmax(0,1fr)]">
+      <section aria-label="Fila de incidentes" className="flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto lg:pr-2">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-text-muted">{incidentes.length} incidentes, mais urgentes primeiro</p>
+          <h2 className="text-lg font-extrabold">Fila</h2>
           <button
             type="button"
             onClick={coordenar}
             disabled={coordenando}
-            className="rounded-md border border-surface-2 px-3 py-1.5 text-sm font-semibold disabled:opacity-60"
+            title="Agrupa os eventos que o detector encontrou desde a última busca em incidentes"
+            className="rounded-md border border-surface-2 bg-surface px-3 py-1.5 text-sm font-semibold disabled:opacity-60"
           >
-            {coordenando ? "Agrupando…" : "Agrupar novos eventos"}
+            {coordenando ? "Buscando…" : "Buscar novos eventos"}
           </button>
         </div>
+
+        <div role="tablist" aria-label="Filtrar incidentes" className="grid grid-cols-4 gap-1 rounded-md bg-surface-2/60 p-1">
+          {ABAS.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              role="tab"
+              aria-selected={aba === a.id}
+              title={a.dica}
+              onClick={() => trocarAba(a.id)}
+              className="rounded-sm px-2 py-1.5 text-xs font-semibold text-text-muted aria-selected:bg-surface aria-selected:text-text"
+            >
+              {a.rotulo}
+              <span className="ml-1 font-mono">{contagem[a.id]}</span>
+            </button>
+          ))}
+        </div>
+
+        <p
+          className="text-xs text-text-muted"
+          title={`${concordancia.aceitou} aceitas · ${concordancia.ajustou} ajustadas · ${concordancia.rejeitou} rejeitadas`}
+        >
+          Concordância IA × humano:{" "}
+          <b className="font-mono text-text">
+            {concordancia.taxa === null ? "sem decisões ainda" : `${Math.round(concordancia.taxa * 100)}% em ${concordancia.total} decisões`}
+          </b>
+        </p>
+
         {erroFila && (
           <p role="alert" className="text-sm text-alerta">
             {erroFila}
           </p>
         )}
-        {incidentes.length === 0 && (
+        {visiveis.length === 0 && (
           <p className="rounded-md border border-surface-2 bg-surface p-4 text-sm text-text-muted">
-            Nenhum incidente na fila. Rode o detector e agrupe os eventos.
+            {incidentes.length === 0
+              ? "Nenhum incidente até este horário. Avance o relógio ou busque novos eventos."
+              : "Nada nesta aba agora."}
           </p>
         )}
-        <ol className="flex flex-col gap-2">
-          {incidentes.map((i) => {
+
+        <ol className="flex flex-col gap-1.5">
+          {visiveis.map((i) => {
             const ativo = i.id === atual?.id;
+            const n = nivel(i.prioridade);
+            const e = etapa(i);
             return (
               <li key={i.id}>
                 <button
                   type="button"
                   onClick={() => setSelecionado(i.id)}
                   aria-current={ativo}
-                  className={`grid w-full gap-1 rounded-md border p-3 text-left ${
-                    ativo ? "border-text bg-surface" : "border-surface-2 bg-surface/60"
-                  } ${i.status === "decidido" || i.status === "descartado" ? "opacity-70" : ""}`}
+                  className={`grid w-full gap-0.5 rounded-md border px-3 py-2 text-left ${
+                    ativo ? "border-verde bg-surface" : "border-surface-2 bg-surface/70 hover:bg-surface"
+                  } ${e === "resolvido" ? "opacity-70" : ""}`}
                 >
                   <span className="flex items-center justify-between gap-2 text-xs">
-                    <span className="kicker text-verde">{TIPO[i.tipoPrincipal] ?? i.tipoPrincipal}</span>
-                    <span className="font-mono text-text-muted">prioridade {i.prioridade.toFixed(1)}</span>
+                    <span className={`font-bold ${n.classe}`} title={`Prioridade ${decimal(i.prioridade)}`}>
+                      {n.rotulo}
+                    </span>
+                    <span className="font-mono text-text-muted">{janela(i)}</span>
                   </span>
-                  <span className="font-semibold">Linha {i.servicos.join(", ")}</span>
-                  <span className="text-xs text-text-muted">
-                    {hora(i.janelaInicio)}–{hora(i.janelaFim)} · {i.eventos.length} evento
-                    {i.eventos.length === 1 ? "" : "s"} · {STATUS[i.status]}
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="font-semibold">{linhas(i)}</span>
+                    {aba === "todos" && <span className="text-xs text-text-muted">{ETAPA_ROTULO[e]}</span>}
+                  </span>
+                  <span className="truncate text-xs text-text-muted">
+                    {TIPO[i.tipoPrincipal] ?? i.tipoPrincipal}
+                    {i.local && ` · ${i.local}`}
+                    {i.eventos.length > 1 && ` · ${i.eventos.length} eventos`}
                   </span>
                 </button>
               </li>
             );
           })}
         </ol>
+
+        {lateral}
       </section>
-      {atual && <Cartao key={atual.id} incidente={atual} />}
+
+      <div className="lg:min-h-0 lg:overflow-y-auto">
+        {atual ? (
+          <Cartao key={atual.id} incidente={atual} onConcluido={proximo} />
+        ) : (
+          <p className="rounded-md border border-surface-2 bg-surface p-6 text-sm text-text-muted">
+            Selecione um incidente na fila.
+          </p>
+        )}
+      </div>
     </div>
   );
 }
 
-function Cartao({ incidente: i }: { incidente: IncidenteFila }) {
+function Cartao({ incidente: i, onConcluido }: { incidente: IncidenteFila; onConcluido: () => void }) {
   const router = useRouter();
   const t = i.triagem;
   const [texto, setTexto] = useState(t?.textoSugerido ?? "");
+  const [avisarMesmoAssim, setAvisarMesmoAssim] = useState(false);
+  const [rejeitando, setRejeitando] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [notificar, setNotificar] = useState(false);
   const [pendente, setPendente] = useState<string>();
   const [erro, setErro] = useState<string>();
   const [aviso, setAviso] = useState<string>();
+  const e = etapa(i);
+  const n = nivel(i.prioridade);
 
   async function investigar() {
     if (!i.idEventoRepresentativo) return;
     setPendente("investigar");
     setErro(undefined);
     const r = await fetch(`/api/eventos/${encodeURIComponent(i.idEventoRepresentativo)}/investigar`, { method: "POST" }).catch(() => null);
-    if (!r?.ok) setErro("Os agentes não concluíram a investigação. Tente novamente.");
     setPendente(undefined);
+    if (!r?.ok) return setErro("Os agentes não concluíram a investigação. Tente novamente.");
     router.refresh();
   }
 
@@ -184,43 +303,37 @@ function Cartao({ incidente: i }: { incidente: IncidenteFila }) {
     }
     setAviso(notificar ? "Decisão registrada. Operadora notificada (envio simulado)." : "Decisão registrada.");
     router.refresh();
+    onConcluido();
   }
 
-  const ferramentas = i.passos.filter((p) => p.kind === "tool_call");
-  const ajustado = t?.textoSugerido !== texto && texto.trim().length > 0;
+  const avisar = t?.recomendacao === "avisar";
+  const editado = texto.trim().length > 0 && texto !== (t?.textoSugerido ?? "");
+  const mostraTexto = avisar || avisarMesmoAssim;
 
   return (
-    <article className="flex flex-col gap-6 rounded-md border border-surface-2 bg-surface p-6">
+    <article className="flex flex-col gap-5 rounded-md border border-surface-2 bg-surface p-6">
       <header className="grid gap-1">
-        <p className="kicker text-sm text-verde">{TIPO[i.tipoPrincipal] ?? i.tipoPrincipal}</p>
-        <h2 className="text-2xl font-extrabold">Linha {i.servicos.join(", ")}</h2>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span className="font-bold">{TIPO[i.tipoPrincipal] ?? i.tipoPrincipal}</span>
+          <span className={`font-bold ${n.classe}`} title={`Prioridade ${decimal(i.prioridade)}`}>
+            Prioridade {n.rotulo.toLowerCase()}
+          </span>
+          <span className="rounded-pill border border-surface-2 px-2 py-0.5 text-xs font-semibold">{ETAPA_ROTULO[e]}</span>
+        </p>
+        <h2 className="text-2xl font-extrabold">{linhas(i)}</h2>
         <p className="text-sm text-text-muted">
-          Trecho {i.trecho} · {hora(i.janelaInicio)}–{hora(i.janelaFim)} · {STATUS[i.status]}
+          {i.local && `Ponto ${i.local} · `}
+          {janela(i)} · {i.eventos.length === 1 ? "1 evento" : `${i.eventos.length} eventos`}
         </p>
       </header>
 
-      <section className="grid gap-2">
-        <h3 className="text-sm font-bold">Evidência do detector</h3>
-        <ul className="grid gap-2">
-          {i.eventos.map((e) => (
-            <li key={e.idEvento} className="rounded-sm border border-surface-2 p-3 text-sm">
-              <p>{e.descricao}</p>
-              <p className="mt-1 font-mono text-xs text-text-muted">{e.evidencia}</p>
-              <p className="mt-1 text-xs text-text-muted">
-                {e.idEvento} · {hora(e.detectadoEm)} · confiança {pct(e.confianca)} · {e.modeloDetector}
-              </p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <Investigacao monitor={i.monitor} />
-
-      {!t && (
-        <section className="grid gap-3">
+      {/* 1. What the operator has to do now. */}
+      {e === "investigar" && (
+        <section className="grid gap-3 rounded-md border-2 border-verde p-4">
+          <p className={rotuloSecao}>Próximo passo</p>
           <p className="text-sm">
-            Ainda sem triagem. O Monitor da Linha investiga o evento mais confiável e a Triagem recomenda se avisa o
-            passageiro.
+            Os agentes ainda não analisaram este incidente. O Monitor da Linha confere os dados do GPS e a Triagem recomenda se
+            vale avisar o passageiro. Leva cerca de 30 segundos.
           </p>
           <button
             type="button"
@@ -230,82 +343,141 @@ function Cartao({ incidente: i }: { incidente: IncidenteFila }) {
           >
             {pendente === "investigar" ? "Agentes investigando…" : "Investigar com agentes"}
           </button>
+          {i.monitor?.status === "failed" && (
+            <p role="alert" className="text-sm text-alerta" title={i.monitor.erro ?? undefined}>
+              A última investigação não terminou: os agentes não devolveram uma resposta válida. Tente de novo.
+            </p>
+          )}
         </section>
       )}
 
-      {t && (
-        <>
-          <section className="grid gap-2">
-            <h3 className="text-sm font-bold">Recomendação do Agente de Triagem</h3>
-            <p className="text-lg font-semibold">
-              {t.recomendacao === "avisar" ? "Avisar o passageiro" : "Não avisar"}{" "}
-              <span className="font-mono text-sm font-normal text-text-muted">
-                confiança {pct(t.confiancaTriagem)} · {t.modeloTriagem}
-              </span>
+      {e === "decidir" && t && (
+        <section className="grid gap-4 rounded-md border-2 border-verde p-4">
+          <div className="grid gap-1">
+            <p className={rotuloSecao}>A IA recomenda</p>
+            <p className="text-xl font-extrabold">
+              {avisar ? "Avisar os passageiros" : "Não avisar os passageiros"}{" "}
+              <span className="text-sm font-semibold text-text-muted">confiança {pct(t.confiancaTriagem)}</span>
             </p>
             <p className="text-sm">{t.justificativa}</p>
-          </section>
+          </div>
 
-          <section className="grid gap-2">
-            <h3 className="text-sm font-bold">Ferramentas usadas pela Triagem ({ferramentas.length})</h3>
-            <Ferramentas passos={ferramentas} vazio="Sem passos registrados para esta triagem." />
-          </section>
+          {mostraTexto && (
+            <label className="grid gap-1.5 text-sm font-semibold">
+              Aviso que o passageiro vai ver
+              <textarea
+                className={campo}
+                rows={3}
+                maxLength={400}
+                value={texto}
+                onChange={(ev) => setTexto(ev.target.value)}
+                placeholder="Escreva o aviso para o passageiro."
+              />
+              <span className="text-xs font-normal text-text-muted">
+                {texto.trim().length < 10
+                  ? "Escreva o aviso (pelo menos 10 caracteres)."
+                  : editado
+                    ? "Você editou o texto: ele será registrado como ajuste."
+                    : "Pode editar antes de publicar."}
+              </span>
+            </label>
+          )}
 
-          {t.decisao ? (
-            <section className="grid gap-1 rounded-sm border border-surface-2 p-3 text-sm">
-              <p className="font-semibold">
-                {DECISAO[t.decisao.decisaoHumana] ?? t.decisao.decisaoHumana} · {t.decisao.operador} ·{" "}
-                {hora(t.decisao.decididoEm)}
-              </p>
-              {t.decisao.textoFinal && <p>Aviso: {t.decisao.textoFinal}</p>}
-            </section>
-          ) : (
-            <section className="grid gap-4">
+          {rejeitando ? (
+            <div className="grid gap-2">
               <label className="grid gap-1.5 text-sm font-semibold">
-                Texto para o passageiro
-                <textarea
+                Por que a recomendação está errada?
+                <input
                   className={campo}
-                  rows={3}
+                  value={motivo}
                   maxLength={400}
-                  value={texto}
-                  onChange={(e) => setTexto(e.target.value)}
-                  placeholder="A IA não sugeriu texto. Escreva um, se for avisar."
+                  autoFocus
+                  onChange={(ev) => setMotivo(ev.target.value)}
+                  placeholder="Ex.: o GPS do veículo está com problema, não é um buraco real"
                 />
               </label>
-              <label className="grid gap-1.5 text-sm font-semibold">
-                Motivo, se rejeitar
-                <input className={campo} value={motivo} maxLength={400} onChange={(e) => setMotivo(e.target.value)} />
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={notificar} onChange={(e) => setNotificar(e.target.checked)} />
-                Notificar a operadora da linha (envio simulado)
-              </label>
               <div className="flex flex-wrap gap-3">
-                {ajustado ? (
-                  <button type="button" onClick={() => decidir("ajustou")} disabled={!!pendente} className="btn-cta disabled:opacity-60">
-                    {pendente === "ajustou" ? "Registrando…" : "Publicar texto ajustado"}
-                  </button>
-                ) : (
-                  <button type="button" onClick={() => decidir("aceitou")} disabled={!!pendente} className="btn-cta disabled:opacity-60">
-                    {pendente === "aceitou"
-                      ? "Registrando…"
-                      : t.recomendacao === "avisar"
-                        ? "Aceitar e publicar aviso"
-                        : "Aceitar: não avisar"}
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => decidir("rejeitou")}
                   disabled={!!pendente || motivo.trim().length < 3}
-                  className="rounded-md border border-surface-2 px-4 py-2 font-semibold disabled:opacity-60"
+                  className="btn-cta disabled:opacity-60"
                 >
-                  {pendente === "rejeitou" ? "Registrando…" : "Rejeitar"}
+                  {pendente === "rejeitou" ? "Registrando…" : "Confirmar rejeição"}
+                </button>
+                <button type="button" onClick={() => setRejeitando(false)} className="px-2 text-sm font-semibold text-text-muted underline">
+                  Cancelar
                 </button>
               </div>
-            </section>
+              <p className="text-xs text-text-muted">Rejeitar não publica nada para o passageiro.</p>
+            </div>
+          ) : (
+            <div className="grid gap-3">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={notificar} onChange={(ev) => setNotificar(ev.target.checked)} />
+                Notificar também a operadora da linha (envio simulado)
+              </label>
+              <div className="flex flex-wrap items-center gap-3">
+                {mostraTexto ? (
+                  <button
+                    type="button"
+                    onClick={() => decidir(editado || !avisar ? "ajustou" : "aceitou")}
+                    disabled={!!pendente || texto.trim().length < 10}
+                    className="btn-cta disabled:opacity-60"
+                  >
+                    {pendente ? "Registrando…" : editado || !avisar ? "Publicar aviso editado" : "Publicar aviso"}
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => decidir("aceitou")} disabled={!!pendente} className="btn-cta disabled:opacity-60">
+                    {pendente === "aceitou" ? "Registrando…" : "Concordo: não avisar"}
+                  </button>
+                )}
+                {!avisar && avisarMesmoAssim && (
+                  <button
+                    type="button"
+                    onClick={() => setAvisarMesmoAssim(false)}
+                    className="px-2 text-sm font-semibold text-text-muted underline"
+                  >
+                    Voltar: não avisar
+                  </button>
+                )}
+                {!avisar && !avisarMesmoAssim && (
+                  <button
+                    type="button"
+                    onClick={() => setAvisarMesmoAssim(true)}
+                    className="rounded-md border border-surface-2 px-4 py-2 text-sm font-semibold"
+                  >
+                    Avisar mesmo assim
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setRejeitando(true)}
+                  disabled={!!pendente}
+                  className="rounded-md border border-surface-2 px-4 py-2 text-sm font-semibold disabled:opacity-60"
+                >
+                  Rejeitar recomendação
+                </button>
+              </div>
+            </div>
           )}
-        </>
+        </section>
+      )}
+
+      {e === "resolvido" && (
+        <section className="grid gap-1 rounded-md border border-surface-2 p-4 text-sm">
+          <p className={rotuloSecao}>Decisão registrada</p>
+          {t?.decisao ? (
+            <>
+              <p className="font-semibold">
+                {DECISAO[t.decisao.decisaoHumana] ?? t.decisao.decisaoHumana} · {t.decisao.operador} · {hora(t.decisao.decididoEm)}
+              </p>
+              <p>{t.decisao.textoFinal ? <>Aviso publicado: “{t.decisao.textoFinal}”</> : "Nenhum aviso publicado."}</p>
+            </>
+          ) : (
+            <p>Incidente descartado.</p>
+          )}
+        </section>
       )}
 
       {erro && (
@@ -318,6 +490,39 @@ function Cartao({ incidente: i }: { incidente: IncidenteFila }) {
           {aviso}
         </p>
       )}
+
+      {/* 2. What happened, in plain words; raw evidence on demand. */}
+      <section className="grid gap-2">
+        <h3 className={rotuloSecao}>O que o detector viu</h3>
+        <ul className="grid gap-2">
+          {i.eventos.map((ev) => (
+            <li key={ev.idEvento} className="grid gap-1 rounded-sm border border-surface-2 p-3 text-sm">
+              <p>{ev.descricao}</p>
+              <p className="text-xs text-text-muted">
+                {hora(ev.detectadoEm)} · confiança {pct(ev.confianca)}
+                {ev.idVeiculo && ` · veículo ${ev.idVeiculo}`}
+              </p>
+              <details className="text-xs">
+                <summary className="cursor-pointer font-semibold text-text-muted">Dados técnicos</summary>
+                <p className="mt-1 break-words font-mono text-text-muted">{ev.evidencia}</p>
+                <p className="mt-1 font-mono text-text-muted">
+                  {ev.idEvento} · {ev.modeloDetector}
+                </p>
+              </details>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* 3. How the agents got there (audit trail). */}
+      <Investigacao monitor={i.monitor} />
+      {t && (
+        <section className="grid gap-2">
+          <h3 className={rotuloSecao}>Análise da Triagem</h3>
+          <p className="text-xs text-text-muted">{t.modeloTriagem}</p>
+          <Ferramentas passos={i.passos.filter((p) => p.kind === "tool_call")} vazio="Sem passos registrados para esta triagem." />
+        </section>
+      )}
     </article>
   );
 }
@@ -325,43 +530,34 @@ function Cartao({ incidente: i }: { incidente: IncidenteFila }) {
 function Ferramentas({ passos, vazio }: { passos: Passo[]; vazio: string }) {
   if (passos.length === 0) return <p className="text-sm text-text-muted">{vazio}</p>;
   return (
-    <ol className="grid list-decimal gap-1 pl-5 text-sm">
-      {passos.map((p) => (
-        <li key={`${p.runId}-${p.stepIndex}`}>
-          <details>
-            <summary className="cursor-pointer">
-              <span className="font-mono">{p.toolName}</span>
-            </summary>
-            <p className="mt-1 break-all font-mono text-xs text-text-muted">{p.resumo}</p>
-          </details>
-        </li>
-      ))}
-    </ol>
+    <details className="text-sm">
+      <summary className="cursor-pointer font-semibold">Ver as {passos.length} consultas feitas, em ordem</summary>
+      <ol className="mt-2 grid list-decimal gap-1 pl-5">
+        {passos.map((p) => (
+          <li key={`${p.runId}-${p.stepIndex}`}>
+            <span className="font-mono">{p.toolName}</span>
+            <p className="break-all font-mono text-xs text-text-muted">{p.resumo}</p>
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }
 
 /** The Line Monitor's own investigation (model A), kept apart from the triage (model B). */
 function Investigacao({ monitor: m }: { monitor: IncidenteFila["monitor"] }) {
   if (!m) return null;
-  const ferramentas = m.passos.filter((p) => p.kind === "tool_call");
   return (
-    <section className="grid gap-3 rounded-sm border border-surface-2 p-4">
-      <header className="grid gap-0.5">
-        <h3 className="text-sm font-bold">Investigação do Agente Monitor da Linha</h3>
-        <p className="font-mono text-xs text-text-muted">
-          {m.model} · {m.status === "succeeded" ? "concluída" : m.status === "failed" ? "falhou" : m.status === "running" ? "em andamento" : m.status}
-        </p>
-      </header>
-      {m.status === "failed" && (
-        <p role="alert" className="text-sm text-alerta">
-          Falha na investigação: {m.erro ?? "sem detalhe"}. A Triagem não roda sem o parecer; investigue de novo.
-        </p>
-      )}
+    <section className="grid gap-2">
+      <h3 className={rotuloSecao}>Investigação do Monitor da Linha</h3>
+      <p className="text-xs text-text-muted">
+        {m.model} · {m.status === "succeeded" ? "concluída" : m.status === "failed" ? "falhou" : m.status === "running" ? "em andamento" : m.status}
+      </p>
       {m.parecer && (
         <div className="grid gap-2 text-sm">
           <p className="font-semibold">
-            {m.parecer.confirmado ? "Evento confirmado pelos dados" : "Evento não confirmado pelos dados"}{" "}
-            <span className="font-mono font-normal text-text-muted">confiança ajustada {pct(m.parecer.confiancaAjustada)}</span>
+            {m.parecer.confirmado ? "Os dados confirmam o evento" : "Os dados não confirmam o evento"}{" "}
+            <span className="font-normal text-text-muted">confiança {pct(m.parecer.confiancaAjustada)}</span>
           </p>
           <p>{m.parecer.resumo}</p>
           {m.parecer.causaProvavel && <p className="text-text-muted">Causa provável: {m.parecer.causaProvavel}</p>}
@@ -374,10 +570,7 @@ function Investigacao({ monitor: m }: { monitor: IncidenteFila["monitor"] }) {
           )}
         </div>
       )}
-      <div className="grid gap-1">
-        <h4 className="text-xs font-bold">Ferramentas chamadas, em ordem ({ferramentas.length})</h4>
-        <Ferramentas passos={ferramentas} vazio="Nenhuma ferramenta registrada." />
-      </div>
+      <Ferramentas passos={m.passos.filter((p) => p.kind === "tool_call")} vazio="Nenhuma consulta registrada." />
     </section>
   );
 }

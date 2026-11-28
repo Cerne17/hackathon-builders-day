@@ -23,7 +23,7 @@ const hora = (ms: number) =>
  * `atualizarPagina`, refreshes the server-rendered page whenever the
  * simulated minute changes, so the queue follows the clock (#56).
  */
-export function RelogioOperador({ atualizarPagina = false }: { atualizarPagina?: boolean }) {
+export function RelogioOperador({ atualizarPagina = false, compacto = false }: { atualizarPagina?: boolean; compacto?: boolean }) {
   const router = useRouter();
   const [estado, setEstado] = useState<Estado>();
   const [agora, setAgora] = useState(0);
@@ -76,9 +76,16 @@ export function RelogioOperador({ atualizarPagina = false }: { atualizarPagina?:
   }
 
   return (
-    <section aria-label="Relógio simulado" className="grid gap-2 rounded-md border border-surface-2 bg-surface p-3 text-sm">
+    <section
+      aria-label="Relógio simulado"
+      className={
+        compacto
+          ? "flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"
+          : "grid gap-2 rounded-md border border-surface-2 bg-surface p-3 text-sm"
+      }
+    >
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-text-muted">Relógio simulado · sábado</span>
+        <span className="text-text-muted">{compacto ? "Sábado simulado" : "Relógio simulado · sábado"}</span>
         <span className="font-mono text-xl font-medium" aria-live="off">
           {instante === undefined ? "—" : hora(instante)}
         </span>
