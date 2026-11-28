@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type Lugar, buscarPontos } from "../_lib/api";
 import { criarReconhecimento } from "../_lib/voz";
 import { IcAlvo, IcMic, IcPin, IcSeta } from "./icones";
+import { Assistente } from "./assistente";
 import { Ouvir } from "./ouvir";
 
 /** Places to try the app from outside Rio (judges): real coordinates, no GPS needed. */
@@ -27,12 +28,15 @@ export function TelaBusca({
   aviso,
   onTrocarOrigem,
   onDestino,
+  onRotaDoAgente,
 }: {
   origem: Lugar;
   origemDoGps: boolean;
   aviso: string | null;
   onTrocarOrigem: (l: Lugar) => void;
   onDestino: (l: Lugar) => void;
+  /** Route planned by the trip agent from a natural-language request (#60). */
+  onRotaDoAgente?: Parameters<typeof Assistente>[0]["onRota"];
 }) {
   const [texto, setTexto] = useState("");
   const [resultados, setResultados] = useState<ResultadoBuscaApi[]>([]);
@@ -126,6 +130,8 @@ export function TelaBusca({
       </div>
 
       {erro && <p className="text-sm text-alerta">{erro}</p>}
+
+      {!trocando && onRotaDoAgente && <Assistente origem={origem} onRota={onRotaDoAgente} onDestino={onDestino} />}
 
       {texto.trim().length >= 2 ? (
         <Lista titulo={buscando ? "Buscando…" : resultados.length ? "Pontos encontrados" : "Nenhum ponto com esse nome"}>

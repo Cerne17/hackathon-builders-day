@@ -166,6 +166,13 @@ export function AppPassageiro() {
             pedirRotas(origem, l);
             setEtapa("opcoes");
           }}
+          onRotaDoAgente={({ rota: r, destino: d, alertas, instante }) => {
+            setDestino(d);
+            setRotas({ instante, maisRapida: r, menosBaldeacoes: null, alertas });
+            setRota(r);
+            setPerna(0);
+            setEtapa("chegando");
+          }}
         />
       )}
       {etapa === "opcoes" && destino && (
