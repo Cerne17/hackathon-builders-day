@@ -5,6 +5,7 @@ import { type GeoJSONSource, Map as MapaLibre } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { AVISO_SEM_MAPA, webglDisponivel } from "@/lib/webgl";
 import type { CamadasDoMapa } from "@/lib/mapa-operador";
+import { ALERTA, Icone, imagemDoIcone, ONIBUS } from "./icones";
 
 /** Free vector basemap, no key (OpenFreeMap). */
 const ESTILO = "https://tiles.openfreemap.org/styles/positron";
@@ -16,9 +17,10 @@ type Rede = {
   pontos: { stopId: string; nome: string; lat: number; lon: number }[];
 };
 type Relogio = { instante: string; janela: { inicio: string; fim: string } };
-type Camada = "linhas" | "pontos" | "veiculos" | "lentos" | "falta";
+type Camada = "incidentes" | "linhas" | "pontos" | "veiculos" | "lentos" | "falta";
 
 const NOMES: Record<Camada, string> = {
+  incidentes: "Incidentes abertos",
   veiculos: "Ônibus (replay)",
   lentos: "Lentidão dos ônibus por trecho",
   falta: "Falta de serviço por ponto",
@@ -26,6 +28,7 @@ const NOMES: Record<Camada, string> = {
   pontos: "Pontos",
 };
 const CAMADAS_MAPA: Record<Camada, string[]> = {
+  incidentes: ["incidentes"],
   linhas: ["linhas"],
   pontos: ["pontos"],
   veiculos: ["veiculos"],
@@ -49,7 +52,6 @@ const LEGENDA: Partial<Record<Camada, { rampa: [number, string][]; rotulo: (v: n
   falta: { rampa: RAMPA_FALTA, rotulo: (v) => `${v} int.` },
 };
 const COR_CAMADA: Partial<Record<Camada, string>> = {
-  veiculos: "mapa-onibus",
   lentos: "mapa-lento-3",
   falta: "mapa-falta-2",
 };
@@ -79,6 +81,7 @@ export function MapaOperador() {
   const [dados, setDados] = useState<CamadasDoMapa>();
   const [erro, setErro] = useState<string>();
   const [visiveis, setVisiveis] = useState<Record<Camada, boolean>>({
+    incidentes: true,
     veiculos: true,
     lentos: true,
     falta: true,
@@ -125,17 +128,25 @@ export function MapaOperador() {
           "line-opacity": 0.9,
         },
       });
+      // Icons: the map basemap is always light, so the light parts use --on-profundo (same in both themes).
+      const claro = cor("on-profundo");
+      m.addImage("onibus", imagemDoIcone(ONIBUS, { base: cor("mapa-onibus"), contraste: claro, borda: claro }), { pixelRatio: 2 });
+      m.addImage("onibus-mudo", imagemDoIcone(ONIBUS, { base: cor("text-muted"), contraste: claro, borda: claro }), { pixelRatio: 2 });
+      m.addImage("incidente", imagemDoIcone(ALERTA, { base: cor("apoio"), contraste: claro, borda: claro }), { pixelRatio: 2 });
+      m.addImage("incidente-selecionado", imagemDoIcone(ALERTA, { base: cor("esmeralda"), contraste: cor("profundo"), borda: claro }), {
+        pixelRatio: 2,
+      });
       m.addLayer({
         id: "veiculos",
-        type: "circle",
+        type: "symbol",
         source: "veiculos",
-        paint: {
-          "circle-radius": porZoom(1.8, 4) as never,
-          "circle-color": ["case", ["get", "gpsMudo"], cor("surface"), cor("mapa-onibus")],
-          "circle-stroke-color": cor("mapa-onibus"),
-          "circle-stroke-width": ["case", ["get", "gpsMudo"], 1, 0],
-          "circle-opacity": 0.8,
+        layout: {
+          "icon-image": ["case", ["get", "gpsMudo"], "onibus-mudo", "onibus"],
+          "icon-size": porZoom(0.45, 0.85) as never,
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
         },
+        paint: { "icon-opacity": 0.9 },
       });
       m.addLayer({
         id: "falta",
@@ -144,19 +155,20 @@ export function MapaOperador() {
         paint: {
           "circle-radius": porZoom(3.5, 6) as never,
           "circle-color": ["interpolate", ["linear"], ["get", "razao"], ...RAMPA_FALTA.flatMap(([v, t]) => [v, cor(t)])],
-          "circle-stroke-color": cor("surface"),
+          "circle-stroke-color": cor("on-profundo"),
           "circle-stroke-width": 1,
         },
       });
       m.addLayer({
         id: "incidentes",
-        type: "circle",
+        type: "symbol",
         source: "incidentes",
-        paint: {
-          "circle-radius": ["case", ["get", "selecionado"], 11, 7],
-          "circle-color": ["case", ["get", "selecionado"], cor("esmeralda"), cor("apoio")],
-          "circle-stroke-color": cor("on-profundo"),
-          "circle-stroke-width": 2,
+        layout: {
+          "icon-image": ["case", ["get", "selecionado"], "incidente-selecionado", "incidente"],
+          "icon-size": ["case", ["get", "selecionado"], 1.4, 1],
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+          "symbol-sort-key": ["case", ["get", "selecionado"], 1, 0],
         },
       });
       setPronto(true);
@@ -282,12 +294,15 @@ export function MapaOperador() {
             <div key={c} className="grid gap-1">
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={visiveis[c]} onChange={(e) => setVisiveis({ ...visiveis, [c]: e.target.checked })} />
+                {c === "veiculos" && <Icone forma={ONIBUS} base="mapa-onibus" contraste="on-profundo" className="size-4 shrink-0" />}
+                {c === "incidentes" && <Icone forma={ALERTA} base="apoio" contraste="on-profundo" className="size-4 shrink-0" />}
                 {COR_CAMADA[c] && (
                   <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: `var(--${COR_CAMADA[c]})` }} />
                 )}
                 {NOMES[c]}
                 {dados && c === "lentos" && <span className="text-text-muted">({dados.lentos.length})</span>}
                 {dados && c === "falta" && <span className="text-text-muted">({dados.faltaServico.length})</span>}
+                {dados && c === "incidentes" && <span className="text-text-muted">({dados.incidentes.length})</span>}
                 {dados && c === "veiculos" && <span className="text-text-muted">({dados.veiculos.length})</span>}
               </label>
               {legenda && visiveis[c] && (
@@ -306,7 +321,8 @@ export function MapaOperador() {
           })}
           <p className="text-xs text-text-muted">
             Lentidão: tempo dos ônibus no trecho ÷ mediana do histórico, a partir de 1,3×. Falta de serviço: espera
-            estimada de 2 intervalos planejados ou mais. Só dados de ônibus; não é trânsito geral nem demanda.
+            estimada de 2 intervalos planejados ou mais. Ônibus cinza: GPS sem sinal. Só dados de ônibus; não é trânsito geral
+            nem demanda.
           </p>
         </section>
 
