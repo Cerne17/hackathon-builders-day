@@ -1,6 +1,6 @@
 /** Recurrence report data (#61): the detector's events on every available Saturday. */
 import { type Db, gtfsStops, inArray, recorrenciaEventos } from "@repo/db";
-import { recorrencias } from "@repo/incidentes";
+import { panoramaDeRecorrencia, recorrencias } from "@repo/incidentes";
 
 export async function relatorioDeRecorrencia(db: Db) {
   const rows = await db
@@ -23,13 +23,17 @@ export async function relatorioDeRecorrencia(db: Db) {
       .where(inArray(gtfsStops.stopId, stopIds.slice(i, i + 1000)));
     for (const p of parte) nomes.set(p.stopId, p.nome);
   }
-  const lista = recorrencias(
-    rows.map((r) => {
-      const local = new Date(r.detectadoEm.getTime() - 3 * 3_600_000);
-      return { dia: r.dia, tipo: r.tipo, servico: r.servico, stopId: r.stopId, minutoLocal: local.getUTCHours() * 60 + local.getUTCMinutes() };
-    }),
+  const eventos = rows.map((r) => {
+    const local = new Date(r.detectadoEm.getTime() - 3 * 3_600_000);
+    return { dia: r.dia, tipo: r.tipo, servico: r.servico, stopId: r.stopId, minutoLocal: local.getUTCHours() * 60 + local.getUTCMinutes() };
+  });
+  const nomeDoPonto = (id: string) => (nomes.get(id) ?? id).split(" :: ")[0];
+  const lista = recorrencias(eventos, dias, nomeDoPonto);
+  const panorama = panoramaDeRecorrencia(eventos, dias);
+  return {
     dias,
-    (id) => nomes.get(id) ?? id,
-  );
-  return { dias, eventos: rows.length, recorrencias: lista.map((r) => ({ ...r, nomePonto: r.stopId ? (nomes.get(r.stopId) ?? r.stopId) : null })) };
+    eventos: rows.length,
+    recorrencias: lista.map((r) => ({ ...r, nomePonto: r.stopId ? nomeDoPonto(r.stopId) : null })),
+    panorama: { ...panorama, pontos: panorama.pontos.map((p) => ({ ...p, nomePonto: nomeDoPonto(p.stopId) })) },
+  };
 }
