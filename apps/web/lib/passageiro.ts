@@ -10,13 +10,11 @@ import {
   eq,
   eventos,
   FAIXA_TODAS,
-  gte,
   gtfsRoutes,
   gtfsShapeStops,
   gtfsShapes,
   inArray,
   lte,
-  posicoesReplay,
   sql,
   tracadoVelocidades,
   trechoTempos,
@@ -24,9 +22,9 @@ import {
 } from "@repo/db";
 import { type Rede, type RegistroGps, carregarRede, montarRede, preverChegada } from "@repo/eta";
 import { avisosAoVivoPublicos, publicaAviso, VIGENCIA_AVISO_AO_VIVO_MS } from "@repo/incidentes";
-import { minutoDoInstante } from "@repo/gps";
 import { type AlertaApi, type ChegadaApi, type ContextoOperacao, type Fonte, GPS_MUDO_S } from "@repo/shared";
 import { prepararEtaSmtr } from "./eta-smtr";
+import { leituraPosicoes } from "./posicoes";
 
 /** How far back the replay is read to rebuild each vehicle's recent track. */
 const JANELA_TRILHA_MS = 10 * 60_000;
@@ -118,27 +116,13 @@ export function redeEta(db: Db, shapeIds?: string[]) {
  * the per-minute replay. The replay already applies the availability rule;
  * each distinct reading becomes one record.
  */
-export async function trilhasRecentes(db: Db, shapeIds: string[] | "todos", T: number) {
+export async function trilhasRecentes(db: Db, shapeIds: string[] | "todos", contexto: ContextoOperacao) {
   if (shapeIds !== "todos" && shapeIds.length === 0) return new Map<string, RegistroGps[]>();
-  const ate = minutoDoInstante(T);
-  const rows = await db
-    .select({
-      instante: posicoesReplay.instante,
-      idVeiculo: posicoesReplay.idVeiculo,
-      servico: posicoesReplay.servico,
-      shapeId: posicoesReplay.shapeId,
-      lat: posicoesReplay.latitude,
-      lon: posicoesReplay.longitude,
-      registradoEm: posicoesReplay.registradoEm,
-    })
-    .from(posicoesReplay)
-    .where(
-      and(
-        gte(posicoesReplay.instante, new Date(ate - JANELA_TRILHA_MS)),
-        lte(posicoesReplay.instante, new Date(ate)),
-        shapeIds === "todos" ? undefined : inArray(posicoesReplay.shapeId, shapeIds),
-      ),
-    );
+  const T = contexto.instante;
+  const rows = (await leituraPosicoes(db).trilhas(contexto, T - JANELA_TRILHA_MS, shapeIds)).map(p => ({
+    instante: p.instante, idVeiculo: p.idVeiculo, servico: p.servico, shapeId: p.shapeId,
+    lat: p.latitude, lon: p.longitude, registradoEm: p.registradoEm,
+  }));
 
   const trilhas = new Map<string, RegistroGps[]>();
   for (const r of rows) {
@@ -187,7 +171,7 @@ export async function chegadasNoPonto(db: Db, stopId: string, shapeIds: string[]
       }];
     }).sort((a, b) => a.minutos - b.minutos);
   }
-  const [r, trilhas, info] = await Promise.all([redeEta(db, shapeIds), trilhasRecentes(db, shapeIds, T), infoTracados(db, shapeIds)]);
+  const [r, trilhas, info] = await Promise.all([redeEta(db, shapeIds), trilhasRecentes(db, shapeIds, contexto), infoTracados(db, shapeIds)]);
   const out: ChegadaApi[] = [];
   for (const [idVeiculo, trilha] of trilhas) {
     const ultimo = trilha.at(-1);

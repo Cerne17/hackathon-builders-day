@@ -74,12 +74,12 @@ test("with no replay loaded yet, the window falls back to the main case", async 
 
 test("the demo context names its source and keeps the January clamp", async () => {
   mock.method(Date, "now", () => agora);
-  assert.deepEqual(await contextoDaConsulta(banco(true)), { fonte: "demonstracao", instante: base, gtfsVersao: null });
+  assert.deepEqual(await contextoDaConsulta(banco(true)), { fonte: "demonstracao", instante: base, gtfsVersao: null, revisao: 1 });
 });
 
 test("live uses current UTC with no replay clamp and never looks ahead", async () => {
   const db = banco(false, base, JANELA_SABADO_A, "ao_vivo");
-  assert.deepEqual(await contextoDaConsulta(db, undefined, agora), { fonte: "ao_vivo", instante: agora, gtfsVersao: null });
+  assert.deepEqual(await contextoDaConsulta(db, undefined, agora), { fonte: "ao_vivo", instante: agora, gtfsVersao: null, revisao: 1 });
   const antes = agora - 5 * 60_000;
   assert.equal((await contextoDaConsulta(db, new Date(antes).toISOString(), agora)).instante, antes);
   assert.equal((await contextoDaConsulta(db, "2027-01-01T00:00:00Z", agora)).instante, agora);
@@ -106,7 +106,7 @@ test("the clock JSON shows live time while live", () => {
 test("switching to live pauses the demo where it was, and coming back resumes there", () => {
   const demo = { fonte: "demonstracao" as const, instanteBase: base, ancoraReal: agora - 10_000, velocidade: 5, pausado: false };
   const aoVivo = trocarFonte(demo, "ao_vivo", JANELA_SABADO_A, agora);
-  assert.deepEqual(aoVivo, { ...demo, fonte: "ao_vivo", instanteBase: base + 50_000, ancoraReal: agora, pausado: true });
+  assert.deepEqual(aoVivo, { ...demo, fonte: "ao_vivo", revisao: 2, instanteBase: base + 50_000, ancoraReal: agora, pausado: true });
   const volta = trocarFonte(aoVivo, "demonstracao", JANELA_SABADO_A, agora + 3_600_000);
   assert.equal(volta.fonte, "demonstracao");
   assert.equal(relogioParaJson(volta, JANELA_SABADO_A, agora + 3_600_000).instante, new Date(base + 50_000).toISOString());

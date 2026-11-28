@@ -1,6 +1,6 @@
 import { type TrajetoDados, planejarTrajeto, rastroNoBanco } from "@repo/agent";
 import { createDb } from "@repo/db";
-import { lugar } from "@repo/shared";
+import { lugar, type ContextoOperacao } from "@repo/shared";
 import { buscarPontosPorNome, chegadasDoPonto, planejarRotas } from "./consultas-passageiro";
 import { contextoDaConsulta } from "./relogio";
 
@@ -12,9 +12,9 @@ type PedidoTrajeto = {
   t?: string;
 };
 
-export async function consultarTrajeto({ t, ...pedido }: PedidoTrajeto) {
+export async function consultarTrajeto({ t, ...pedido }: PedidoTrajeto, capturado?: ContextoOperacao) {
   const db = createDb();
-  const contexto = await contextoDaConsulta(db, t);
+  const contexto = capturado ?? await contextoDaConsulta(db, t);
   const T = contexto.instante;
   const dados: TrajetoDados = {
     instante: () => T,
@@ -30,6 +30,6 @@ export async function consultarTrajeto({ t, ...pedido }: PedidoTrajeto) {
       return r && { ponto: r.ponto, chegadas: r.chegadas };
     },
   };
-  const resultado = await planejarTrajeto({ ...pedido, dados, rastro: rastroNoBanco(db) });
+  const resultado = await planejarTrajeto({ ...pedido, dados, rastro: rastroNoBanco(db, contexto) });
   return { instante: new Date(T).toISOString(), resultado };
 }

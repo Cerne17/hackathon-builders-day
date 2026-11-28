@@ -1,6 +1,6 @@
 import {
   type Db, and, asc, eq, gt, gte, gtfsHeadways, gtfsShapeStops, gtfsStops, inArray, lt,
-  eventos, posicoesAoVivo, smtrDetectorCursores, smtrFeeds, sql,
+  posicoesAoVivo, smtrDetectorCursores, smtrFeeds, sql,
 } from "@repo/db";
 import { criarPolilinha, detectarAoVivo, type ColetaDetectorAoVivo, type Gtfs, type Tracado } from "@repo/detector";
 import type { ContextoOperacao } from "@repo/shared";
@@ -62,12 +62,12 @@ export async function detectarIncidentesSmtr(db: Db, contexto: ContextoOperacao)
     for (const p of linhas) {
       const recebidoEm = p.instante.getTime();
       const leituras = porColeta.get(recebidoEm) ?? [];
+      const confirmado = p.vinculo === "trip_id" || p.vinculo === "linha_sentido";
+      const candidato = p.vinculo === "fora_tracado" ? p.shapeCandidatoId : null;
       leituras.push({
-        // The collected table preserves trusted shape links; refused links
-        // remain unavailable to the detector.
-        vinculo: p.vinculo === "trip_id" || p.vinculo === "linha_sentido" ? "confirmado" : "sem_vinculo",
+        vinculo: confirmado ? "confirmado" : candidato ? "candidato_desvio" : "sem_vinculo",
         posicao: {
-          idVeiculo: p.idVeiculo, servico: p.servico, sentido: p.sentido, shapeId: p.shapeId,
+          idVeiculo: p.idVeiculo, servico: p.servico, sentido: p.sentido, shapeId: confirmado ? p.shapeId : candidato,
           lat: p.latitude, lon: p.longitude, velocidade: p.velocidade,
           registradoEm: p.registradoEm.getTime(), recebidoEm,
         },
@@ -78,22 +78,33 @@ export async function detectarIncidentesSmtr(db: Db, contexto: ContextoOperacao)
     const r = detectarAoVivo({ fonte: modal, gtfsSha256: gtfsVersao, ate: T, processadoAte: cursorAnterior, gtfs },
       [...porColeta].map(([recebidaEm, leituras]) => ({ fonte: modal, gtfsSha256: gtfsVersao, recebidaEm, estado: "atual", leituras })));
     if (r.processadoAte === null || r.processadoAte <= cursorAnterior) continue;
-    const atualizarCursor = db.insert(smtrDetectorCursores)
-      .values({ modal, gtfsVersao, processadoAte: new Date(r.processadoAte) })
-      .onConflictDoUpdate({
-        target: [smtrDetectorCursores.modal, smtrDetectorCursores.gtfsVersao],
-        set: { processadoAte: sql`greatest(${smtrDetectorCursores.processadoAte}, excluded.processado_ate)` },
-      });
     const dados = r.eventos.flatMap((e) => {
       const rotas = new Set(formas.filter((f) => f.linha === e.servico).map((f) => f.routeId));
       const [routeIdSmtr] = rotas;
       if (rotas.size !== 1) return [];
       return [{
-        ...e, idEvento: `smtr-${modal}-${gtfsVersao}-${e.idEvento}`, detectadoEm: new Date(e.detectadoEm),
-        fonte: "ao_vivo" as const, modalSmtr: modal, gtfsVersao, routeIdSmtr,
+        ...e, idEvento: `smtr-${modal}-${gtfsVersao}-${e.idEvento}`, routeIdSmtr,
       }];
     });
-    if (dados.length) await db.batch([db.insert(eventos).values(dados).onConflictDoNothing(), atualizarCursor]);
-    else await atualizarCursor;
+    // Cursor and events commit together, including batches with no events.
+    // A duplicate batch cannot overwrite a newer cursor or republish an event.
+    await db.execute(sql`
+      with avanco as (
+        insert into smtr_detector_cursores (modal, gtfs_versao, processado_ate)
+        values (${modal}, ${gtfsVersao}, ${new Date(r.processadoAte)})
+        on conflict (modal, gtfs_versao) do update set processado_ate = excluded.processado_ate
+        where smtr_detector_cursores.processado_ate < excluded.processado_ate
+        returning 1
+      )
+      insert into eventos (id_evento, detectado_em, tipo, servico, id_veiculo, stop_id, descricao, evidencia,
+        confianca, modelo_detector, fonte, modal_smtr, gtfs_versao, route_id_smtr)
+      select x."idEvento", x."detectadoEm", x.tipo, x.servico, x."idVeiculo", x."stopId", x.descricao,
+        x.evidencia, x.confianca, x."modeloDetector", 'ao_vivo', ${modal}, ${gtfsVersao}, x."routeIdSmtr"
+      from jsonb_to_recordset(${JSON.stringify(dados)}::jsonb) as x("idEvento" text, "detectadoEm" timestamptz,
+        tipo tipo_evento, servico text, "idVeiculo" text, "stopId" text, descricao text, evidencia text, confianca real,
+        "modeloDetector" text, "routeIdSmtr" text)
+      where exists (select 1 from avanco)
+      on conflict (id_evento) do nothing
+    `);
   }
 }

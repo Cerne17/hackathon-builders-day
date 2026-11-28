@@ -2,7 +2,7 @@ import { investigarETriar, rastroNoBanco } from "@repo/agent";
 import { createDb, triagens } from "@repo/db";
 import { coordenar, repositorioNoInstante } from "@repo/incidentes";
 import { repositorioDoBanco } from "@repo/incidentes/db";
-import { contextoDaConsulta } from "@/lib/relogio";
+import { contextoDaConsulta, validarContexto } from "@/lib/relogio";
 import { dadosDoIncidente } from "@/lib/dados-incidentes-smtr";
 import { detectarIncidentesSmtr } from "@/lib/incidentes-smtr";
 import { exigirOperador } from "@/lib/sessao";
@@ -27,12 +27,14 @@ export async function POST(req: Request) {
 
   const db = createDb();
   const contexto = await contextoDaConsulta(db);
+  const conflito = validarContexto(req, contexto);
+  if (conflito) return conflito;
   const { fonte, instante } = contexto;
   if (fonte === "ao_vivo" && !contexto.gtfsVersao) {
     return Response.json({ erro: "Catálogo ao vivo indisponível." }, { status: 409 });
   }
   await detectarIncidentesSmtr(db, contexto);
-  const rastro = rastroNoBanco(db);
+  const rastro = rastroNoBanco(db, contexto);
 
   const resultado = await coordenar({
     repo: repositorioNoInstante(repositorioDoBanco(db, fonte, contexto.gtfsVersao), instante),

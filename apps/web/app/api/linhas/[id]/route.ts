@@ -1,9 +1,11 @@
-import { and, createDb, eq, gtfsRoutes, gtfsShapes, intervaloPlanejado, pontosDoTracado, posicoesReplay } from "@repo/db";
-import { minutoDoInstante, motivoVinculoInvalido } from "@repo/gps";
+import { createDb, eq, gtfsRoutes, gtfsShapes, intervaloPlanejado, pontosDoTracado } from "@repo/db";
+import { motivoVinculoInvalido } from "@repo/gps";
 import { GPS_MUDO_S, consultaChegadas } from "@repo/shared";
 import { z } from "zod";
 import { preverChegada } from "@repo/eta";
+import { prepararEtaSmtr } from "@/lib/eta-smtr";
 import { erroConsulta, horaLocal, redeEta, trilhasRecentes } from "@/lib/passageiro";
+import { leituraPosicoes } from "@/lib/posicoes";
 import { contextoDaConsulta } from "@/lib/relogio";
 
 /** Keeps about one vertex every `passoM` meters: plenty for drawing, far less JSON. */
@@ -46,40 +48,44 @@ export async function GET(req: Request, ctx: RouteContext<"/api/linhas/[id]">) {
     .limit(1);
   if (!shape) return Response.json({ erro: "Linha não encontrada" }, { status: 404 });
 
-  const T = (await contextoDaConsulta(db, q.data.t)).instante;
-  const { dia, minutosDoDia } = horaLocal(T);
-  const [pontos, veiculos, intervalo, rede, trilhas] = await Promise.all([
+  const contexto = await contextoDaConsulta(db, q.data.t);
+  const T = contexto.instante;
+  const faixa = horaLocal(T);
+  const { dia, minutosDoDia } = faixa;
+  const [pontos, veiculos, intervalo, rede] = await Promise.all([
     pontosDoTracado(db, id),
-    db
-      .select({
-        idVeiculo: posicoesReplay.idVeiculo,
-        servico: posicoesReplay.servico,
-        lat: posicoesReplay.latitude,
-        lon: posicoesReplay.longitude,
-        idadeS: posicoesReplay.idadeS,
-      })
-      .from(posicoesReplay)
-      .where(and(eq(posicoesReplay.instante, new Date(minutoDoInstante(T))), eq(posicoesReplay.shapeId, id))),
+    leituraPosicoes(db).frota(contexto, [id]).then(ps => ps.map(p => ({ idVeiculo: p.idVeiculo, servico: p.servico,
+      lat: p.latitude, lon: p.longitude, idadeS: p.idadeS }))),
     intervaloPlanejado(db, { shapeId: id, dia, segundosDoDia: minutosDoDia * 60 }),
     redeEta(db, [id]),
-    trilhasRecentes(db, [id], T),
   ]);
 
   const veiculosDaLinha = veiculos.filter((v) => motivoVinculoInvalido(v, shape) === null);
 
   // A vehicle must belong to the line to appear on the map or contribute its ETA.
   const proximo = new Map<string, number>();
-  for (const { idVeiculo } of veiculosDaLinha) {
-    const trilha = trilhas.get(idVeiculo);
-    if (!trilha) continue;
+  const registrar = (stopId: string, chegada: number) => {
+    if (chegada < (proximo.get(stopId) ?? Infinity)) proximo.set(stopId, chegada);
+  };
+  if (contexto.fonte === "ao_vivo") {
+    const eta = await prepararEtaSmtr(db, contexto, [id], faixa).catch(() => null);
     for (const p of pontos) {
-      const prev = preverChegada(rede, trilha, p.stopId, T);
-      if (prev && prev.chegada < (proximo.get(p.stopId) ?? Infinity)) proximo.set(p.stopId, prev.chegada);
+      for (const prev of eta?.prever(rede, p.stopId, "embarque") ?? []) registrar(p.stopId, prev.chegada);
+    }
+  } else {
+    const trilhas = await trilhasRecentes(db, [id], contexto);
+    for (const { idVeiculo } of veiculosDaLinha) {
+      const trilha = trilhas.get(idVeiculo);
+      if (!trilha) continue;
+      for (const p of pontos) {
+        const prev = preverChegada(rede, trilha, p.stopId, T, { somenteEmbarque: true });
+        if (prev) registrar(p.stopId, prev.chegada);
+      }
     }
   }
 
   return Response.json({
-    instante: new Date(T).toISOString(),
+    fonte: contexto.fonte, instante: new Date(T).toISOString(),
     shapeId: shape.shapeId,
     linha: shape.linha,
     nome: shape.nome,

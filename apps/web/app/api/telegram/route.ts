@@ -1,6 +1,8 @@
-import { createDb, eq, telegramConversas } from "@repo/db";
+import { createDb, eq, relatos, telegramConversas } from "@repo/db";
+import { after } from "next/server";
 import { consultarTrajeto } from "@/lib/assistente-trajeto";
 import { buscarPontosPorNome } from "@/lib/consultas-passageiro";
+import { contextoDaConsulta } from "@/lib/relogio";
 import { type Conversas, receberTelegram } from "@/lib/telegram";
 
 export const maxDuration = 60;
@@ -11,7 +13,9 @@ function conversasNoBanco(): Conversas {
   return {
     async ler(chatId) {
       const [r] = await db.select().from(telegramConversas).where(eq(telegramConversas.chatId, chatId)).limit(1);
-      return r ? { partida: r.partida, nomePartida: r.nomePartida, destino: r.destino, atualizadoEm: r.atualizadoEm.getTime() } : null;
+      return r
+        ? { partida: r.partida, nomePartida: r.nomePartida, destino: r.destino, relatoLinha: r.relatoLinha, atualizadoEm: r.atualizadoEm.getTime() }
+        : null;
     },
     async gravar(chatId, estado) {
       if (!estado) {
@@ -27,9 +31,38 @@ function conversasNoBanco(): Conversas {
   };
 }
 
+/** Bot API call with the bot token; null without it (then the webhook answers synchronously). */
+function api() {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return null;
+  return (metodo: string, corpo: Record<string, unknown>) =>
+    fetch(`https://api.telegram.org/bot${token}/${metodo}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(corpo),
+      signal: AbortSignal.timeout(10_000),
+    });
+}
+
 export function POST(req: Request) {
+  const bot = api();
   return receberTelegram(req, process.env.TELEGRAM_WEBHOOK_SECRET, {
+    ...(bot && {
+      // Reply at once ("typing…") and send the route from after(): a 20 s agent call
+      // inside the webhook made Telegram resend the update and the route came 2–3 times.
+      emSegundoPlano: (tarefa: () => Promise<void>) => after(tarefa),
+      async enviarMensagem(corpo: Record<string, unknown>) {
+        const { method, ...resto } = corpo;
+        await bot(String(method), resto);
+      },
+    }),
     conversas: conversasNoBanco(),
+    // Same table as the app's "Reportar problema": the operator sees it in the queue page.
+    async registrarRelato({ tipo, servico, texto }) {
+      const db = createDb();
+      const { instante } = await contextoDaConsulta(db);
+      await db.insert(relatos).values({ tipo, servico: servico ?? null, texto: texto ?? null, instante: new Date(instante) });
+    },
     consultarTrajeto,
     async buscarOrigem(nome) {
       const [ponto] = await buscarPontosPorNome(createDb(), nome, 1);

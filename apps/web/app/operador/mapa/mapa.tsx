@@ -104,11 +104,14 @@ function agoraSimulado(r: ReturnType<typeof useRelogioSimulado>) {
 }
 
 export function MapaOperador() {
+  const relogio = useRelogioSimulado();
+  return <MapaNoContexto key={relogio?.contextoId ?? "carregando"} relogio={relogio} />;
+}
+function MapaNoContexto({ relogio }: { relogio: ReturnType<typeof useRelogioSimulado> }) {
   const div = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaLibre | null>(null);
   const [pronto, setPronto] = useState(false);
   const [semMapa, setSemMapa] = useState(false);
-  const relogio = useRelogioSimulado();
   /** Selected instant (ms); undefined = follow the shared simulated clock. */
   const [t, setT] = useState<number>();
   const [dados, setDados] = useState<CamadasDoMapa>();
@@ -239,7 +242,7 @@ export function MapaOperador() {
   const carregando = useRef(false);
   const proximo = useRef<string | undefined>(undefined);
   // Following the clock, the server resolves T (ADR 0007); `alvo` only triggers the load.
-  const consulta = t === undefined ? "" : `?t=${new Date(t).toISOString()}`;
+  const consulta = t === undefined || relogio?.fonte === "ao_vivo" ? "" : `?t=${new Date(t).toISOString()}`;
   const alvoAtual = useRef(alvo);
   useEffect(() => {
     alvoAtual.current = alvo;
@@ -304,7 +307,7 @@ export function MapaOperador() {
     const minuto = Math.floor(instante / MINUTO);
     const consecutivo = minutoDesenhado.current !== undefined && minuto - minutoDesenhado.current === 1;
     minutoDesenhado.current = minuto;
-    const animar = consecutivo && seguindo.current;
+    const animar = consecutivo && seguindo.current && relogioAtual.current?.fonte !== "ao_vivo";
     const agora = agoraSimulado(relogioAtual.current) ?? instante;
     const tracado = (shapeId: string | null | undefined) => (shapeId ? tracados.current.get(shapeId) : undefined);
     // The bus's own shape, its previous one, then any line passing by both readings.
@@ -412,10 +415,10 @@ export function MapaOperador() {
       <aside className="flex min-h-0 flex-col gap-5 overflow-y-auto">
         <section className="grid gap-2 rounded-md border border-surface-2 bg-surface p-4">
           <h2 className="text-sm font-bold">
-            Horário do replay{relogio && ` (${descreverJanela(Date.parse(relogio.janela.inicio), Date.parse(relogio.janela.fim))})`}
+            {relogio?.fonte === "ao_vivo" ? "Operação ao vivo · SMTR" : "Horário do replay"}{relogio && relogio.fonte !== "ao_vivo" && ` (${descreverJanela(Date.parse(relogio.janela.inicio), Date.parse(relogio.janela.fim))})`}
           </h2>
           <p className="font-mono text-2xl font-medium">{dados ? hora(dados.instante) : "—"}</p>
-          {inicio !== undefined && fim !== undefined && (
+          {relogio?.fonte !== "ao_vivo" && inicio !== undefined && fim !== undefined && (
             <input
               type="range"
               min={inicio}
@@ -438,6 +441,7 @@ export function MapaOperador() {
 
         <section className="grid gap-2">
           <h2 className="text-sm font-bold">Camadas</h2>
+          {relogio?.fonte === "ao_vivo" && <p className="text-xs text-text-muted">Lentidão e falta de serviço aguardam validação da cobertura ao vivo.</p>}
           {(Object.keys(NOMES) as Camada[]).map((c) => {
             const legenda = LEGENDA[c];
             return (
@@ -449,7 +453,7 @@ export function MapaOperador() {
                 {COR_CAMADA[c] && (
                   <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: `var(--${COR_CAMADA[c]})` }} />
                 )}
-                {NOMES[c]}
+                {c === "veiculos" && relogio?.fonte === "ao_vivo" ? "Ônibus e BRT · SMTR" : NOMES[c]}
                 {dados && c === "lentos" && <span className="text-text-muted">({dados.lentos.length})</span>}
                 {dados && c === "falta" && <span className="text-text-muted">({dados.faltaServico.length})</span>}
                 {dados && c === "incidentes" && <span className="text-text-muted">({dados.incidentes.length})</span>}

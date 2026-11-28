@@ -10,6 +10,7 @@ export type Fonte = (typeof FONTES)[number];
 
 export type ContextoOperacao = {
   fonte: Fonte;
+  revisao: number;
   /** Query instant (epoch ms): the shared clock in the demo, current UTC live. */
   instante: number;
   /** Hash of the GTFS the source is read against, or null while it is not recorded (#130). */
@@ -17,3 +18,6 @@ export type ContextoOperacao = {
 };
 
 export const ehFonte = (x: unknown): x is Fonte => (FONTES as readonly unknown[]).includes(x);
+
+export const chaveContexto = (c: Pick<ContextoOperacao, "fonte" | "gtfsVersao" | "revisao">) =>
+  `${c.fonte}:${c.gtfsVersao ?? "replay"}:${c.revisao}`;

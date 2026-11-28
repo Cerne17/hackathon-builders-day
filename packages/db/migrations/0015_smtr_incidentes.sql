@@ -9,4 +9,5 @@ ALTER TABLE "eventos" ADD COLUMN "modal_smtr" text;--> statement-breakpoint
 ALTER TABLE "eventos" ADD COLUMN "gtfs_versao" text;--> statement-breakpoint
 ALTER TABLE "eventos" ADD COLUMN "route_id_smtr" text;--> statement-breakpoint
 ALTER TABLE "eventos" ADD COLUMN "aviso_retirado_em" timestamp with time zone;--> statement-breakpoint
-ALTER TABLE "eventos" ADD COLUMN "aviso_retirado_por" text;
+ALTER TABLE "eventos" ADD COLUMN "aviso_retirado_por" text;--> statement-breakpoint
+ALTER TABLE "posicoes_ao_vivo" ADD COLUMN "shape_candidato_id" text;

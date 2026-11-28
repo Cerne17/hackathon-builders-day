@@ -64,7 +64,7 @@ export async function planejarRotas(
       }
     }
   } else {
-    const [rede, trilhas] = await Promise.all([redeEta(db, [...shapes]), trilhasRecentes(db, [...shapes], T)]);
+    const [rede, trilhas] = await Promise.all([redeEta(db, [...shapes]), trilhasRecentes(db, [...shapes], contexto)]);
     for (const trilha of trilhas.values()) {
       for (const a of acesso) {
         const p = preverChegada(rede, trilha, a.stopId, T, { somenteEmbarque: true });
@@ -133,6 +133,7 @@ export async function chegadasDoPonto(db: Db, stopId: string, contexto: Contexto
     Promise.all(unicas.map((l) => intervaloPlanejado(db, { shapeId: l.shapeId, dia, segundosDoDia: minutosDoDia * 60 }))),
   ]);
   return {
+    fonte: contexto.fonte,
     ponto,
     linhas: unicas.map((l, i) => ({
       shapeId: l.shapeId,

@@ -22,7 +22,7 @@ export const buscarChegadas = (stopId: string, uso: "embarque" | "desembarque" =
 
 export const buscarLinha = (shapeId: string) => get<RespostaLinha>(`/api/linhas/${encodeURIComponent(shapeId)}`);
 
-export type Relogio = { instante: string; agoraReal: string; velocidade: number; pausado: boolean; janela: { inicio: string; fim: string } };
+export type Relogio = { fonte?: "demonstracao" | "ao_vivo"; gtfsVersao?: string | null; revisao?: number; contextoId?: string; instante: string; agoraReal: string; velocidade: number; pausado: boolean; janela: { inicio: string; fim: string } };
 export const buscarRelogio = () => get<Relogio>("/api/replay/relogio");
 
 /** Stops near a place, nearest first (#58). */

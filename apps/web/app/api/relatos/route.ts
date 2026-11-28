@@ -3,7 +3,7 @@ import { type RespostaRelato, corpoRelato } from "@repo/shared";
 import { z } from "zod";
 import { criarLimite, ipDe } from "@/lib/limite";
 import { erroConsulta } from "@/lib/passageiro";
-import { contextoDaConsulta } from "@/lib/relogio";
+import { contextoDaConsulta, validarContexto } from "@/lib/relogio";
 
 /** At most 5 reports per client every 10 real minutes (#103): reports feed the operator's panel. */
 const limite = criarLimite({ maximo: 5, janelaMs: 10 * 60_000 });
@@ -25,7 +25,10 @@ export async function POST(req: Request) {
   if (!q.success) return erroConsulta(z.treeifyError(q.error));
   const r = q.data;
   const db = createDb();
-  const { instante: T, fonte } = await contextoDaConsulta(db);
+  const contexto = await contextoDaConsulta(db);
+  const conflito = validarContexto(req, contexto);
+  if (conflito) return conflito;
+  const { fonte, instante: T } = contexto;
   const instante = new Date(T);
 
   const [novo] = await db

@@ -1,11 +1,11 @@
-import { dadosDoBanco, dadosMonitorDoBanco } from "@repo/agent";
 import { type Db, and, eq, eventos, lte } from "@repo/db";
 import type { ContextoOperacao } from "@repo/shared";
 import { catalogoSmtr } from "./catalogo-smtr";
+import { dadosOperacao } from "./dados-operacao";
 
 export async function dadosDoIncidente(db: Db, contexto: ContextoOperacao, id: string) {
   const { fonte, gtfsVersao, instante } = contexto;
-  if (fonte === "demonstracao") return { ...dadosDoBanco(db, fonte), ...dadosMonitorDoBanco(db, fonte) };
+  if (fonte === "demonstracao") return dadosOperacao(db, contexto);
   if (!gtfsVersao) return null;
 
   const [e] = await db.select({
@@ -16,5 +16,5 @@ export async function dadosDoIncidente(db: Db, contexto: ContextoOperacao, id: s
   )).limit(1);
   if (!e?.modal || !e.routeId || !(await catalogoSmtr(db, gtfsVersao).catch(() => null))) return null;
   const smtr = { versao: gtfsVersao, modal: e.modal, routeId: e.routeId };
-  return { ...dadosDoBanco(db, fonte, smtr), ...dadosMonitorDoBanco(db, fonte, smtr) };
+  return dadosOperacao(db, contexto, smtr);
 }

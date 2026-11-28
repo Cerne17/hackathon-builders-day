@@ -23,8 +23,8 @@ por vírgula. A fila do operador aciona a detecção e pode triar um incidente
 ao vivo por vez. Um executor externo pode rodar `pnpm --filter web smtr:detectar`
 depois da coleta para registrar eventos sem chamar modelos.
 
-A persistência atual do coletor retém os vínculos validados. Comboios podem
-ser detectados a partir dessas observações. A regra de desvio espera que a
-coleta retenha a identidade do traçado candidato após a recusa geométrica.
+A coleta guarda o traçado candidato separado do vínculo confirmado. Só a
+detecção de desvios usa esse candidato, depois de uma leitura confirmada no
+mesmo traçado. O ETA e o mapa continuam usando apenas vínculos confirmados.
 Avisos começam na aprovação humana e expiram após uma hora. O operador pode
 retirá-los antes pelo painel.

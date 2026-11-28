@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 
 /** What GET/POST /api/replay/relogio return. */
 export type EstadoRelogioJson = {
+  fonte?: "demonstracao" | "ao_vivo";
+  contextoId?: string;
+  revisao?: number;
+  gtfsVersao?: string | null;
   instante: string;
   velocidade: number;
   pausado: boolean;
@@ -12,6 +16,16 @@ export type EstadoRelogioJson = {
 
 /** Fired by the clock controls after every change, so other components follow at once. */
 export const EVENTO_RELOGIO = "relogio:atualizado";
+
+let contextoAtual: string | undefined;
+let revisaoAtual = 0;
+export function registrarContexto(d: EstadoRelogioJson) {
+  if (d.revisao !== undefined && d.revisao < revisaoAtual) return false;
+  revisaoAtual = d.revisao ?? revisaoAtual;
+  contextoAtual = d.contextoId;
+  return true;
+}
+export function headersContexto(): Record<string, string> { return contextoAtual ? { "x-contexto-operacao": contextoAtual } : {}; }
 
 const SINCRONIZAR_MS = 15_000;
 const TIQUE_MS = 250;
@@ -29,6 +43,7 @@ export function useRelogioSimulado() {
     let vivo = true;
     const aplicar = (d: EstadoRelogioJson) => {
       if (!vivo) return;
+      if (!registrarContexto(d)) return;
       const t = Date.now();
       setBase({ ...d, recebidoEm: t });
       setAgora(t);

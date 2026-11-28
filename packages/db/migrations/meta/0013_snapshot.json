@@ -1,5 +1,5 @@
 {
-  "id": "fa0f144c-27ed-4b64-9f42-4f8714af86c9",
+  "id": "af1e2149-87d9-4edb-9e67-8e17c1183c6f",
   "prevId": "1fafd32d-2418-4c24-8f33-9a7f8aec9840",
   "version": "7",
   "dialect": "postgresql",
@@ -705,36 +705,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'demonstracao'"
-        },
-        "modal_smtr": {
-          "name": "modal_smtr",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "gtfs_versao": {
-          "name": "gtfs_versao",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "route_id_smtr": {
-          "name": "route_id_smtr",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "aviso_retirado_em": {
-          "name": "aviso_retirado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "aviso_retirado_por": {
-          "name": "aviso_retirado_por",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -1973,45 +1943,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.smtr_detector_cursores": {
-      "name": "smtr_detector_cursores",
-      "schema": "",
-      "columns": {
-        "modal": {
-          "name": "modal",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "gtfs_versao": {
-          "name": "gtfs_versao",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "processado_ate": {
-          "name": "processado_ate",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "smtr_detector_cursores_modal_gtfs_versao_pk": {
-          "name": "smtr_detector_cursores_modal_gtfs_versao_pk",
-          "columns": [
-            "modal",
-            "gtfs_versao"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.smtr_feeds": {
       "name": "smtr_feeds",
       "schema": "",
@@ -2081,6 +2012,12 @@
         },
         "destino": {
           "name": "destino",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "relato_linha": {
+          "name": "relato_linha",
           "type": "text",
           "primaryKey": false,
           "notNull": false

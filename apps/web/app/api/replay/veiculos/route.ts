@@ -1,5 +1,5 @@
-import { and, asc, createDb, eq, posicoesReplay } from "@repo/db";
-import { minutoDoInstante } from "@repo/gps";
+import { createDb } from "@repo/db";
+import { leituraPosicoes } from "@/lib/posicoes";
 import { contextoDaConsulta, janelaDoReplay } from "@/lib/relogio";
 import { tracadosDosVeiculos, vincular } from "@/lib/vinculo";
 
@@ -27,8 +27,9 @@ export async function GET(req: Request) {
   }
   // Explicit historical requests retain their validation. At the shared
   // clock's start the snapshot is empty until the first GPS minute arrives.
-  const janela = await janelaDoReplay(db);
-  if (historico !== undefined && (historico < janela.inicio + 60_000 || historico > janela.fim)) {
+  const contexto = await contextoDaConsulta(db, tParam || undefined);
+  const janela = contexto.fonte === "demonstracao" ? await janelaDoReplay(db) : null;
+  if (janela && historico !== undefined && (historico < janela.inicio + 60_000 || historico > janela.fim)) {
     return Response.json({
       erro: "Fora da janela do replay",
       janela: {
@@ -37,29 +38,10 @@ export async function GET(req: Request) {
       },
     }, { status: 400 });
   }
-  const t = (await contextoDaConsulta(db, tParam || undefined)).instante;
-
-  const instante = new Date(minutoDoInstante(t));
+  const instante = new Date(contexto.instante);
   const servico = url.searchParams.get("servico");
-  const filtro = servico
-    ? and(eq(posicoesReplay.instante, instante), eq(posicoesReplay.servico, servico))
-    : eq(posicoesReplay.instante, instante);
-
-  const rows = await db
-    .select({
-      idVeiculo: posicoesReplay.idVeiculo,
-      servico: posicoesReplay.servico,
-      sentido: posicoesReplay.sentido,
-      shapeId: posicoesReplay.shapeId,
-      lat: posicoesReplay.latitude,
-      lon: posicoesReplay.longitude,
-      velocidade: posicoesReplay.velocidade,
-      registradoEm: posicoesReplay.registradoEm,
-      idadeS: posicoesReplay.idadeS,
-    })
-    .from(posicoesReplay)
-    .where(filtro)
-    .orderBy(asc(posicoesReplay.idVeiculo));
+  const rows = (await leituraPosicoes(db).frota(contexto)).filter(p => !servico || p.servico === servico)
+    .map(p => ({ ...p, lat: p.latitude, lon: p.longitude }));
 
   const tracados = await tracadosDosVeiculos(db, rows.map((r) => r.shapeId));
   const veiculos = rows.map(({ lat, lon, ...r }) => {
@@ -69,5 +51,5 @@ export async function GET(req: Request) {
   const vinculos = { ok: 0, sem_shape: 0, recusado: 0 };
   for (const v of veiculos) vinculos[v.vinculo]++;
 
-  return Response.json({ instante: instante.toISOString(), total: veiculos.length, vinculos, veiculos });
+  return Response.json({ fonte: contexto.fonte, instante: instante.toISOString(), total: veiculos.length, vinculos, veiculos });
 }

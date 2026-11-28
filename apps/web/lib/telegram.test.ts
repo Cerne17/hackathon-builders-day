@@ -270,3 +270,105 @@ test("/start recomeça a conversa", async () => {
   const corpo = await (await receberTelegram(pedido("Maracanã"), segredo, { ...deps, conversas })).json();
   assert.match(corpo.text, /De onde você vai sair/);
 });
+
+function botao(dados: string) {
+  return new Request("http://localhost/api/telegram", {
+    method: "POST",
+    headers: { "x-telegram-bot-api-secret-token": segredo },
+    body: JSON.stringify({ callback_query: { id: "cb", data: dados, message: { chat: { id: 123, type: "private" } } } }),
+  });
+}
+
+test("a rota traz os botões Nova rota e Reportar problema com a linha", async () => {
+  const corpo = await (await receberTelegram(pedido("Da Praça Tiradentes para o Maracanã"), segredo, deps)).json();
+  const botoes = corpo.reply_markup.inline_keyboard.flat();
+  assert.ok(botoes.some((b: { text: string; callback_data?: string }) => b.text === "Nova rota" && b.callback_data === "n"));
+  assert.ok(botoes.some((b: { text: string; callback_data?: string }) => b.text === "Reportar problema" && b.callback_data === "r|238"));
+});
+
+test("Reportar problema mostra os números de emergência e os tipos; um toque grava o relato da linha", async () => {
+  const menu = await (await receberTelegram(botao("r|238"), segredo, deps)).json();
+  assert.match(menu.text, /190 Polícia · 193 Bombeiros · 192 SAMU/);
+  const tiro = menu.reply_markup.inline_keyboard.flat().find((b: { text: string }) => b.text === "Tiroteio ou violência");
+  assert.equal(tiro.callback_data, "c|tiroteio|238");
+
+  const gravados: unknown[] = [];
+  const ok = await (
+    await receberTelegram(botao(tiro.callback_data), segredo, {
+      ...deps,
+      async registrarRelato(r) {
+        gravados.push(r);
+      },
+    })
+  ).json();
+  assert.deepEqual(gravados, [{ tipo: "tiroteio", servico: "238", texto: undefined }]);
+  assert.match(ok.text, /Relato registrado: Tiroteio ou violência na linha 238/);
+  assert.match(ok.text, /Abaixe-se/);
+});
+
+test("Outro pede a descrição e grava o texto digitado depois, mesmo sem responder", async () => {
+  const conversas = memoria();
+  const gravados: { tipo: string; servico?: string; texto?: string }[] = [];
+  const comRelato = { ...deps, conversas, async registrarRelato(r: { tipo: string; servico?: string; texto?: string }) { gravados.push(r); } };
+  const pergunta = await (await receberTelegram(botao("c|outro|238"), segredo, comRelato)).json();
+  assert.match(pergunta.text, /Conte em poucas palavras/);
+  const ok = await (await receberTelegram(pedido("Motorista não abriu a porta de trás"), segredo, comRelato)).json();
+  assert.deepEqual(gravados, [{ tipo: "outro", servico: "238", texto: "Motorista não abriu a porta de trás" }]);
+  assert.match(ok.text, /Relato registrado: Outro na linha 238/);
+});
+
+test("Nova rota limpa a conversa e pergunta de onde vai sair", async () => {
+  const conversas = memoria();
+  await receberTelegram(localizacao(), segredo, { ...deps, conversas });
+  const nova = await (await receberTelegram(botao("n"), segredo, { ...deps, conversas })).json();
+  assert.match(nova.text, /^Nova rota\.\nDe onde você vai sair/);
+  const depois = await (await receberTelegram(pedido("Maracanã"), segredo, { ...deps, conversas })).json();
+  assert.match(depois.text, /De onde você vai sair/);
+});
+
+function comId(updateId: number, corpo: Record<string, unknown>) {
+  return new Request("http://localhost/api/telegram", {
+    method: "POST",
+    headers: { "x-telegram-bot-api-secret-token": segredo },
+    body: JSON.stringify({ update_id: updateId, ...corpo }),
+  });
+}
+
+test("reenvio do mesmo update pelo Telegram é respondido uma vez só", async () => {
+  let consultas = 0;
+  const contando: Dependencias = { ...deps, consultarTrajeto: async (i) => (consultas++, deps.consultarTrajeto(i)) };
+  const corpo = { message: { chat: { id: 701, type: "private" }, text: "Da Praça Tiradentes para o Maracanã" } };
+  const primeira = await receberTelegram(comId(9001, corpo), segredo, contando);
+  assert.equal((await primeira.json()).method, "sendMessage");
+  const reenvio = await receberTelegram(comId(9001, corpo), segredo, contando);
+  assert.equal(reenvio.status, 200);
+  assert.equal(await reenvio.text(), "");
+  assert.equal(consultas, 1);
+});
+
+test("toque duplo no mesmo botão não repete a rota", async () => {
+  let consultas = 0;
+  const contando: Dependencias = { ...deps, consultarTrajeto: async (i) => (consultas++, deps.consultarTrajeto(i)) };
+  const toque = (id: string) => ({
+    callback_query: { id, data: "p|A|B|10:00", message: { chat: { id: 702, type: "private" } } },
+  });
+  assert.equal((await (await receberTelegram(comId(9101, toque("t1")), segredo, contando)).json()).method, "sendMessage");
+  assert.equal((await receberTelegram(comId(9102, toque("t2")), segredo, contando)).status, 204);
+  assert.equal(consultas, 1);
+});
+
+test("com o token, responde 'digitando' na hora e manda a rota depois", async () => {
+  const enviadas: Record<string, unknown>[] = [];
+  let pendente: (() => Promise<void>) | undefined;
+  const resp = await receberTelegram(
+    comId(9201, { message: { chat: { id: 703, type: "private" }, text: "Da Praça Tiradentes para o Maracanã" } }),
+    segredo,
+    { ...deps, enviarMensagem: async (c) => void enviadas.push(c), emSegundoPlano: (t) => void (pendente = t) },
+  );
+  assert.deepEqual(await resp.json(), { method: "sendChatAction", chat_id: 703, action: "typing" });
+  assert.equal(enviadas.length, 0);
+  await pendente?.();
+  assert.equal(enviadas.length, 1);
+  assert.equal(enviadas[0]?.method, "sendMessage");
+  assert.match(String(enviadas[0]?.text), /Saída de Praça Tiradentes/);
+});

@@ -1,6 +1,6 @@
 import { investigarETriar, rastroNoBanco } from "@repo/agent";
 import { createDb, triagens } from "@repo/db";
-import { contextoDaConsulta } from "@/lib/relogio";
+import { contextoDaConsulta, validarContexto } from "@/lib/relogio";
 import { dadosDoIncidente } from "@/lib/dados-incidentes-smtr";
 import { exigirOperador } from "@/lib/sessao";
 
@@ -21,12 +21,15 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   const db = createDb();
   // Only events of the current source (ADR 0010): a demo event is "not found" live.
-  const dados = await dadosDoIncidente(db, await contextoDaConsulta(db), idEvento);
+  const contexto = await contextoDaConsulta(db);
+  const conflito = validarContexto(req, contexto);
+  if (conflito) return conflito;
+  const dados = await dadosDoIncidente(db, contexto, idEvento);
   if (!dados || !(await dados.buscarEvento(idEvento))) {
     return Response.json({ erro: "Evento não encontrado" }, { status: 404 });
   }
 
-  const r = await investigarETriar({ idEvento, dados, rastro: rastroNoBanco(db) });
+  const r = await investigarETriar({ idEvento, dados, rastro: rastroNoBanco(db, contexto) });
 
   const [salva] = await db
     .insert(triagens)

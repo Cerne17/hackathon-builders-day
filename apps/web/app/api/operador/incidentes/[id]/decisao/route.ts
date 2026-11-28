@@ -1,7 +1,7 @@
 import { agentSteps, and, createDb, decisoes, desc, eq, eventos, incidentes, sql, triagens } from "@repo/db";
 import { headers } from "next/headers";
 import { z } from "zod";
-import { contextoDaConsulta } from "@/lib/relogio";
+import { contextoDaConsulta, validarContexto } from "@/lib/relogio";
 import { exigirPapel } from "@/lib/sessao";
 
 const corpo = z
@@ -35,7 +35,10 @@ export async function POST(req: Request, ctx: RouteContext<"/api/operador/incide
 
   const db = createDb();
   // Decide only within the current source (ADR 0010): a demo incident cannot be approved live.
-  const { fonte, gtfsVersao } = await contextoDaConsulta(db);
+  const contexto = await contextoDaConsulta(db);
+  const conflito = validarContexto(req, contexto);
+  if (conflito) return conflito;
+  const { fonte, gtfsVersao } = contexto;
   if (fonte === "ao_vivo" && !gtfsVersao) return Response.json({ erro: "Catálogo ao vivo indisponível." }, { status: 409 });
   const [triagem] = await db
     .select({ id: triagens.id, runId: triagens.runId, textoSugerido: triagens.textoSugerido, recomendacao: triagens.recomendacao })
@@ -106,7 +109,10 @@ export async function DELETE(req: Request, ctx: RouteContext<"/api/operador/inci
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) return Response.json({ erro: "Incidente inválido." }, { status: 400 });
   const db = createDb();
-  const { fonte, gtfsVersao, instante } = await contextoDaConsulta(db);
+  const contexto = await contextoDaConsulta(db);
+  const conflito = validarContexto(req, contexto);
+  if (conflito) return conflito;
+  const { fonte, gtfsVersao, instante } = contexto;
   if (fonte !== "ao_vivo" || !gtfsVersao) {
     return Response.json({ erro: "A retirada de avisos exige o modo ao vivo." }, { status: 409 });
   }
