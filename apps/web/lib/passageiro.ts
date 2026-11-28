@@ -219,7 +219,8 @@ export async function chegadasNoPonto(db: Db, stopId: string, shapeIds: string[]
  */
 export async function alertasPublicados(
   db: Db,
-  filtro: { stopIds?: string[]; servicos?: string[]; limite?: number } = {},
+  /** `T`: only alerts on events detected by then (availability rule, #83); omit for all. */
+  filtro: { stopIds?: string[]; servicos?: string[]; limite?: number; T?: number } = {},
 ): Promise<AlertaApi[]> {
   const rows = await db
     .selectDistinctOn([decisoes.triagemId], {
@@ -232,6 +233,7 @@ export async function alertasPublicados(
       textoFinal: decisoes.textoFinal,
       textoSugerido: triagens.textoSugerido,
       descricao: eventos.descricao,
+      detectadoEm: eventos.detectadoEm,
       decididoEm: decisoes.decididoEm,
     })
     .from(decisoes)
@@ -244,6 +246,9 @@ export async function alertasPublicados(
   const semFiltro = !stops && !servicos;
   return rows
     .filter(publicaAviso)
+    // The detector stores the whole replay at once: an alert on an event from the
+    // clock's future must wait until the passenger's clock gets there.
+    .filter((r) => filtro.T === undefined || r.detectadoEm.getTime() <= filtro.T)
     .sort((a, b) => b.decididoEm.getTime() - a.decididoEm.getTime())
     .filter((r) => semFiltro || (stops && r.stopId && stops.has(r.stopId)) || (servicos && servicos.has(r.servico)))
     .slice(0, filtro.limite ?? 50)

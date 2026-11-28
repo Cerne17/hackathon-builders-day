@@ -83,7 +83,7 @@ export async function planejarRotas(
         stopIds.add(p.paradas.at(-1)!.stopId);
       }
   const alertas =
-    servicos.size || stopIds.size ? await alertasPublicados(db, { servicos: [...servicos], stopIds: [...stopIds] }) : [];
+    servicos.size || stopIds.size ? await alertasPublicados(db, { servicos: [...servicos], stopIds: [...stopIds], T }) : [];
   return { maisRapida: comPreco(r.maisRapida), menosBaldeacoes: comPreco(r.menosBaldeacoes), alertas };
 }
 

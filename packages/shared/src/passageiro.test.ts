@@ -14,6 +14,11 @@ describe("passenger query schemas", () => {
     expect(consultaRotas.safeParse({ de: "rua x; drop", para: "a" }).success).toBe(false);
   });
 
+  it("accepts the passenger's clock instant on alerts", () => {
+    expect(consultaAlertas.parse({ ponto: "a", t: "2026-01-03T13:15:00.000Z" }).t).toBe("2026-01-03T13:15:00.000Z");
+    expect(consultaAlertas.safeParse({ ponto: "a", t: "ontem" }).success).toBe(false);
+  });
+
   it("requires ponto or linha for alerts", () => {
     expect(consultaAlertas.safeParse({}).success).toBe(false);
     expect(consultaAlertas.parse({ linha: "371" })).toEqual({ linha: ["371"] });

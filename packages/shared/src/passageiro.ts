@@ -47,7 +47,7 @@ const lista = z
   .pipe(z.array(z.string().regex(/^[\w.-]+$/)).min(1).max(50));
 
 export const consultaAlertas = z
-  .object({ ponto: lista.optional(), linha: lista.optional() })
+  .object({ ponto: lista.optional(), linha: lista.optional(), t: instante })
   .refine((q) => q.ponto || q.linha, "informe ponto ou linha");
 
 // ---------------------------------------------------------------------------

@@ -1,12 +1,13 @@
 import { createDb, eq, gtfsRoutes, gtfsShapes, inArray } from "@repo/db";
 import { consultaAlertas } from "@repo/shared";
 import { z } from "zod";
-import { alertasPublicados, erroConsulta } from "@/lib/passageiro";
+import { alertasPublicados, erroConsulta, instanteDaConsulta } from "@/lib/passageiro";
 
 /**
- * GET /api/alertas?ponto=<stop_id,...>&linha=<número ou shape_id,...>
+ * GET /api/alertas?ponto=<stop_id,...>&linha=<número ou shape_id,...>&t=<ISO>
  * Alerts published by the SMTR operator (#26) for stops and/or lines. Lists
  * are comma-separated, so the favorites screen asks once for all of them.
+ * Only alerts on events detected by `t` (default: shared simulated clock), #83.
  */
 export async function GET(req: Request) {
   const q = consultaAlertas.safeParse(Object.fromEntries(new URL(req.url).searchParams));
@@ -23,6 +24,7 @@ export async function GET(req: Request) {
     const porShape = new Map(shapes.map((s) => [s.shapeId, s.linha]));
     servicos = q.data.linha.map((l) => porShape.get(l) ?? l);
   }
-  const alertas = await alertasPublicados(db, { stopIds: q.data.ponto, servicos });
+  const T = await instanteDaConsulta(db, q.data.t);
+  const alertas = await alertasPublicados(db, { stopIds: q.data.ponto, servicos, T });
   return Response.json({ alertas });
 }
