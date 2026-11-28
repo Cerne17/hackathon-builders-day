@@ -63,12 +63,32 @@ export async function temposDoTracado(
       .where(and(eq(tracadoVelocidades.shapeId, shapeId), inArray(tracadoVelocidades.faixaMin, [faixa, FAIXA_TODAS]))),
   ]);
 
-  const porChave = new Map(tempos.map((t) => [`${t.seqDe}|${t.faixaMin}`, t]));
   const vel =
     vels.find((v) => v.faixaMin === faixa && v.n >= MIN_N_FAIXA)?.medianaMps ??
     vels.find((v) => v.faixaMin === FAIXA_TODAS)?.medianaMps;
-  const redeMps = await velocidadeRede(db);
+  return resolverTempos({ paradas, tempos, faixa, velocidadeTracadoMps: vel, velocidadeRedeMps: await velocidadeRede(db) });
+}
 
+type LinhaTempo = Pick<typeof trechoTempos.$inferSelect, "seqDe" | "faixaMin" | "medianaS" | "p10S" | "p90S" | "n">;
+
+/**
+ * Pure fallback resolution, shared by `temposDoTracado` and in-memory callers
+ * (ETA engine). `paradas` must be sorted by seq; `tempos` may hold any slots.
+ */
+export function resolverTempos({
+  paradas,
+  tempos,
+  faixa,
+  velocidadeTracadoMps,
+  velocidadeRedeMps,
+}: {
+  paradas: { seq: number; distM: number }[];
+  tempos: LinhaTempo[];
+  faixa: number;
+  velocidadeTracadoMps: number | undefined;
+  velocidadeRedeMps: number;
+}): TempoTrecho[] {
+  const porChave = new Map(tempos.map((t) => [`${t.seqDe}|${t.faixaMin}`, t]));
   const out: TempoTrecho[] = [];
   for (let i = 0; i < paradas.length - 1; i++) {
     const seqDe = paradas[i].seq;
@@ -78,13 +98,21 @@ export async function temposDoTracado(
     if (naFaixa && naFaixa.n >= MIN_N_FAIXA) out.push({ seqDe, distM, ...pick(naFaixa), fonte: "faixa" });
     else if (todas && todas.n >= MIN_N_TODAS) out.push({ seqDe, distM, ...pick(todas), fonte: "todas" });
     else {
-      const mps = vel ?? redeMps;
+      const mps = velocidadeTracadoMps ?? velocidadeRedeMps;
       const s = distM / mps;
       // Without observations, widen the band: ±40% around the estimate.
-      out.push({ seqDe, distM, medianaS: s, p10S: s * 0.6, p90S: s * 1.4, n: 0, fonte: vel ? "velocidade_tracado" : "velocidade_rede" });
+      out.push({
+        seqDe,
+        distM,
+        medianaS: s,
+        p10S: s * 0.6,
+        p90S: s * 1.4,
+        n: 0,
+        fonte: velocidadeTracadoMps ? "velocidade_tracado" : "velocidade_rede",
+      });
     }
   }
   return out;
 }
 
-const pick = (t: typeof trechoTempos.$inferSelect) => ({ medianaS: t.medianaS, p10S: t.p10S, p90S: t.p90S, n: t.n });
+const pick = (t: LinhaTempo) => ({ medianaS: t.medianaS, p10S: t.p10S, p90S: t.p90S, n: t.n });
