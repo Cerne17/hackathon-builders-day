@@ -1,5 +1,9 @@
 import { type Db, eq, posicoesReplay, relogioSimulado, sql } from "@repo/db";
 import { type EstadoRelogio, type Janela, JANELA_PADRAO, instanteSimulado, limitarNaJanela, relogioPadrao } from "@repo/gps";
+import type { ContextoOperacao, Fonte } from "@repo/shared";
+
+/** The shared operation row: selected source plus the demo clock (ADR 0010). */
+export type EstadoOperacao = EstadoRelogio & { fonte: Fonte };
 
 /** The window is read from the data at most this often per server instance. */
 const JANELA_CACHE_MS = 60_000;
@@ -33,11 +37,12 @@ export function esquecerJanela() {
   janelaEmCache = undefined;
 }
 
-/** Reads the shared simulated clock; falls back to the default when the row is missing. */
-export async function lerRelogio(db: Db, janela: Janela): Promise<EstadoRelogio> {
+/** Reads the shared operation row; falls back to the paused demo clock when it is missing. */
+export async function lerRelogio(db: Db, janela: () => Promise<Janela> | Janela): Promise<EstadoOperacao> {
   const [r] = await db.select().from(relogioSimulado).where(eq(relogioSimulado.id, 1)).limit(1);
-  if (!r) return relogioPadrao(janela);
+  if (!r) return { ...relogioPadrao(await janela()), fonte: "demonstracao" };
   return {
+    fonte: r.fonte ?? "demonstracao",
     instanteBase: r.instanteBase.getTime(),
     ancoraReal: r.ancoraReal.getTime(),
     velocidade: r.velocidade,
@@ -45,8 +50,9 @@ export async function lerRelogio(db: Db, janela: Janela): Promise<EstadoRelogio>
   };
 }
 
-export async function gravarRelogio(db: Db, e: EstadoRelogio) {
+export async function gravarRelogio(db: Db, e: EstadoOperacao) {
   const valores = {
+    fonte: e.fonte,
     instanteBase: new Date(e.instanteBase),
     ancoraReal: new Date(e.ancoraReal),
     velocidade: e.velocidade,
@@ -58,13 +64,26 @@ export async function gravarRelogio(db: Db, e: EstadoRelogio) {
     .onConflictDoUpdate({ target: relogioSimulado.id, set: valores });
 }
 
+/**
+ * Switches the source. Leaving the demo pauses its clock where it was, so coming
+ * back resumes at the same instant instead of having run unseen. Demo data is
+ * never touched: decisions and alerts stay with their own source.
+ */
+export function trocarFonte(e: EstadoOperacao, fonte: Fonte, janela: Janela, agora = Date.now()): EstadoOperacao {
+  if (e.fonte === fonte) return e;
+  if (fonte === "ao_vivo") return { ...e, fonte, instanteBase: instanteSimulado(e, janela, agora), ancoraReal: agora, pausado: true };
+  return { ...e, fonte };
+}
+
 /** JSON shape returned to the screens: they keep ticking locally from `agoraReal`. */
-export function relogioParaJson(e: EstadoRelogio, janela: Janela, agora = Date.now()) {
+export function relogioParaJson(e: EstadoOperacao, janela: Janela, agora = Date.now()) {
+  const aoVivo = e.fonte === "ao_vivo";
   return {
-    instante: new Date(instanteSimulado(e, janela, agora)).toISOString(),
+    fonte: e.fonte,
+    instante: new Date(aoVivo ? agora : instanteSimulado(e, janela, agora)).toISOString(),
     agoraReal: new Date(agora).toISOString(),
-    velocidade: e.velocidade,
-    pausado: e.pausado,
+    velocidade: aoVivo ? 1 : e.velocidade,
+    pausado: aoVivo ? false : e.pausado,
     janela: {
       inicio: new Date(janela.inicio).toISOString(),
       fim: new Date(janela.fim).toISOString(),
@@ -73,16 +92,20 @@ export function relogioParaJson(e: EstadoRelogio, janela: Janela, agora = Date.n
 }
 
 /**
- * Resolve once at the request boundary, then pass T to domain functions.
- * Screens omit t and share the operator clock; validated t is reserved for
- * explicit historical queries and reproducible tests (no clock read for t).
+ * Resolve once at the request boundary, then pass the context to the domain
+ * (ADR 0010). Screens omit t and share the operator's source and clock.
+ * Demo: the shared clock, clamped to the replay window; validated t is for
+ * explicit historical queries and reproducible tests. Live: current UTC, no
+ * January clamp; t may look back but never ahead of now. A live source that
+ * fails stays live and empty: it never falls back to the replay.
  */
-export async function instanteDaConsulta(db: Db, t?: string): Promise<number> {
-  const janela = await janelaDoReplay(db);
-  if (t !== undefined) {
-    const instante = Date.parse(t);
-    if (!Number.isFinite(instante)) throw new Error("Instante de consulta inválido");
-    return limitarNaJanela(janela, instante);
-  }
-  return instanteSimulado(await lerRelogio(db, janela), janela);
+export async function contextoDaConsulta(db: Db, t?: string, agora = Date.now()): Promise<ContextoOperacao> {
+  const pedido = t === undefined ? undefined : Date.parse(t);
+  if (pedido !== undefined && !Number.isFinite(pedido)) throw new Error("Instante de consulta inválido");
+  const janela = () => janelaDoReplay(db, agora);
+  const e = await lerRelogio(db, janela);
+  if (e.fonte === "ao_vivo") return { fonte: "ao_vivo", instante: Math.min(pedido ?? agora, agora), gtfsVersao: process.env.SMTR_GTFS_VERSION ?? null };
+  const j = await janela();
+  const instante = pedido !== undefined ? limitarNaJanela(j, pedido) : instanteSimulado(e, j, agora);
+  return { fonte: "demonstracao", instante, gtfsVersao: null };
 }

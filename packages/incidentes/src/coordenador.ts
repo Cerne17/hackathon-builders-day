@@ -3,7 +3,7 @@ import { prioridade, tipoMaisGrave } from "./prioridade";
 import type { EventoAgrupavel, Incidente } from "./tipos";
 
 /**
- * Storage the coordinator needs. Production uses `repositorioDoBanco(db)`
+ * Storage the coordinator needs. Production uses `repositorioDoBanco(db, fonte)`
  * from `@repo/incidentes/db`; tests use an in-memory one.
  */
 export interface RepositorioIncidentes {

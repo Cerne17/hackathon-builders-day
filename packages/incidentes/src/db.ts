@@ -1,5 +1,7 @@
 import {
   type Db,
+  type FonteDados as Fonte,
+  and,
   asc,
   decisoes,
   desc,
@@ -34,20 +36,23 @@ const colunasIncidente = {
   status: incidentes.status,
 };
 
-/** Production storage for `coordenar` (Neon via Drizzle). */
-export function repositorioDoBanco(db: Db): RepositorioIncidentes {
+/**
+ * Production storage for `coordenar` (Neon via Drizzle), restricted to one
+ * data source (ADR 0010): demo events never join a live incident.
+ */
+export function repositorioDoBanco(db: Db, fonte: Fonte): RepositorioIncidentes {
   return {
     eventosSemIncidente: () =>
       db
         .select(colunasEvento)
         .from(eventos)
-        .where(sql`${eventos.idIncidente} is null`)
+        .where(and(eq(eventos.fonte, fonte), sql`${eventos.idIncidente} is null`))
         .orderBy(asc(eventos.detectadoEm)),
     incidentesAtivos: (): Promise<Incidente[]> =>
       db
         .select(colunasIncidente)
         .from(incidentes)
-        .where(inArray(incidentes.status, ["aberto", "triado"])),
+        .where(and(eq(incidentes.fonte, fonte), inArray(incidentes.status, ["aberto", "triado"]))),
     async eventosDosIncidentes(ids) {
       if (!ids.length) return [];
       const rows = await db
@@ -57,7 +62,7 @@ export function repositorioDoBanco(db: Db): RepositorioIncidentes {
       return rows.map((r) => ({ ...r, idIncidente: r.idIncidente! }));
     },
     async criarIncidente(dados) {
-      const [r] = await db.insert(incidentes).values(dados).returning({ id: incidentes.id });
+      const [r] = await db.insert(incidentes).values({ ...dados, fonte }).returning({ id: incidentes.id });
       return r.id;
     },
     async atualizarIncidente(id, dados) {
@@ -82,11 +87,12 @@ export type IncidenteDaFila = typeof incidentes.$inferSelect & {
  * the rest, each group by priority (highest first), with their events and
  * latest triage attached.
  */
-export async function filaDeIncidentes(db: Db, limite = 100): Promise<IncidenteDaFila[]> {
+export async function filaDeIncidentes(db: Db, fonte: Fonte, limite = 100): Promise<IncidenteDaFila[]> {
   const ativo = sql<number>`case when ${incidentes.status} in ('aberto', 'triado') then 0 else 1 end`;
   const incs = await db
     .select()
     .from(incidentes)
+    .where(eq(incidentes.fonte, fonte))
     .orderBy(ativo, desc(incidentes.prioridade), desc(incidentes.janelaFim))
     .limit(limite);
   if (!incs.length) return [];

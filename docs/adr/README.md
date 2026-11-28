@@ -13,7 +13,10 @@ propor mudança estrutural; mudar uma decisão = novo ADR que substitui o antigo
 | [0005](0005-desenvolvimento-agentico.md) | Práticas para desenvolvimento com agentes | Aceita |
 | [0006](0006-escopo-da-poc.md) | Escopo da POC e evolução da solução (usuários A e B) | Aceita |
 | [0007](0007-relogio-compartilhado.md) | Um relógio compartilhado para a demonstração | Aceita |
-| [0009](0009-telegram.md) | Telegram como canal da demo de trajetos | Aceita |
 | [0008](0008-qualquer-dia-e-horario.md) | Qualquer dia da semana e qualquer horário | Aceita |
+| [0009](0009-telegram.md) | Telegram como canal da demo de trajetos | Aceita |
+| [0010](0010-contexto-de-operacao.md) | Contexto de operação: fonte e instante resolvidos juntos | Aceita |
+
+| [0011](0011-coleta-smtr.md) | Coleta persistente e compartilhada da SMTR | Proposta |
 
 Modelo para um ADR novo: copie qualquer um e troque o número.

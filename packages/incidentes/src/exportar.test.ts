@@ -30,6 +30,7 @@ const evs: Evento[] = [
     confianca: 0.55,
     modeloDetector: "distancia-ao-shape-v2",
     idIncidente: null,
+  fonte: "demonstracao",
   },
   {
     idEvento: "ev-0001",
@@ -43,6 +44,7 @@ const evs: Evento[] = [
     confianca: 0.72,
     modeloDetector: "regra-intervalo-v1",
     idIncidente: null,
+  fonte: "demonstracao",
   },
   {
     idEvento: "ev-0002",
@@ -56,6 +58,7 @@ const evs: Evento[] = [
     confianca: 0.81,
     modeloDetector: "regra-intervalo-v1",
     idIncidente: null,
+  fonte: "demonstracao",
   },
 ];
 

@@ -40,6 +40,7 @@ packages/
   eta/        # Arrival forecast engine, level 1 (see packages/eta/README.md)
   incidentes/ # Incident coordinator (code, ADR 0006) + delivery CSV export
   routing/    # Transfer routing: bounded Bellman-Ford over the GTFS (ADR 0007)
+  smtr/       # Persistent SMTR collection, bounded HTTP and quality (#130)
   gps/        # GPS cleaning, replay snapshots, simulated clock, GTFS-Realtime adapter
   detector/   # Rule-based event detector (level 2) over the replay
   shared/     # Shared types, schemas, utils used by web + api
@@ -52,9 +53,10 @@ docs/
 
 Rules:
 - `apps/*` never import from other `apps/*`. Share code through `packages/*`.
-- Replay time is shared by operator and passenger. Resolve it once per request with
-  `apps/web/lib/relogio.ts::instanteDaConsulta`; pass the resulting T to domain functions.
-  Passenger clients never generate their own `t`. See ADR 0007.
+- Source and time are shared by operator and passenger. Resolve them once per request with
+  `apps/web/lib/relogio.ts::contextoDaConsulta` and pass the context (source + T) to domain
+  functions. Reads and writes of events, incidents, reports and alerts filter by its `fonte`.
+  Passenger clients never generate their own `t`. See ADR 0007 and ADR 0010.
 - Environment variables live in Vercel. Commit only `.env.example`, never `.env*` with real values.
 - Never commit the dataset. Large computation runs in code; the agent reads results through tools (ADR 0004).
 

@@ -82,7 +82,7 @@ test("responde com etapas, prazo, avisos e sugestão do trajeto consultado", asy
   assert.match(resposta.text, /estimada pelo intervalo da linha/);
 });
 
-test("pede esclarecimento e reaplica origem e prazo na escolha", async () => {
+test("pede esclarecimento com botões e reaplica origem e prazo no toque", async () => {
   const ambigua = await receberTelegram(pedido("Da Praça Tiradentes para o Maracanã até 10:10"), segredo, {
     ...deps,
     async consultarTrajeto(input) {
@@ -90,11 +90,23 @@ test("pede esclarecimento e reaplica origem e prazo na escolha", async () => {
       return { instante, resultado: { ...resultado, rota: null, opcoes: [{ ...pontoB, usar: "B", nomes: ["Maracanã"] }] } };
     },
   });
-  const { text } = await ambigua.json();
-  const comando = text.split("\n").find((linha: string) => linha.startsWith("/ponto"));
-  assert.equal(comando, "/ponto B A 10:10");
-  const escolha = await receberTelegram(pedido(comando), segredo, {
+  const corpo = await ambigua.json();
+  assert.match(corpo.text, /Toque no destino/);
+  const botao = corpo.reply_markup.inline_keyboard[0][0];
+  assert.equal(botao.text, "Maracanã");
+  assert.equal(botao.callback_data, "p|B|A|10:10");
+
+  const confirmados: string[] = [];
+  const toque = new Request("http://localhost/api/telegram", {
+    method: "POST",
+    headers: { "x-telegram-bot-api-secret-token": segredo },
+    body: JSON.stringify({ callback_query: { id: "cb1", data: botao.callback_data, message: { chat: { id: 123, type: "private" } } } }),
+  });
+  const escolha = await receberTelegram(toque, segredo, {
     ...deps,
+    async confirmarBotao(id) {
+      confirmados.push(id);
+    },
     async consultarTrajeto(input) {
       assert.equal(input.destino, "B");
       assert.equal(input.origem, "A");
@@ -102,5 +114,26 @@ test("pede esclarecimento e reaplica origem e prazo na escolha", async () => {
       return deps.consultarTrajeto(input);
     },
   });
-  assert.match((await escolha.json()).text, /Rota recomendada até Maracanã/);
+  const resposta = await escolha.json();
+  assert.equal(resposta.chat_id, 123);
+  assert.match(resposta.text, /Rota recomendada até Maracanã/);
+  assert.equal(resposta.reply_markup.inline_keyboard[0][0].text, "Abrir no app");
+  assert.deepEqual(confirmados, ["cb1"]);
+});
+
+test("mostra atalhos de exemplo no /start", async () => {
+  const inicio = await receberTelegram(pedido("/start"), segredo, deps);
+  const corpo = await inicio.json();
+  assert.ok(corpo.reply_markup.keyboard.flat().some((b: { text: string }) => b.text === "Quero ir ao Maracanã"));
+});
+
+test("o comando /ponto digitado continua funcionando", async () => {
+  const resp = await receberTelegram(pedido("/ponto B A"), segredo, {
+    ...deps,
+    async consultarTrajeto(input) {
+      assert.equal(input.destino, "B");
+      return deps.consultarTrajeto(input);
+    },
+  });
+  assert.match((await resp.json()).text, /Rota recomendada/);
 });

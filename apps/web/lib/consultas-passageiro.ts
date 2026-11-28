@@ -6,7 +6,7 @@ import { type Db, eq, gtfsStops, intervaloPlanejado, linhasDoPonto } from "@repo
 import { preverChegada } from "@repo/eta";
 import { type Coordenada, type GrafoPronto, type Perna, type PrecoRota, precoDaRota, rotear } from "@repo/routing";
 import { carregarGrafo } from "@repo/routing/carregar";
-import type { AlertaApi, ChegadaApi, RotaApi, consultaRotas } from "@repo/shared";
+import type { AlertaApi, ChegadaApi, Fonte, RotaApi, consultaRotas } from "@repo/shared";
 import type { z } from "zod";
 import { alertasPublicados, chegadasNoPonto, horaLocal, redeEta, trilhasRecentes } from "./passageiro";
 
@@ -36,7 +36,7 @@ export type ResultadoRotas = {
  */
 export async function planejarRotas(
   db: Db,
-  { de, para, T, k }: { de: Lugar; para: Lugar; T: number; k?: number },
+  { de, para, T, fonte, k }: { de: Lugar; para: Lugar; T: number; fonte: Fonte; k?: number },
 ): Promise<ResultadoRotas | null> {
   const g = await carregarGrafo(db, horaLocal(T));
   const origem = coordenada(g, de);
@@ -83,7 +83,7 @@ export async function planejarRotas(
         stopIds.add(p.paradas.at(-1)!.stopId);
       }
   const alertas =
-    servicos.size || stopIds.size ? await alertasPublicados(db, { servicos: [...servicos], stopIds: [...stopIds], T }) : [];
+    servicos.size || stopIds.size ? await alertasPublicados(db, { fonte, servicos: [...servicos], stopIds: [...stopIds], T }) : [];
   return { maisRapida: comPreco(r.maisRapida), menosBaldeacoes: comPreco(r.menosBaldeacoes), alertas };
 }
 

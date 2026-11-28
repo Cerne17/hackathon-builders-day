@@ -2,9 +2,10 @@
  * Server-side data for the operator panel (#24): the prioritized queue, the
  * agent steps behind each triage and the AI × human agreement.
  */
-import { type Db, agentRuns, agentSteps, and, asc, decisoes, desc, eq, inArray, sql, triagens } from "@repo/db";
+import { type Db, agentRuns, agentSteps, and, asc, decisoes, desc, eq, eventos, inArray, sql, triagens } from "@repo/db";
 import { concordancia, filaNoInstante } from "@repo/incidentes";
 import { type IncidenteDaFila, filaDeIncidentes } from "@repo/incidentes/db";
+import type { ContextoOperacao } from "@repo/shared";
 
 export type Passo = { runId: string; stepIndex: number; kind: string; toolName: string | null; resumo: string };
 
@@ -36,12 +37,13 @@ function resumir(payload: unknown): string {
 }
 
 /**
- * The operator panel at simulated instant T: only incidents and events
- * detected up to T (availability rule, #56), highest priority first.
+ * The operator panel in a context: only incidents and events of its source
+ * detected up to its instant (availability rule, #56; ADR 0010), highest
+ * priority first.
  */
-export async function painelDoOperador(db: Db, T: number) {
+export async function painelDoOperador(db: Db, { fonte, instante: T }: ContextoOperacao) {
   // The whole replay's incidents fit in one query; the clock filter is in code.
-  const fila = filaNoInstante(await filaDeIncidentes(db, 500), T).slice(0, 60);
+  const fila = filaNoInstante(await filaDeIncidentes(db, fonte, 500), T).slice(0, 60);
 
   // Monitor runs: the one linked to the triage, or, for an incident not triaged
   // yet, the latest Monitor run on any of its events (it may have failed).
@@ -104,6 +106,8 @@ export async function painelDoOperador(db: Db, T: number) {
       })
       .from(decisoes)
       .innerJoin(triagens, eq(decisoes.triagemId, triagens.id))
+      .innerJoin(eventos, eq(triagens.idEvento, eventos.idEvento))
+      .where(eq(eventos.fonte, fonte))
       .orderBy(decisoes.triagemId, desc(decisoes.decididoEm)),
   ]);
 
