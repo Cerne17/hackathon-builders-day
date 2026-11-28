@@ -7,11 +7,13 @@
  * to the CSV the judges expect.
  */
 import {
+  doublePrecision,
   index,
   integer,
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   real,
   text,
   timestamp,
@@ -114,4 +116,93 @@ export const agentSteps = pgTable(
     createdAt: instant("created_at").notNull().defaultNow(),
   },
   (t) => [index("agent_steps_run_idx").on(t.runId, t.stepIndex)],
+);
+
+// ---------------------------------------------------------------------------
+// GTFS (planned network), loaded by `pnpm gtfs:load` from the event's
+// gtfs_schedule.zip. One representative trip per shape: trips that share a
+// shape share the stop sequence, so this keeps ~54k rows instead of ~1M.
+// ---------------------------------------------------------------------------
+
+export const tipoDia = pgEnum("tipo_dia", ["util", "sabado", "domingo"]);
+
+export const gtfsStops = pgTable(
+  "gtfs_stops",
+  {
+    stopId: text("stop_id").primaryKey(),
+    stopCode: text("stop_code"),
+    stopName: text("stop_name").notNull(),
+    lat: doublePrecision("lat").notNull(),
+    lon: doublePrecision("lon").notNull(),
+    /** 0 = stop or platform, 1 = station (parent of platforms). */
+    locationType: integer("location_type").notNull().default(0),
+    parentStation: text("parent_station"),
+  },
+  (t) => [index("gtfs_stops_lat_lon_idx").on(t.lat, t.lon)],
+);
+
+export const gtfsRoutes = pgTable("gtfs_routes", {
+  routeId: text("route_id").primaryKey(),
+  agencyId: text("agency_id"),
+  /** The line number passengers see, e.g. "371" or "SP759". Always text. */
+  shortName: text("short_name").notNull(),
+  longName: text("long_name"),
+  routeType: integer("route_type").notNull(),
+  color: text("color"),
+  textColor: text("text_color"),
+});
+
+export const gtfsShapes = pgTable(
+  "gtfs_shapes",
+  {
+    shapeId: text("shape_id").primaryKey(),
+    routeId: text("route_id")
+      .notNull()
+      .references(() => gtfsRoutes.routeId),
+    directionId: integer("direction_id"),
+    headsign: text("headsign"),
+    /** Trip whose stop_times gave the stop sequence and offsets. */
+    tripId: text("trip_id").notNull(),
+    comprimentoM: real("comprimento_m").notNull(),
+    /** Full-resolution polyline: [lon, lat, distance along shape in m]. */
+    pontos: jsonb("pontos").$type<[number, number, number][]>().notNull(),
+  },
+  (t) => [index("gtfs_shapes_route_idx").on(t.routeId)],
+);
+
+export const gtfsShapeStops = pgTable(
+  "gtfs_shape_stops",
+  {
+    shapeId: text("shape_id")
+      .notNull()
+      .references(() => gtfsShapes.shapeId, { onDelete: "cascade" }),
+    /** 0-based position in the shape's stop sequence. */
+    seq: integer("seq").notNull(),
+    stopId: text("stop_id")
+      .notNull()
+      .references(() => gtfsStops.stopId),
+    /** Distance along the shape, in meters (GTFS shape_dist_traveled). */
+    distM: real("dist_m").notNull(),
+    /** Planned seconds from the first stop (stop_times are relative for frequency trips). */
+    offsetS: integer("offset_s").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.shapeId, t.seq] }),
+    index("gtfs_shape_stops_stop_idx").on(t.stopId),
+  ],
+);
+
+export const gtfsHeadways = pgTable(
+  "gtfs_headways",
+  {
+    shapeId: text("shape_id")
+      .notNull()
+      .references(() => gtfsShapes.shapeId, { onDelete: "cascade" }),
+    dia: tipoDia("dia").notNull(),
+    /** Seconds since midnight; may exceed 86400 (GTFS allows 29:00:00). */
+    inicioS: integer("inicio_s").notNull(),
+    fimS: integer("fim_s").notNull(),
+    headwayS: integer("headway_s").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.shapeId, t.dia, t.inicioS] })],
 );
