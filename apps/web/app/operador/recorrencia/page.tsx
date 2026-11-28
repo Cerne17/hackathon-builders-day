@@ -1,6 +1,6 @@
 import { createDb } from "@repo/db";
 import { headers } from "next/headers";
-import Link from "next/link";
+import { NavOperador } from "@/components/nav-operador";
 import { forbidden, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -25,20 +25,40 @@ async function Relatorio() {
     forbidden();
   }
   const r = await relatorioDeRecorrencia(createDb());
-  if (!r.dias.length)
+  if (!r.dias.length) {
+    // For the team, not the operator: the table is filled offline by
+    // `pnpm recorrencia:carregar` (needs the event dataset, ADR 0004).
+    console.warn("recorrencia: recorrencia_eventos vazia; rode pnpm recorrencia:carregar");
     return (
-      <p className="rounded-md border border-surface-2 bg-surface p-4 text-sm">
-        Relatório ainda não carregado. Rode <code className="font-mono">pnpm recorrencia:carregar</code> com o dataset do evento
-        (<code className="font-mono">pnpm data:fetch</code>).
-      </p>
+      <section className="grid gap-2 rounded-md border border-surface-2 bg-surface p-6">
+        <h2 className="text-lg font-extrabold">Relatório indisponível no momento</h2>
+        <p className="text-sm text-text-muted">
+          O relatório compara os sábados do histórico e ainda não foi gerado para este ambiente. Os incidentes e o mapa
+          funcionam normalmente. Se precisar dele agora, avise a equipe técnica.
+        </p>
+      </section>
     );
+  }
   const comSugestao = r.recorrencias.filter((x) => x.sugestao);
   return (
     <>
-      <p className="text-sm text-text-muted">
-        {r.eventos} eventos do detector em {r.dias.length} sábados ({r.dias.map(data).join(", ")}), janela de 10h às 11h30.
-        Mesmo tipo de evento, na mesma linha e ponto, em dois sábados ou mais. Código determinístico, sem agente.
-      </p>
+      <dl className="flex flex-wrap gap-x-10 gap-y-3 text-sm">
+        <div>
+          <dt className="text-text-muted">Sábados analisados</dt>
+          <dd className="font-mono text-xl font-medium">{r.dias.length}</dd>
+          <dd className="text-xs text-text-muted">{r.dias.map(data).join(", ")} · 10h às 11h30</dd>
+        </div>
+        <div>
+          <dt className="text-text-muted">Problemas que se repetem</dt>
+          <dd className="font-mono text-xl font-medium">{r.recorrencias.length}</dd>
+          <dd className="text-xs text-text-muted">mesmo tipo, linha e ponto em 2 sábados ou mais</dd>
+        </div>
+        <div>
+          <dt className="text-text-muted">Eventos detectados</dt>
+          <dd className="font-mono text-xl font-medium">{r.eventos.toLocaleString("pt-BR")}</dd>
+          <dd className="text-xs text-text-muted">calculado por regras fixas, sem IA</dd>
+        </div>
+      </dl>
 
       <section className="grid gap-3">
         <h2 className="text-xl font-extrabold">Pedidos para o superior ({comSugestao.length})</h2>
@@ -97,13 +117,15 @@ async function Relatorio() {
 
 export default function Pagina() {
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-8 py-8">
-      <header className="grid gap-1">
-        <Link href="/operador" className="w-fit text-sm font-semibold text-verde underline">
-          Fila de incidentes
-        </Link>
-        <p className="kicker text-sm text-verde">SMTR / CCO</p>
-        <h1 className="text-3xl font-extrabold">Relatório de recorrência</h1>
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 py-4">
+      <header className="grid gap-4 border-b border-surface-2 pb-4">
+        <NavOperador atual="recorrencia" />
+        <div className="grid gap-1">
+          <h1 className="text-2xl font-extrabold">Problemas que se repetem</h1>
+          <p className="text-sm text-text-muted">
+            O que aconteceu na mesma linha e no mesmo ponto em vários sábados, para pedir reforço de frota ou ajuste de intervalo.
+          </p>
+        </div>
       </header>
       <Suspense fallback={<p>Carregando relatório…</p>}>
         <Relatorio />
