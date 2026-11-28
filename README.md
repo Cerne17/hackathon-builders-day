@@ -176,7 +176,7 @@ com um relógio simulado. Assim o resultado é reproduzível e nada vem do futur
 
 **1. Como passageiro (celular ou janela estreita)**
 
-1. Abra a [tela do passageiro](https://1565.cerne.pro/passageiro) e mantenha **Central do Brasil** como origem.
+1. Abra a [tela do passageiro](https://1565.cerne.pro/passageiro). A origem é a sua localização quando você está no Rio; fora do Rio, ou sem GPS, a partida é a **Central do Brasil**.
 2. Toque em **Maracanã**. A tela de opções mostra a linha sugerida, o tempo previsto e o horário de chegada.
 3. Abra a opção **Mais rápida** para ver no mapa o ponto de embarque. O horário simulado aparece no topo.
 
@@ -189,8 +189,13 @@ com um relógio simulado. Assim o resultado é reproduzível e nada vem do futur
    seguida o Agente de Triagem dá confiança, recomendação e texto sugerido. Cada
    passo aparece no rastro.
 4. Decida: aceite, ajuste o texto ou rejeite.
-5. Se aceitou, volte à visão do passageiro no ponto ou na linha afetada: o aviso
-   aprovado aparece lá.
+5. Se aceitou ou ajustou, clique em **Ver o aviso como passageiro** no cartão. A
+   tela do passageiro abre no ponto afetado, no mesmo horário simulado do
+   operador, com o aviso aprovado.
+
+> O passageiro tem um relógio próprio que começa às 10:15, para cada teste ver os
+> ônibus andando. Um aviso só aparece depois do horário em que o problema foi
+> detectado. Por isso o link acima usa `?relogio=compartilhado`, o relógio do operador.
 
 **Onde conferir o resultado:** o rastro de cada agente fica no próprio cartão do
 incidente. As decisões ficam na tabela `decisoes` e no `decisoes.csv`.
