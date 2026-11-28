@@ -1,8 +1,8 @@
 import { headers } from "next/headers";
-import Link from "next/link";
 import { forbidden, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { NavOperador } from "@/components/nav-operador";
 import { RelogioOperador } from "@/components/relogio-operador";
 import { exigirPapel } from "@/lib/sessao";
 import { MapaOperador } from "./mapa";
@@ -20,17 +20,9 @@ async function Conteudo() {
 export default function Pagina() {
   return (
     <main className="flex h-dvh w-full flex-col gap-4 px-6 py-4">
-      <header className="flex items-end justify-between gap-6">
-        <div className="grid gap-1">
-          <p className="kicker text-sm text-verde">SMTR / CCO</p>
-          <h1 className="text-2xl font-extrabold">Mapa da operação</h1>
-        </div>
-        <RelogioOperador />
-        <nav className="flex gap-4 text-sm font-semibold">
-          <Link href="/operador" className="text-verde underline">
-            Fila de incidentes
-          </Link>
-        </nav>
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-surface-2 pb-3">
+        <NavOperador atual="mapa" />
+        <RelogioOperador compacto />
       </header>
       <Suspense fallback={<p>Carregando mapa…</p>}>
         <Conteudo />
