@@ -27,6 +27,7 @@ export {
   linhasDecisoes,
 } from "./exportar";
 export { type Concordancia, concordancia, publicaAviso } from "./concordancia";
+export { type AvisoAoVivo, avisosAoVivoPublicos } from "./avisos-ao-vivo";
 export { filaNoInstante, repositorioNoInstante } from "./instante";
 export {
   FRACAO_CRONICA,
