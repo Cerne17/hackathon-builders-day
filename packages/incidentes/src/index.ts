@@ -39,6 +39,7 @@ export {
   type Recorrencia,
   horaDaFaixa,
   panoramaDeRecorrencia,
+  quandoSeRepete,
   recorrencias,
 } from "./recorrencia";
 export { type AgenteDeLinha, type EstadoAgente, type IncidenteDeLinha, agentesPorLinha, estadoDoAgente } from "./agentes-ativos";

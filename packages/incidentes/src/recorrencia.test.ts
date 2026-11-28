@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type IncidenteDeLinha, agentesPorLinha, estadoDoAgente, horaDaFaixa, panoramaDeRecorrencia, recorrencias } from "./index";
+import { type IncidenteDeLinha, agentesPorLinha, estadoDoAgente, horaDaFaixa, panoramaDeRecorrencia, quandoSeRepete, recorrencias } from "./index";
 
 const DIAS = ["2026-11-07", "2026-11-14", "2026-11-21", "2026-11-28"];
 
@@ -131,5 +131,13 @@ describe("agentes por linha", () => {
       { servico: "371", estado: "investigando", incidentes: 2, prioridade: 3 },
       { servico: "383", estado: "aguardando_investigacao", incidentes: 1, prioridade: 1 },
     ]);
+  });
+});
+
+describe("quandoSeRepete", () => {
+  it("names the weekday when every day compared is the same one, else stays generic", () => {
+    expect(quandoSeRepete(["2026-01-03", "2026-01-10"])).toBe("aos sábados");
+    expect(quandoSeRepete(["2026-03-10", "2026-03-17"])).toBe("às terças");
+    expect(quandoSeRepete(["2026-03-10", "2026-03-11"])).toBe("nos dias analisados");
   });
 });

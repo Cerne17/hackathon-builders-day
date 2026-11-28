@@ -47,7 +47,7 @@ describe("regra buraco", () => {
     const r = regraBuraco(passagem("A", 3, T0), passagem("B", 3, T0 + 31 * MIN), ref, ctx)!;
     expect(r.tipo).toBe("buraco");
     expect(r.stopId).toBe("P3");
-    expect(r.descricao).toBe("Intervalo de 31 min no ponto Ponto 3, sentido Leste. Planejado: 10 min; mediana de sábados anteriores: 9 min.");
+    expect(r.descricao).toBe("Intervalo de 31 min no ponto Ponto 3, sentido Leste. Planejado: 10 min; mediana de dias anteriores: 9 min.");
     expect(r.evidencia).toContain("A às 13:00:00Z");
     expect(r.evidencia).toContain("B às 13:31:00Z");
     expect(r.confianca).toBeGreaterThan(0.5);

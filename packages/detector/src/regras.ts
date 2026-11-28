@@ -46,7 +46,7 @@ function noMeioDoTracado(t: Tracado, indice: number, margem: number): boolean {
 function textoReferencia(ref: ReferenciaIntervalo): string {
   const partes: string[] = [];
   if (ref.planejadoS != null) partes.push(`Planejado: ${minutos(ref.planejadoS)}`);
-  if (ref.historicoS != null) partes.push(`mediana de sábados anteriores: ${minutos(ref.historicoS)}`);
+  if (ref.historicoS != null) partes.push(`mediana de dias anteriores: ${minutos(ref.historicoS)}`);
   return partes.join("; ");
 }
 
@@ -297,7 +297,7 @@ export function regraViagemNaoSaiu(
       `A programação indica cerca de ${esperado}; podem faltar ${faltando} viagens.`,
     evidencia:
       `${fonte}: veículos da linha com GPS nos últimos ${minutos(lim.idadeMaxS)} até ${horaZ(instante)}: ` +
-      `${ordenados.join(", ")}. GTFS (frequencies.txt, sábado): ` +
+      `${ordenados.join(", ")}. GTFS (frequencies.txt, serviços do dia): ` +
       partes
         .map((p) => `traçado ${p.tracado.shapeId} (${sentido(p.tracado)}) a cada ${minutos(p.intervaloS)}, viagem de ${minutos(p.duracaoS)}`)
         .join("; ") +

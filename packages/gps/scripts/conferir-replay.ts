@@ -14,7 +14,7 @@
 import { and, createDb, eq, posicoesReplay } from "@repo/db";
 import { contagemDeVinculos, motivoVinculoInvalido } from "../src/index";
 import { lerArquivoGps } from "../src/ler";
-import { GPS_SABADO_A, carregarEnvLocal, snapshotsDoArquivo } from "./comum";
+import { GPS_PADRAO, carregarEnvLocal, snapshotsDoArquivo } from "./comum";
 import { carregarTracados } from "./tracados";
 
 type Ponto = { lat: number; lon: number; registradoEm: number; shapeId: string | null };
@@ -36,7 +36,7 @@ async function snapshotsEsperados(): Promise<Map<number, Map<string, Ponto>>> {
     }
     return out;
   }
-  for await (const s of snapshotsDoArquivo(GPS_SABADO_A, tracados)) {
+  for await (const s of snapshotsDoArquivo(GPS_PADRAO, tracados)) {
     if (INSTANTES.includes(s.instante)) {
       out.set(s.instante, new Map(s.posicoes.map((p) => [p.idVeiculo, p])));
     }
@@ -50,7 +50,7 @@ console.log(`Fonte dos snapshots: ${db ? "posicoes_replay (Neon)" : "memória"}`
 // Raw index: vehicle -> datetime -> positions, with the minute each was received.
 type LeituraCrua = { t: number; recebido: number; lat: number; lon: number; servico: string | null; shapeId: string | null };
 const cru = new Map<string, LeituraCrua[]>();
-for await (const m of lerArquivoGps(GPS_SABADO_A)) {
+for await (const m of lerArquivoGps(GPS_PADRAO)) {
   const recebido = Date.parse(m.minuto_utc);
   for (const r of m.registros) {
     let l = cru.get(r.id_veiculo);

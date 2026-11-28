@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { diaDaSemana } from "@/lib/janela-texto";
 import { EVENTO_RELOGIO } from "@/lib/relogio-cliente";
 
 type Estado = {
@@ -87,7 +88,7 @@ export function RelogioOperador({ atualizarPagina = false, compacto = false }: {
       }
     >
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-text-muted">{compacto ? "Simulação" : "Simulação · sábado"}</span>
+        <span className="text-text-muted">{compacto || !estado ? "Simulação" : `Simulação · ${diaDaSemana(inicio)}`}</span>
         <span className="font-mono text-xl font-medium" aria-live="off">
           {instante === undefined ? "—" : hora(instante)}
         </span>

@@ -58,7 +58,7 @@ export function gtfsDeTeste(opcoes: { intervaloS?: number; outroTracadoNorteM?: 
       { trip_id: "v-leste", start_time: "09:00:00", end_time: "12:00:00", headway_secs: String(intervalo) },
       { trip_id: "v-oeste", start_time: "09:00:00", end_time: "12:00:00", headway_secs: String(intervalo) },
     ],
-  });
+  }, 6);
 }
 
 /** A cleaned position; received in the minute it was taken. */

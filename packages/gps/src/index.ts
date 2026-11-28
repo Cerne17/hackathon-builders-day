@@ -6,11 +6,13 @@ export { projetar, type PontoTracado } from "./geo";
 export { contagemDeVinculos, motivoVinculoInvalido, type TracadoGps } from "./tracado";
 export { IDADE_MAXIMA_MS, criarReplay, minutoDoInstante, type PosicaoNoInstante, type Snapshot } from "./replay";
 export {
-  JANELA_SABADO_A,
+  JANELA_PADRAO,
   type ComandoRelogio,
   type EstadoRelogio,
+  type Janela,
   comandar,
   instanteSimulado,
+  limitarNaJanela,
   relogioPadrao,
 } from "./relogio";
 export { DESVIO_MAX_M } from "./tracado";

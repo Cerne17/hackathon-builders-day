@@ -2,7 +2,7 @@ import { createDb } from "@repo/db";
 import { comandar } from "@repo/gps";
 import { connection } from "next/server";
 import { z } from "zod";
-import { gravarRelogio, lerRelogio, relogioParaJson } from "@/lib/relogio";
+import { gravarRelogio, janelaDoReplay, lerRelogio, relogioParaJson } from "@/lib/relogio";
 import { exigirOperador } from "@/lib/sessao";
 
 /**
@@ -12,7 +12,9 @@ import { exigirOperador } from "@/lib/sessao";
  */
 export async function GET() {
   await connection();
-  return Response.json(relogioParaJson(await lerRelogio(createDb())));
+  const db = createDb();
+  const janela = await janelaDoReplay(db);
+  return Response.json(relogioParaJson(await lerRelogio(db, janela), janela));
 }
 
 const instante = z.iso.datetime().transform((s) => Date.parse(s));
@@ -38,7 +40,8 @@ export async function POST(req: Request) {
   }
   const db = createDb();
   const agora = Date.now();
-  const novo = comandar(await lerRelogio(db), parsed.data, agora);
+  const janela = await janelaDoReplay(db);
+  const novo = comandar(await lerRelogio(db, janela), parsed.data, janela, agora);
   await gravarRelogio(db, novo);
-  return Response.json(relogioParaJson(novo, agora));
+  return Response.json(relogioParaJson(novo, janela, agora));
 }

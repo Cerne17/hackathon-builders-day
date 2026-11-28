@@ -5,6 +5,8 @@ import { gtfsDeTeste, MIN, ponto, T0 } from "./fixtures";
 import { projetar } from "./geo";
 import { intervaloPlanejadoS } from "./gtfs";
 import { montarReferencia } from "./referencia";
+import { diaSemanaNoRio, servicosDoDia } from "./gtfs";
+import { arquivosDoMesmoDia } from "./ler";
 
 describe("csv", () => {
   it("splits quoted fields and escapes on the way out", () => {
@@ -74,5 +76,30 @@ describe("gtfs e geometria", () => {
     const ref = montarReferencia(linhas);
     expect(ref.porPonto.get("s-leste|P3")).toBe(9 * 60);
     expect(ref.dias).toBe(1);
+  });
+});
+
+describe("qualquer dia da semana", () => {
+  const calendar = [
+    { service_id: "UTIL", monday: "1", tuesday: "1", wednesday: "1", thursday: "1", friday: "1", saturday: "0", sunday: "0" },
+    { service_id: "SAB", monday: "0", tuesday: "0", wednesday: "0", thursday: "0", friday: "0", saturday: "1", sunday: "0" },
+    { service_id: "TODOS", monday: "1", tuesday: "1", wednesday: "1", thursday: "1", friday: "1", saturday: "1", sunday: "1" },
+  ];
+
+  it("picks the services of the data's weekday", () => {
+    expect([...servicosDoDia(calendar, 2)].sort()).toEqual(["TODOS", "UTIL"]);
+    expect([...servicosDoDia(calendar, 6)].sort()).toEqual(["SAB", "TODOS"]);
+    expect([...servicosDoDia(calendar, 0)]).toEqual(["TODOS"]);
+  });
+
+  it("reads the weekday in Rio time", () => {
+    // Tuesday 22:30 in Rio is already Wednesday in UTC.
+    expect(diaSemanaNoRio(Date.parse("2026-03-11T01:30:00Z"))).toBe(2);
+  });
+
+  it("compares a day with history of the same weekday, else with all of it", () => {
+    const hist = ["h/chegadas-observadas-2026-11-07.csv.gz", "h/chegadas-observadas-2026-11-10.csv.gz"];
+    expect(arquivosDoMesmoDia(hist, 2)).toEqual(["h/chegadas-observadas-2026-11-10.csv.gz"]);
+    expect(arquivosDoMesmoDia(hist, 4)).toEqual(hist);
   });
 });

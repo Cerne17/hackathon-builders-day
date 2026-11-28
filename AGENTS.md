@@ -85,7 +85,7 @@ pnpm lint && pnpm build      # must pass before opening a PR
 pnpm test                    # unit tests; agents run on a scripted mock model, free
 pnpm test:live               # one real triage through AI Gateway (costs ~US$ 0.005)
 pnpm data:fetch              # download + verify the event dataset into data/
-pnpm replay:carregar         # clean Saturday A GPS into posicoes_replay (needs data:fetch)
+pnpm replay:carregar [gps]   # GPS file, absolute path, any day (default: main case) → posicoes_replay (ADR 0008)
 pnpm eventos:detectar        # run the detector, write entregas/eventos.csv (+ Neon if set)
 pnpm entregas:exportar       # write entregas/eventos.csv + decisoes.csv from Neon
 pnpm db:generate             # after editing packages/db/src/schema.ts
@@ -93,7 +93,7 @@ pnpm db:migrate              # apply migrations to Neon (production deploys do i
 pnpm gtfs:load               # load the event GTFS into Neon (needs data:fetch)
 pnpm gtfs:check              # row counts, sample queries, latency, GPS→GTFS link
 pnpm rotas:check             # real route Central → Maracanã and its latency (< 1 s)
-pnpm recorrencia:carregar     # detector over the 5 Saturdays → recurrence report (needs data:fetch)
+pnpm recorrencia:carregar     # detector over every GPS day in data/ → recurrence report (needs data:fetch)
 pnpm trechos:build           # typical segment times from history arrivals (after gtfs:load)
 pnpm trechos:check           # coverage and sample segments
 pnpm eta:avaliar             # ETA score on the 5 solved examples (official script, no leakage)

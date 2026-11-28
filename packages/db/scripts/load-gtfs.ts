@@ -31,22 +31,38 @@ const seconds = (hms: string) => {
 };
 const nullIfEmpty = (v: string | undefined) => (v === undefined || v === "" ? null : v);
 
-const DIA: Record<string, "util" | "sabado" | "domingo"> = {};
+type TipoDia = "util" | "sabado" | "domingo";
+/**
+ * Every day type a service runs on: a service for the whole week has
+ * headways on weekdays, Saturday and Sunday, so the app answers for any day.
+ */
+const DIAS: Record<string, TipoDia[]> = {};
 for (const c of read("calendar.txt")) {
-  DIA[c.service_id] = c.saturday === "1" ? "sabado" : c.sunday === "1" ? "domingo" : "util";
+  const util = ["monday", "tuesday", "wednesday", "thursday", "friday"].some((d) => c[d] === "1");
+  DIAS[c.service_id] = [
+    ...(util ? (["util"] as const) : []),
+    ...(c.saturday === "1" ? (["sabado"] as const) : []),
+    ...(c.sunday === "1" ? (["domingo"] as const) : []),
+  ];
 }
+/**
+ * One representative trip per shape gives the stop order and planned offsets.
+ * Offsets can differ by day type; the Saturday trip is kept first so the
+ * event's ETA scores stay as validated. Headways below cover every day type.
+ */
 const PREFERENCIA = { sabado: 0, util: 1, domingo: 2 } as const;
+const preferencia = (serviceId: string) => Math.min(3, ...(DIAS[serviceId] ?? []).map((d) => PREFERENCIA[d]));
 
 console.time("parse");
 const stops = read("stops.txt");
 const routes = read("routes.txt");
 const trips = read("trips.txt");
 
-// Representative trip per shape: prefer a Saturday trip (the event data is Saturday).
+// Representative trip per shape (stops and planned offsets); headways below cover every day type.
 const repTrip = new Map<string, Row>();
 for (const t of trips) {
   const cur = repTrip.get(t.shape_id);
-  if (!cur || PREFERENCIA[DIA[t.service_id]] < PREFERENCIA[DIA[cur.service_id]]) repTrip.set(t.shape_id, t);
+  if (!cur || preferencia(t.service_id) < preferencia(cur.service_id)) repTrip.set(t.shape_id, t);
 }
 const repIds = new Set([...repTrip.values()].map((t) => t.trip_id));
 const tripShape = new Map(trips.map((t) => [t.trip_id, t]));
@@ -73,16 +89,18 @@ const headways = new Map<string, typeof gtfsHeadways.$inferInsert>();
 for (const f of read("frequencies.txt")) {
   const t = tripShape.get(f.trip_id);
   if (!t || !repTrip.has(t.shape_id)) continue;
-  const row = {
-    shapeId: t.shape_id,
-    dia: DIA[t.service_id],
-    inicioS: seconds(f.start_time),
-    fimS: seconds(f.end_time),
-    headwayS: Number(f.headway_secs),
-  };
-  const key = `${row.shapeId}|${row.dia}|${row.inicioS}`;
-  const cur = headways.get(key);
-  if (!cur || row.headwayS < cur.headwayS) headways.set(key, row);
+  for (const dia of DIAS[t.service_id] ?? []) {
+    const row = {
+      shapeId: t.shape_id,
+      dia,
+      inicioS: seconds(f.start_time),
+      fimS: seconds(f.end_time),
+      headwayS: Number(f.headway_secs),
+    };
+    const key = `${row.shapeId}|${row.dia}|${row.inicioS}`;
+    const cur = headways.get(key);
+    if (!cur || row.headwayS < cur.headwayS) headways.set(key, row);
+  }
 }
 console.timeEnd("parse");
 

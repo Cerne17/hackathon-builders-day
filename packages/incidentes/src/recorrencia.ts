@@ -43,6 +43,17 @@ export function horaDaFaixa(min: number) {
 /** A pattern is recurring from this share of the available days on. */
 export const FRACAO_RECORRENTE = 0.5;
 
+const NOS_DIAS = ["aos domingos", "às segundas", "às terças", "às quartas", "às quintas", "às sextas", "aos sábados"];
+
+/**
+ * When a pattern repeats, in words: "aos sábados" when every compared day is
+ * the same weekday, otherwise "nos dias analisados". Days are local ISO dates.
+ */
+export function quandoSeRepete(dias: string[]) {
+  const semana = new Set(dias.map((d) => new Date(`${d}T12:00:00Z`).getUTCDay()));
+  return semana.size === 1 ? NOS_DIAS[[...semana][0]] : "nos dias analisados";
+}
+
 const SUGERE: Partial<Record<TipoEvento, string>> = {
   buraco: "reforço de frota",
   viagem_nao_saiu: "conferir a partida das viagens com a operadora",
@@ -52,11 +63,12 @@ const SUGERE: Partial<Record<TipoEvento, string>> = {
 
 /**
  * Groups events by line + stop + type over the days in `dias` (every
- * available Saturday, even days without events) and keeps the patterns seen
+ * day compared, any weekday, even days without events) and keeps the patterns seen
  * on at least two days, most recurring first.
  */
 export function recorrencias(eventos: EventoDoDia[], dias: string[], nomeDoPonto = (id: string) => id): Recorrencia[] {
   const total = dias.length;
+  const quando = quandoSeRepete(dias);
   const grupos = new Map<string, EventoDoDia[]>();
   for (const e of eventos) {
     const k = `${e.servico}|${e.stopId ?? ""}|${e.tipo}`;
@@ -67,7 +79,7 @@ export function recorrencias(eventos: EventoDoDia[], dias: string[], nomeDoPonto
     const ds = [...new Set(evs.map((e) => e.dia))].sort();
     if (ds.length < 2) continue;
     const minutos = evs.map((e) => e.minutoLocal);
-    // 15-minute slots: whole hours stretched 11:01 into "até 12h", after the data ends (11h30).
+    // 15-minute slots around the events' local times.
     const faixa: [number, number] = [
       Math.floor(Math.min(...minutos) / SLOT_MIN) * SLOT_MIN,
       Math.ceil(Math.max(...minutos) / SLOT_MIN) * SLOT_MIN,
@@ -86,7 +98,7 @@ export function recorrencias(eventos: EventoDoDia[], dias: string[], nomeDoPonto
       faixa,
       sugestao:
         recorrente && acao
-          ? `Pedir ao superior: ${acao} na linha ${servico}${stopId ? ` (ponto ${nomeDoPonto(stopId)})` : ""} entre ${horaDaFaixa(faixa[0])} e ${horaDaFaixa(faixa[1])}, aos sábados.`
+          ? `Pedir ao superior: ${acao} na linha ${servico}${stopId ? ` (ponto ${nomeDoPonto(stopId)})` : ""} entre ${horaDaFaixa(faixa[0])} e ${horaDaFaixa(faixa[1])}, ${quando}.`
           : null,
     });
   }
@@ -101,8 +113,8 @@ const ACAO_DA_LINHA: Record<TipoEvento, { para: Destinatario; texto: string }> =
   viagem_nao_saiu: { para: "operadora", texto: "conferir a partida das viagens" },
   atraso: { para: "superior", texto: "ajuste de intervalo ou de tempo de viagem" },
   comboio: { para: "superior", texto: "ajuste de intervalo (regularidade)" },
-  // A detour on most Saturdays is the route the bus really runs: the GTFS shape is stale.
-  desvio: { para: "dados", texto: "revisar o traçado da linha no GTFS (o ônibus faz outro caminho todo sábado)" },
+  // A detour on most of the days compared is the route the bus really runs: the GTFS shape is stale.
+  desvio: { para: "dados", texto: "revisar o traçado da linha no GTFS (o ônibus faz outro caminho de forma recorrente)" },
   gps_mudo: { para: "operadora", texto: "verificar os equipamentos de GPS da frota" },
 };
 

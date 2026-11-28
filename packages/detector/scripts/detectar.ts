@@ -12,8 +12,8 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { criarLimpador } from "@repo/gps";
 import { lerArquivoGps } from "@repo/gps/ler";
-import { criarDetector, eventosParaCsv, type Evento } from "../src/index";
-import { lerGtfs, lerReferencia } from "../src/ler";
+import { criarDetector, diaSemanaNoRio, eventosParaCsv, type Evento } from "../src/index";
+import { arquivosDoMesmoDia, lerGtfs, lerReferencia } from "../src/ler";
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 // Neon credentials from `vercel env pull` in apps/web, when present.
@@ -28,26 +28,38 @@ const dados =
   arg("dados") ??
   process.env.DETECTOR_DADOS ??
   join(raiz, "data/builders-day-rio/mobilidade");
+// Any day and hours: the GTFS services and the history follow the file's weekday.
 const gps = arg("gps") ?? process.env.DETECTOR_GPS ?? join(dados, "caso-principal/gps-sabado-a.jsonl.xz");
 const saida = arg("saida") ?? join(raiz, "entregas/eventos.csv");
 
 const t0 = Date.now();
 const log = (m: string) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${m}`);
 
+log(`GPS: ${gps}`);
+const minutos = lerArquivoGps(gps)[Symbol.asyncIterator]();
+const primeiro = await minutos.next();
+if (primeiro.done) throw new Error(`Arquivo GPS sem registros: ${gps}`);
+const diaSemana = diaSemanaNoRio(Date.parse(primeiro.value.minuto_utc));
+const NOMES_DIA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+log(`dia dos dados: ${NOMES_DIA[diaSemana]}`);
+
 log(`GTFS: ${join(dados, "referencias/gtfs_schedule.zip")}`);
-const gtfs = await lerGtfs(join(dados, "referencias/gtfs_schedule.zip"));
+const gtfs = await lerGtfs(join(dados, "referencias/gtfs_schedule.zip"), diaSemana);
 log(`${gtfs.tracados.size} traçados`);
 
 const historico = readdirSync(join(dados, "historico"))
   .filter((f) => f.startsWith("chegadas-observadas-"))
   .map((f) => join(dados, "historico", f));
-const referencia = await lerReferencia(historico);
-log(`referência: ${referencia.porPonto.size} pontos, ${referencia.dias} sábados`);
+const referencia = await lerReferencia(arquivosDoMesmoDia(historico, diaSemana));
+log(`referência: ${referencia.porPonto.size} pontos, ${referencia.dias} dias`);
 
 const limpador = criarLimpador();
 const detector = criarDetector({ gtfs, referencia, fonte: basename(gps) });
-log(`GPS: ${gps}`);
-for await (const minuto of lerArquivoGps(gps)) {
+async function* todosOsMinutos() {
+  yield primeiro.value!;
+  for (let m = await minutos.next(); !m.done; m = await minutos.next()) yield m.value;
+}
+for await (const minuto of todosOsMinutos()) {
   for (const r of minuto.registros) {
     const p = limpador.processar(r, minuto.minuto_utc);
     if (typeof p !== "string") detector.adicionar(p);
