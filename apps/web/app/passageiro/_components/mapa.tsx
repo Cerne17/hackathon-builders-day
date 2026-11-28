@@ -59,6 +59,8 @@ export type PropsMapa = {
   onPonto?: (stopId: string) => void;
   /** Stop ids along `paradas`, same order, so line stops are tappable too. */
   paradasIds?: string[];
+  /** Distance from the top (px) of the Recentralizar / Visão geral buttons, below the screen's own top overlays. */
+  topoControles?: number;
 };
 
 function cssVar(nome: string, fallback: string) {
@@ -421,8 +423,8 @@ export function Mapa(p: PropsMapa) {
         </div>
       )}
       {!semMapa && pronto && (temViagem || modo !== "auto") && (
-        // Bottom right, just above the bottom sheet (same margin the framing uses).
-        <div className="absolute right-3 z-10 flex flex-col items-end gap-2" style={{ bottom: (p.margemInferior ?? 0) + 14 }}>
+        // Top right, under the screen's top controls: the bottom sheet's real height varies, so the bottom is not safe.
+        <div className="absolute right-3 z-10 flex flex-col items-end gap-2" style={{ top: p.topoControles ?? 104 }}>
           {temViagem && (
             <button
               type="button"
