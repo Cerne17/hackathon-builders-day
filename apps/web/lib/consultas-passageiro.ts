@@ -142,6 +142,12 @@ const normalizar = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+/** Address words that do not identify a place (accents already stripped by `normalizar`). */
+const GENERICAS = new Set([
+  "rua", "avenida", "av", "estrada", "estr", "travessa", "tv", "alameda", "al", "largo", "rodovia", "numero", "no",
+  "de", "da", "do", "das", "dos", "e",
+]);
+
 let indiceNomes: Promise<{ stopId: string; nome: string; lat: number; lon: number; chave: string }[]> | undefined;
 
 /**
@@ -155,7 +161,11 @@ export async function buscarPontosPorNome(db: Db, texto: string, limite = 8) {
     .from(gtfsStops)
     .where(eq(gtfsStops.locationType, 0))
     .then((rows) => rows.map((r) => ({ ...r, chave: normalizar(r.nome) })));
-  const palavras = normalizar(texto).split(" ").filter((p) => p.length > 1);
+  // Stop names rarely carry "Rua"/"Av." or a house number: drop those, so
+  // "Rua Visconde de Pirajá 100" still finds the "Visconde de Pirajá" stops.
+  const palavras = normalizar(texto)
+    .split(" ")
+    .filter((p) => p.length > 1 && !/\d/.test(p) && !GENERICAS.has(p));
   if (!palavras.length) return [];
   return (await indiceNomes)
     .filter((p) => palavras.every((w) => p.chave.includes(w)))
