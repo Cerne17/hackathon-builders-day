@@ -5,7 +5,7 @@ import { z } from "zod";
 import { planejarRotas } from "@/lib/consultas-passageiro";
 import { registrarTrajeto } from "@/lib/conta";
 import { erroConsulta } from "@/lib/passageiro";
-import { instanteDaConsulta } from "@/lib/relogio";
+import { contextoHttp } from "@/lib/relogio";
 import { lerSessao } from "@/lib/sessao";
 
 /**
@@ -19,8 +19,10 @@ export async function GET(req: Request) {
   if (!q.success) return erroConsulta(z.treeifyError(q.error));
 
   const db = createDb();
-  const T = await instanteDaConsulta(db, q.data.t);
-  const r = await planejarRotas(db, { de: q.data.de, para: q.data.para, T, k: q.data.k });
+  const contexto = await contextoHttp(db, q.data.t);
+  if (contexto instanceof Response) return contexto;
+  const T = contexto.instante;
+  const r = await planejarRotas(db, { de: q.data.de, para: q.data.para, T, contexto, k: q.data.k });
   if (!r) return Response.json({ erro: "Ponto de origem ou destino não encontrado" }, { status: 404 });
 
   // Signed-in users get the lookup in their history (#22), only when a route

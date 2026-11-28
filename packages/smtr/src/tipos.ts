@@ -1,10 +1,7 @@
-import type { PontoTracado, Posicao } from "@repo/gps";
+import { URL_FEED, type PontoTracado, type Posicao } from "@repo/gps";
 
 export type Modal = "onibus" | "brt";
-export const FEEDS: Record<Modal, string> = {
-  onibus: "https://dados.mobilidade.rio/gtfs/realtime/onibus/vehicle-positions",
-  brt: "https://dados.mobilidade.rio/gtfs/realtime/brt/vehicle-positions",
-};
+export const FEEDS = URL_FEED;
 export type Forma = { shapeId: string; routeId: string; directionId: number | null; linha: string; pontos: PontoTracado[] };
 export type Viagem = { tripId: string; shapeId: string; routeId: string; directionId: number | null };
 export type Catalogo = { versao: string; formas: Forma[]; viagens: Viagem[] };
@@ -12,6 +9,7 @@ export type Vinculo = "trip_id" | "linha_sentido" | "sem_tracado" | "ambiguo" | 
 export type PosicaoSmtr = Posicao & {
   modal: Modal;
   idOriginal: string;
+  rumo?: number | null;
   routeId: string | null;
   tripId: string | null;
   directionId: number | null;

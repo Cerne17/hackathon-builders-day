@@ -1,10 +1,11 @@
-import { and, createDb, eq, gtfsRoutes, gtfsShapes, intervaloPlanejado, pontosDoTracado, posicoesReplay } from "@repo/db";
-import { minutoDoInstante, motivoVinculoInvalido } from "@repo/gps";
+import { createDb, eq, gtfsRoutes, gtfsShapes, intervaloPlanejado, pontosDoTracado } from "@repo/db";
+import { motivoVinculoInvalido } from "@repo/gps";
 import { GPS_MUDO_S, consultaChegadas } from "@repo/shared";
 import { z } from "zod";
+import { leituraPosicoes } from "@/lib/posicoes";
 import { preverChegada } from "@repo/eta";
-import { erroConsulta, horaLocal, redeEta, trilhasRecentes } from "@/lib/passageiro";
-import { instanteDaConsulta } from "@/lib/relogio";
+import { erroConsulta, horaLocal, redeEta, trilhasRecentes, etaAoVivoHabilitado } from "@/lib/passageiro";
+import { contextoHttp } from "@/lib/relogio";
 
 /** Keeps about one vertex every `passoM` meters: plenty for drawing, far less JSON. */
 function simplificar(pontos: [number, number, number][], passoM = 25): [number, number][] {
@@ -46,23 +47,17 @@ export async function GET(req: Request, ctx: RouteContext<"/api/linhas/[id]">) {
     .limit(1);
   if (!shape) return Response.json({ erro: "Linha não encontrada" }, { status: 404 });
 
-  const T = await instanteDaConsulta(db, q.data.t);
+  const contexto = await contextoHttp(db, q.data.t);
+  if (contexto instanceof Response) return contexto;
+  const T = contexto.instante;
   const { dia, minutosDoDia } = horaLocal(T);
   const [pontos, veiculos, intervalo, rede, trilhas] = await Promise.all([
     pontosDoTracado(db, id),
-    db
-      .select({
-        idVeiculo: posicoesReplay.idVeiculo,
-        servico: posicoesReplay.servico,
-        lat: posicoesReplay.latitude,
-        lon: posicoesReplay.longitude,
-        idadeS: posicoesReplay.idadeS,
-      })
-      .from(posicoesReplay)
-      .where(and(eq(posicoesReplay.instante, new Date(minutoDoInstante(T))), eq(posicoesReplay.shapeId, id))),
+    leituraPosicoes(db).frota(contexto, [id]).then(ps => ps.map(p => ({ idVeiculo: p.idVeiculo, servico: p.servico,
+      lat: p.latitude, lon: p.longitude, idadeS: p.idadeS, modal: p.modal, registradoEm: p.registradoEm.toISOString() }))),
     intervaloPlanejado(db, { shapeId: id, dia, segundosDoDia: minutosDoDia * 60 }),
     redeEta(db, [id]),
-    trilhasRecentes(db, [id], T),
+    trilhasRecentes(db, [id], contexto),
   ]);
 
   const veiculosDaLinha = veiculos.filter((v) => motivoVinculoInvalido(v, shape) === null);
@@ -72,6 +67,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/linhas/[id]">) {
   for (const { idVeiculo } of veiculosDaLinha) {
     const trilha = trilhas.get(idVeiculo);
     if (!trilha) continue;
+    if (contexto.fonte === "ao_vivo" && !etaAoVivoHabilitado(shape.linha)) continue;
     for (const p of pontos) {
       const prev = preverChegada(rede, trilha, p.stopId, T);
       if (prev && prev.chegada < (proximo.get(p.stopId) ?? Infinity)) proximo.set(p.stopId, prev.chegada);
@@ -79,7 +75,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/linhas/[id]">) {
   }
 
   return Response.json({
-    instante: new Date(T).toISOString(),
+    instante: new Date(T).toISOString(), fonte: contexto.fonte,
     shapeId: shape.shapeId,
     linha: shape.linha,
     nome: shape.nome,
@@ -97,7 +93,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/linhas/[id]">) {
         proximoMin: c === undefined ? null : Math.max(0, Math.round((c - T) / 60_000)),
       };
     }),
-    veiculos: veiculosDaLinha.map(({ idVeiculo, lat, lon, idadeS }) => ({ idVeiculo, lat, lon, idadeS, gpsMudo: idadeS > GPS_MUDO_S })),
+    veiculos: veiculosDaLinha.map(({ idVeiculo, lat, lon, idadeS, modal, registradoEm }) => ({ idVeiculo, lat, lon, idadeS, modal, registradoEm, gpsMudo: idadeS > GPS_MUDO_S })),
     intervaloMin: intervalo === null ? null : Math.round(intervalo / 60),
   });
 }

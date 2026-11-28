@@ -337,9 +337,6 @@ importers:
       '@repo/gps':
         specifier: workspace:*
         version: link:../gps
-      gtfs-realtime-bindings:
-        specifier: 3.0.0
-        version: 3.0.0
     devDependencies:
       '@types/node':
         specifier: ^20.19.43
@@ -350,6 +347,9 @@ importers:
       fflate:
         specifier: 0.8.3
         version: 0.8.3
+      gtfs-realtime-bindings:
+        specifier: 3.0.0
+        version: 3.0.0
       tsx:
         specifier: ^4.23.15
         version: 4.23.15

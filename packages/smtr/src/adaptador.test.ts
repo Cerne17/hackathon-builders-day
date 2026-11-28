@@ -26,7 +26,7 @@ describe("SMTR", () => {
   it("resolve trip desconhecido somente com linha/sentido unívocos", () => {
     const b = bytes({ vehicle: { trip: { tripId: "desconhecido", routeId: "r", directionId: 0 } } });
     expect(decodificar(b, "onibus", T, catalogo).posicoes[0].vinculo).toBe("linha_sentido");
-    const c = { ...catalogo, formas: [...catalogo.formas, { ...catalogo.formas[0], shapeId: "s2" }] };
+    const c = { ...catalogo, viagens: [...catalogo.viagens, { ...catalogo.viagens[0], tripId: "t2", shapeId: "s2" }], formas: [...catalogo.formas, { ...catalogo.formas[0], shapeId: "s2" }] };
     expect(decodificar(b, "onibus", T, c).posicoes[0]).toMatchObject({ vinculo: "ambiguo", shapeId: null });
   });
   it("mantém no mapa mas recusa traçado incompatível ou distante", () => {

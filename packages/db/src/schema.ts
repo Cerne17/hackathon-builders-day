@@ -501,6 +501,7 @@ export const smtrFeeds = pgTable("smtr_feeds", {
   estado: jsonb("estado").$type<Record<string, unknown>>().notNull().default({}),
 });
 export const posicoesAoVivo = pgTable("posicoes_ao_vivo", {
+  routeId: text("route_id"), tripId: text("trip_id"), rumo: real("rumo"),
   instante: instant("instante").notNull(),
   idVeiculo: text("id_veiculo").notNull(),
   servico: text("servico"), sentido: text("sentido"), shapeId: text("shape_id"),

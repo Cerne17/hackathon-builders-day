@@ -1,5 +1,7 @@
+import { createDb } from "@repo/db";
 import { lugar } from "@repo/shared";
 import { z } from "zod";
+import { contextoHttp, validarContexto } from "@/lib/relogio";
 import { consultarTrajeto } from "@/lib/assistente-trajeto";
 import { erroConsulta } from "@/lib/passageiro";
 import { lerSessao } from "@/lib/sessao";
@@ -41,7 +43,12 @@ export async function POST(req: Request) {
   if (!q.success) return erroConsulta(z.treeifyError(q.error));
   if (!lugar.safeParse(q.data.origem).success) return erroConsulta(null, "origem deve ser 'lat,lon' ou um stop_id");
 
-  const { instante, resultado: r } = await consultarTrajeto(q.data);
+  const db = createDb();
+  const contexto = await contextoHttp(db, q.data.t);
+  if (contexto instanceof Response) return contexto;
+  const conflito = validarContexto(req, contexto);
+  if (conflito) return conflito;
+  const { instante, resultado: r } = await consultarTrajeto(q.data, contexto);
 
   return Response.json({
     instante,

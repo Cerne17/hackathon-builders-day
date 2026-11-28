@@ -12,7 +12,7 @@ const ESTILO = "https://tiles.openfreemap.org/styles/liberty";
 const CENTRO: [number, number] = [-43.1909, -22.9035];
 
 export type Ponto = { lat: number; lon: number };
-export type OnibusNoMapa = Ponto & { id: string; destaque?: boolean; mudo?: boolean };
+export type OnibusNoMapa = Ponto & { id: string; destaque?: boolean; mudo?: boolean; rotulo?: string };
 
 export type PropsMapa = {
   /** [lon, lat] polyline of the line being followed. */
@@ -282,7 +282,13 @@ export function Mapa(p: PropsMapa) {
         mk = new maplibregl.Marker({ element: elOnibus(p.numeroLinha ?? "", cor) }).setLngLat([o.lon, o.lat]).addTo(m);
         onibus.current.set(o.id, mk);
       } else moverSuave(mk, o);
+      if (o.rotulo) {
+        const popup = mk.getPopup() ?? new maplibregl.Popup({ offset: 18 });
+        popup.setText(o.rotulo);
+        if (!mk.getPopup()) mk.setPopup(popup);
+      }
       const el = mk.getElement();
+      if (o.rotulo) el.setAttribute("aria-label", o.rotulo);
       el.classList.toggle("destaque", !!o.destaque);
       el.classList.toggle("mudo", !!o.mudo);
       el.style.zIndex = o.destaque ? "3" : "1";

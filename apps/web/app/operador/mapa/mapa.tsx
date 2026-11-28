@@ -1,7 +1,7 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import { type GeoJSONSource, Map as MapaLibre } from "maplibre-gl";
+import { type GeoJSONSource, Map as MapaLibre, Popup } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { descreverJanela } from "@/lib/janela-texto";
 import { useRelogioSimulado } from "@/lib/relogio-cliente";
@@ -104,11 +104,14 @@ function agoraSimulado(r: ReturnType<typeof useRelogioSimulado>) {
 }
 
 export function MapaOperador() {
+  const relogio = useRelogioSimulado();
+  return <MapaNoContexto key={relogio?.contextoId ?? "carregando"} relogio={relogio} />;
+}
+function MapaNoContexto({ relogio }: { relogio: ReturnType<typeof useRelogioSimulado> }) {
   const div = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaLibre | null>(null);
   const [pronto, setPronto] = useState(false);
   const [semMapa, setSemMapa] = useState(false);
-  const relogio = useRelogioSimulado();
   /** Selected instant (ms); undefined = follow the shared simulated clock. */
   const [t, setT] = useState<number>();
   const [dados, setDados] = useState<CamadasDoMapa>();
@@ -178,6 +181,9 @@ export function MapaOperador() {
           "icon-size": porZoom(0.45, 0.85) as never,
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
+          "text-field": ["case", ["==", ["get", "modal"], "brt"], "BRT", ""],
+          "text-size": 10,
+          "text-offset": [0, 1.5],
         },
         paint: { "icon-opacity": 0.9 },
       });
@@ -204,6 +210,15 @@ export function MapaOperador() {
           "symbol-sort-key": ["case", ["get", "selecionado"], 1, 0],
         },
       });
+      m.on("click", "veiculos", e => {
+        const p = e.features?.[0]?.properties;
+        if (!p) return;
+        const observado = p.registradoEm ? new Date(String(p.registradoEm)).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—";
+        const vinculado = p.vinculo === "trip_id" || p.vinculo === "linha_sentido";
+        new Popup().setLngLat(e.lngLat).setText(`${p.modal === "brt" ? "BRT" : "Ônibus"} · ${p.servico ?? "linha não identificada"} · ${p.idVeiculo} · GPS ${observado} (há ${Math.round(Number(p.idadeS))} s)${vinculado ? "" : " · sem trajeto validado, sem previsão"}`).addTo(m);
+      });
+      m.on("mouseenter", "veiculos", () => { m.getCanvas().style.cursor = "pointer"; });
+      m.on("mouseleave", "veiculos", () => { m.getCanvas().style.cursor = ""; });
       setPronto(true);
 
       const r = await fetch("/api/operador/mapa/rede").catch(() => null);
@@ -239,7 +254,7 @@ export function MapaOperador() {
   const carregando = useRef(false);
   const proximo = useRef<string | undefined>(undefined);
   // Following the clock, the server resolves T (ADR 0007); `alvo` only triggers the load.
-  const consulta = t === undefined ? "" : `?t=${new Date(t).toISOString()}`;
+  const consulta = t === undefined || relogio?.fonte === "ao_vivo" ? "" : `?t=${new Date(t).toISOString()}`;
   const alvoAtual = useRef(alvo);
   useEffect(() => {
     alvoAtual.current = alvo;
@@ -304,7 +319,7 @@ export function MapaOperador() {
     const minuto = Math.floor(instante / MINUTO);
     const consecutivo = minutoDesenhado.current !== undefined && minuto - minutoDesenhado.current === 1;
     minutoDesenhado.current = minuto;
-    const animar = consecutivo && seguindo.current;
+    const animar = consecutivo && seguindo.current && relogioAtual.current?.fonte !== "ao_vivo";
     const agora = agoraSimulado(relogioAtual.current) ?? instante;
     const tracado = (shapeId: string | null | undefined) => (shapeId ? tracados.current.get(shapeId) : undefined);
     // The bus's own shape, its previous one, then any line passing by both readings.
@@ -317,7 +332,8 @@ export function MapaOperador() {
     for (const v of frota.current) {
       const lido = instante - v.idadeS * 1000;
       const ant = movimentos.current.get(v.idVeiculo);
-      const props = { servico: v.servico, gpsMudo: v.gpsMudo };
+      const props = { servico: v.servico, gpsMudo: v.gpsMudo, idVeiculo: v.idVeiculo, modal: v.modal,
+        idadeS: v.idadeS, registradoEm: v.registradoEm, vinculo: v.vinculo };
       // Same reading as before: keep the glide that is already under way.
       if (ant && ant.lido === lido) {
         novos.set(v.idVeiculo, { ...ant, props });
@@ -411,11 +427,9 @@ export function MapaOperador() {
       )}
       <aside className="flex min-h-0 flex-col gap-5 overflow-y-auto">
         <section className="grid gap-2 rounded-md border border-surface-2 bg-surface p-4">
-          <h2 className="text-sm font-bold">
-            Horário do replay{relogio && ` (${descreverJanela(Date.parse(relogio.janela.inicio), Date.parse(relogio.janela.fim))})`}
-          </h2>
+          <h2 className="text-sm font-bold">{relogio?.fonte === "ao_vivo" ? "Operação ao vivo · SMTR" : `Horário do replay${relogio ? ` (${descreverJanela(Date.parse(relogio.janela.inicio), Date.parse(relogio.janela.fim))})` : ""}`}</h2>
           <p className="font-mono text-2xl font-medium">{dados ? hora(dados.instante) : "—"}</p>
-          {inicio !== undefined && fim !== undefined && (
+          {relogio?.fonte !== "ao_vivo" && inicio !== undefined && fim !== undefined && (
             <input
               type="range"
               min={inicio}
@@ -432,24 +446,25 @@ export function MapaOperador() {
             disabled={t === undefined}
             className="w-fit text-sm font-semibold text-verde underline disabled:text-text-muted disabled:no-underline"
           >
-            {t === undefined ? "Seguindo o relógio simulado" : "Voltar ao relógio simulado"}
+            {relogio?.fonte === "ao_vivo" ? "Seguindo o horário atual" : t === undefined ? "Seguindo o relógio simulado" : "Voltar ao relógio simulado"}
           </button>
         </section>
 
         <section className="grid gap-2">
           <h2 className="text-sm font-bold">Camadas</h2>
+          {relogio?.fonte === "ao_vivo" && <p className="text-xs text-text-muted">Lentidão e falta de serviço aguardam validação da cobertura ao vivo.</p>}
           {(Object.keys(NOMES) as Camada[]).map((c) => {
             const legenda = LEGENDA[c];
             return (
             <div key={c} className="grid gap-1">
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={visiveis[c]} onChange={(e) => setVisiveis({ ...visiveis, [c]: e.target.checked })} />
+                <input type="checkbox" disabled={relogio?.fonte === "ao_vivo" && (c === "lentos" || c === "falta")} checked={visiveis[c]} onChange={(e) => setVisiveis({ ...visiveis, [c]: e.target.checked })} />
                 {c === "veiculos" && <Icone forma={ONIBUS} base="mapa-onibus" contraste="on-profundo" className="size-4 shrink-0" />}
                 {c === "incidentes" && <Icone forma={ALERTA} base="apoio" contraste="on-profundo" className="size-4 shrink-0" />}
                 {COR_CAMADA[c] && (
                   <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: `var(--${COR_CAMADA[c]})` }} />
                 )}
-                {NOMES[c]}
+                {c === "veiculos" && relogio?.fonte === "ao_vivo" ? "Ônibus e BRT · SMTR" : NOMES[c]}
                 {dados && c === "lentos" && <span className="text-text-muted">({dados.lentos.length})</span>}
                 {dados && c === "falta" && <span className="text-text-muted">({dados.faltaServico.length})</span>}
                 {dados && c === "incidentes" && <span className="text-text-muted">({dados.incidentes.length})</span>}

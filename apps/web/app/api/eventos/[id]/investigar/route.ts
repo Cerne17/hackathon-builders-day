@@ -1,4 +1,6 @@
-import { dadosDoBanco, dadosMonitorDoBanco, investigarETriar, rastroNoBanco } from "@repo/agent";
+import { dadosOperacao } from "@/lib/dados-operacao";
+import { contextoHttp, validarContexto } from "@/lib/relogio";
+import { investigarETriar, rastroNoBanco } from "@repo/agent";
 import { createDb, triagens } from "@repo/db";
 import { exigirOperador } from "@/lib/sessao";
 
@@ -18,12 +20,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const { id: idEvento } = await ctx.params;
 
   const db = createDb();
-  const dados = { ...dadosDoBanco(db), ...dadosMonitorDoBanco(db) };
+  const contexto = await contextoHttp(db);
+  if (contexto instanceof Response) return contexto;
+  const conflito = validarContexto(req, contexto);
+  if (conflito) return conflito;
+  const dados = dadosOperacao(db, contexto);
   if (!(await dados.buscarEvento(idEvento))) {
     return Response.json({ erro: "Evento não encontrado" }, { status: 404 });
   }
 
-  const r = await investigarETriar({ idEvento, dados, rastro: rastroNoBanco(db) });
+  const r = await investigarETriar({ idEvento, dados, rastro: rastroNoBanco(db, contexto) });
 
   const [salva] = await db
     .insert(triagens)

@@ -1,6 +1,7 @@
 import { agentSteps, and, createDb, decisoes, desc, eq, eventos, incidentes, sql, triagens } from "@repo/db";
 import { headers } from "next/headers";
 import { z } from "zod";
+import { contextoHttp, validarContexto } from "@/lib/relogio";
 import { exigirPapel } from "@/lib/sessao";
 
 const corpo = z
@@ -33,11 +34,15 @@ export async function POST(req: Request, ctx: RouteContext<"/api/operador/incide
   const c = parsed.data;
 
   const db = createDb();
+  const contexto = await contextoHttp(db);
+  if (contexto instanceof Response) return contexto;
+  const conflito = validarContexto(req, contexto);
+  if (conflito) return conflito;
   const [triagem] = await db
     .select({ id: triagens.id, runId: triagens.runId, textoSugerido: triagens.textoSugerido, recomendacao: triagens.recomendacao })
     .from(triagens)
     .innerJoin(eventos, eq(triagens.idEvento, eventos.idEvento))
-    .where(and(eq(triagens.id, c.triagemId), eq(eventos.idIncidente, id)))
+    .where(and(eq(triagens.id, c.triagemId), eq(eventos.idIncidente, id), eq(eventos.fonte, contexto.fonte)))
     .limit(1);
   if (!triagem) return Response.json({ erro: "Triagem não pertence a este incidente" }, { status: 404 });
 
@@ -50,7 +55,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/operador/incide
   const [reivindicado] = await db
     .update(incidentes)
     .set({ status: "decidido" })
-    .where(and(eq(incidentes.id, id), sql`${incidentes.status} <> 'decidido'`))
+    .where(and(eq(incidentes.id, id), eq(incidentes.fonte, contexto.fonte), sql`${incidentes.status} <> 'decidido'`))
     .returning({ id: incidentes.id });
   if (!reivindicado) return Response.json({ erro: "Este incidente já foi decidido." }, { status: 409 });
 
@@ -58,7 +63,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/operador/incide
   try {
     [decisao] = await db
       .insert(decisoes)
-      .values({ triagemId: triagem.id, decisaoHumana: c.decisao, operador, textoFinal })
+      .values({ triagemId: triagem.id, decisaoHumana: c.decisao, operador, textoFinal, ...(contexto.fonte === "ao_vivo" ? { vigenciaInicio: new Date(contexto.instante), vigenciaFim: new Date(contexto.instante + 30 * 60_000) } : {}) })
       .returning();
   } catch (e) {
     // Unique triagem_id (one decision per triage) or a write error: give the incident back.

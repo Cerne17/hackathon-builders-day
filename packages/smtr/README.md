@@ -1,6 +1,8 @@
 # @repo/smtr
 
-Adaptador dos feeds públicos de posições de ônibus e BRT da SMTR (#129).
+Coletor persistente e contratos dos feeds públicos de ônibus e BRT (#130).
+Reutiliza normalização e vínculo do adaptador `@repo/gps` entregue no PR #137.
+A biblioteca oficial Protobuf é usada somente nas fixtures de teste.
 Protobuf GTFS-Realtime 2.0, snapshot completo. Não usa a API ITS nem o JSON
 legado. Nenhuma chamada de IA, escrita no banco ou coleta implícita ao importar.
 

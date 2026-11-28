@@ -1,5 +1,7 @@
 "use client";
 
+import { headersContexto } from "@/lib/relogio-cliente";
+
 import { useRouter } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
 
@@ -153,7 +155,7 @@ export function Fila({
   async function coordenar() {
     setCoordenando(true);
     setErroFila(undefined);
-    const r = await fetch("/api/operador/incidentes/coordenar", { method: "POST" }).catch(() => null);
+    const r = await fetch("/api/operador/incidentes/coordenar", { method: "POST", headers: headersContexto() }).catch(() => null);
     if (!r?.ok) setErroFila("Não foi possível buscar novos eventos. Tente novamente.");
     setCoordenando(false);
     router.refresh();
@@ -286,7 +288,7 @@ function Cartao({ incidente: i, onConcluido }: { incidente: IncidenteFila; onCon
     if (!i.idEventoRepresentativo) return;
     setPendente("investigar");
     setErro(undefined);
-    const r = await fetch(`/api/eventos/${encodeURIComponent(i.idEventoRepresentativo)}/investigar`, { method: "POST" }).catch(() => null);
+    const r = await fetch(`/api/eventos/${encodeURIComponent(i.idEventoRepresentativo)}/investigar`, { method: "POST", headers: headersContexto() }).catch(() => null);
     setPendente(undefined);
     if (!r?.ok) return setErro("Os agentes não concluíram a investigação. Tente novamente.");
     router.refresh();
@@ -301,7 +303,7 @@ function Cartao({ incidente: i, onConcluido }: { incidente: IncidenteFila; onCon
     setErro(undefined);
     const r = await fetch(`/api/operador/incidentes/${i.id}/decisao`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...headersContexto() },
       body: JSON.stringify({
         triagemId: t.id,
         decisao,

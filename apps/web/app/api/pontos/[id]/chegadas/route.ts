@@ -3,7 +3,7 @@ import { consultaChegadasPonto } from "@repo/shared";
 import { z } from "zod";
 import { chegadasDoPonto } from "@/lib/consultas-passageiro";
 import { erroConsulta } from "@/lib/passageiro";
-import { instanteDaConsulta } from "@/lib/relogio";
+import { contextoHttp } from "@/lib/relogio";
 
 /**
  * GET /api/pontos/:id/chegadas?t=<ISO>&uso=<embarque|desembarque>
@@ -16,8 +16,10 @@ export async function GET(req: Request, ctx: RouteContext<"/api/pontos/[id]/cheg
   if (!q.success) return erroConsulta(z.treeifyError(q.error));
 
   const db = createDb();
-  const T = await instanteDaConsulta(db, q.data.t);
-  const r = await chegadasDoPonto(db, id, T, q.data.uso);
+  const contexto = await contextoHttp(db, q.data.t);
+  if (contexto instanceof Response) return contexto;
+  const T = contexto.instante;
+  const r = await chegadasDoPonto(db, id, contexto, q.data.uso);
   if (!r) return Response.json({ erro: "Ponto não encontrado" }, { status: 404 });
 
   return Response.json({ instante: new Date(T).toISOString(), ...r });

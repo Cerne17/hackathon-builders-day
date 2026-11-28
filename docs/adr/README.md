@@ -16,4 +16,6 @@ propor mudança estrutural; mudar uma decisão = novo ADR que substitui o antigo
 | [0009](0009-telegram.md) | Telegram como canal da demo de trajetos | Aceita |
 | [0008](0008-qualquer-dia-e-horario.md) | Qualquer dia da semana e qualquer horário | Aceita |
 
+| [0010](0010-smtr-ao-vivo.md) | Contexto compartilhado e posições ao vivo da SMTR | Proposta |
+
 Modelo para um ADR novo: copie qualquer um e troque o número.

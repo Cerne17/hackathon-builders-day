@@ -14,11 +14,11 @@ import {
   inArray,
   incidentes,
   lte,
-  posicoesReplay,
   sql,
 } from "@repo/db";
 import { type PontoTracado, faixaLocal, projetar } from "@repo/eta";
-import { minutoDoInstante } from "@repo/gps";
+import { comoContexto, type ConsultaOperacao } from "@repo/shared";
+import { leituraPosicoes } from "./posicoes";
 import { GPS_MUDO_S } from "@repo/shared";
 import { horaLocal, redeEta, trilhasRecentes } from "./passageiro";
 import { tracadosDosVeiculos, vincular } from "./vinculo";
@@ -47,22 +47,15 @@ async function intervalos(db: Db, T: number) {
   return m;
 }
 
-export async function camadasDoMapa(db: Db, T: number) {
+export async function camadasDoMapa(db: Db, consulta: ConsultaOperacao) {
+  const contexto = comoContexto(consulta), T = contexto.instante;
   const [rede, trilhas, headways, frota, incs] = await Promise.all([
     redeEta(db),
-    trilhasRecentes(db, "todos", T),
+    trilhasRecentes(db, "todos", contexto),
     intervalos(db, T),
-    db
-      .select({
-        idVeiculo: posicoesReplay.idVeiculo,
-        servico: posicoesReplay.servico,
-        shapeId: posicoesReplay.shapeId,
-        lat: posicoesReplay.latitude,
-        lon: posicoesReplay.longitude,
-        idadeS: posicoesReplay.idadeS,
-      })
-      .from(posicoesReplay)
-      .where(eq(posicoesReplay.instante, new Date(minutoDoInstante(T)))),
+    leituraPosicoes(db).frota(contexto).then(ps => ps.map(p => ({ idVeiculo: p.idVeiculo, servico: p.servico,
+      shapeId: p.shapeId, lat: p.latitude, lon: p.longitude, idadeS: p.idadeS, modal: p.modal ?? "onibus",
+      vinculo: p.vinculo ?? "trip_id", registradoEm: p.registradoEm.toISOString() }))),
     db
       .select({
         id: incidentes.id,
@@ -74,7 +67,7 @@ export async function camadasDoMapa(db: Db, T: number) {
       })
       .from(incidentes)
       // Availability rule (#56): only incidents that had started by T.
-      .where(and(inArray(incidentes.status, ["aberto", "triado"]), lte(incidentes.janelaInicio, new Date(T)))),
+      .where(and(eq(incidentes.fonte, contexto.fonte), inArray(incidentes.status, ["aberto", "triado"]), lte(incidentes.janelaInicio, new Date(T)))),
   ]);
   const faixa = faixaLocal(T);
   // The map animates each bus along its shape: a wrong link draws it on another line (#142).
@@ -102,7 +95,7 @@ export async function camadasDoMapa(db: Db, T: number) {
   const esperas = new Map<string, { shapeId: string; esperaS: number; intervaloS: number; razao: number; fonte: string }[]>();
   // Every shape with planned service now: one with no bus on it at all is the
   // worst lack of service (trip that did not leave), not an absence of data.
-  for (const shapeId of new Set([...porShape.keys(), ...headways.keys()])) {
+  for (const shapeId of contexto.fonte === "demonstracao" ? new Set([...porShape.keys(), ...headways.keys()]) : []) {
     const tr = rede.tracado(shapeId);
     if (!tr) continue;
     const vs = porShape.get(shapeId) ?? [];
@@ -168,6 +161,7 @@ export async function camadasDoMapa(db: Db, T: number) {
   });
 
   return {
+    fonte: contexto.fonte,
     instante: new Date(T).toISOString(),
     veiculos: frota.map((v) => ({ ...v, shapeId: vincular(v, tracadosFrota).shapeId, gpsMudo: v.idadeS > GPS_MUDO_S })),
     lentos,

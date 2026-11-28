@@ -32,7 +32,7 @@ export function TelaLinha({
   const paradas = useMemo(() => (linha?.pontos ?? []).map((p) => ({ lat: p.lat, lon: p.lon })), [linha?.pontos]);
   const paradasIds = useMemo(() => (linha?.pontos ?? []).map((p) => p.stopId), [linha?.pontos]);
   const onibus = useMemo(
-    () => (linha?.veiculos ?? []).map((v) => ({ id: v.idVeiculo, lat: v.lat, lon: v.lon, destaque: !v.gpsMudo, mudo: v.gpsMudo })),
+    () => (linha?.veiculos ?? []).map((v) => ({ id: v.idVeiculo, lat: v.lat, lon: v.lon, destaque: !v.gpsMudo, mudo: v.gpsMudo, rotulo: `${v.modal === "brt" ? "BRT" : "Ônibus"} · ${v.idVeiculo} · GPS há ${v.idadeS} s${v.registradoEm ? ` · ${new Date(v.registradoEm).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : ""}` })),
     [linha?.veiculos],
   );
   const enquadrar = useMemo(() => paradas.filter((_, i, a) => i === 0 || i === a.length - 1 || i % 8 === 0), [paradas]);
@@ -75,6 +75,7 @@ export function TelaLinha({
             ? `${ativos} ônibus com GPS agora${linha.intervaloMin !== null ? ` · planejado a cada ${linha.intervaloMin} min` : ""}`
             : (erro ?? "Carregando a linha…")}
         </p>
+        {linha?.fonte === "ao_vivo" && <p className="text-xs text-text-muted">Previsões ao vivo disponíveis somente nas linhas já validadas.</p>}
         {linha && <Avisos linhas={[linha.linha]} />}
         <ol className="-mx-1 min-h-0 overflow-y-auto">
           {(linha?.pontos ?? []).map((p) => (

@@ -27,17 +27,20 @@ const paraEvento = (e: typeof eventos.$inferSelect): Evento => ({
 });
 
 /** Production data source for the triage tools (Neon via Drizzle). */
-export function dadosDoBanco(db: Db): TriagemDados {
+export type EscopoDados = { fonte: "demonstracao" | "ao_vivo"; ate: number };
+const escopoPadrao: EscopoDados = { fonte: "demonstracao", ate: Number.POSITIVE_INFINITY };
+const teto = (escopo: EscopoDados, antesDe: string) => new Date(Math.min(escopo.ate, Date.parse(antesDe)));
+export function dadosDoBanco(db: Db, escopo = escopoPadrao): TriagemDados {
   return {
     async buscarEvento(idEvento) {
-      const [e] = await db.select().from(eventos).where(eq(eventos.idEvento, idEvento)).limit(1);
+      const [e] = await db.select().from(eventos).where(and(eq(eventos.idEvento, idEvento), eq(eventos.fonte, escopo.fonte), Number.isFinite(escopo.ate) ? lte(eventos.detectadoEm, new Date(escopo.ate)) : undefined)).limit(1);
       return e ? paraEvento(e) : null;
     },
     async eventosRecentesDaLinha(servico, antesDe, limite) {
       const rows = await db
         .select()
         .from(eventos)
-        .where(and(eq(eventos.servico, servico), lt(eventos.detectadoEm, new Date(antesDe))))
+        .where(and(eq(eventos.servico, servico), eq(eventos.fonte, escopo.fonte), lt(eventos.detectadoEm, teto(escopo, antesDe))))
         .orderBy(desc(eventos.detectadoEm))
         .limit(limite);
       return rows.map(paraEvento);
@@ -47,7 +50,7 @@ export function dadosDoBanco(db: Db): TriagemDados {
         .select({ tipo: relatos.tipo, stopId: relatos.stopId, instante: relatos.instante, texto: relatos.texto })
         .from(relatos)
         // Automated connection checks are marked TESTE-*: never evidence.
-        .where(and(eq(relatos.servico, servico), lt(relatos.instante, new Date(antesDe)), sql`${relatos.servico} not like 'TESTE%'`))
+        .where(and(eq(relatos.servico, servico), eq(relatos.fonte, escopo.fonte), lt(relatos.instante, teto(escopo, antesDe)), sql`${relatos.servico} not like 'TESTE%'`))
         .orderBy(desc(relatos.instante))
         .limit(limite);
       return rows.map((r) => ({ ...r, instante: r.instante.toISOString() }));
@@ -64,7 +67,7 @@ export function dadosDoBanco(db: Db): TriagemDados {
         .from(decisoes)
         .innerJoin(triagens, eq(decisoes.triagemId, triagens.id))
         .innerJoin(eventos, eq(triagens.idEvento, eventos.idEvento))
-        .where(eq(eventos.tipo, tipo))
+        .where(and(eq(eventos.tipo, tipo), eq(eventos.fonte, escopo.fonte), Number.isFinite(escopo.ate) ? lte(eventos.detectadoEm, new Date(escopo.ate)) : undefined, escopo.fonte === "ao_vivo" ? lte(decisoes.decididoEm, new Date(escopo.ate)) : undefined))
         .orderBy(desc(decisoes.decididoEm))
         .limit(limite);
     },
@@ -83,7 +86,8 @@ const paraPosicao = (p: typeof posicoesReplay.$inferSelect): PosicaoReplay => ({
  * replay rows also at `registrado_em`, so nothing after the event leaks in.
  * Stretch normals come from the replay itself until GTFS tables exist (issue #9).
  */
-export function dadosMonitorDoBanco(db: Db): MonitorDados {
+export function dadosMonitorDoBanco(db: Db, escopo = escopoPadrao, lerPosicoes?: (filtro: { servico?: string; idVeiculo?: string }, desde: string, ate: string) => Promise<PosicaoReplay[]>): MonitorDados {
+  if (escopo.fonte === "ao_vivo" && !lerPosicoes) throw new Error("Monitor ao vivo exige leitor de posições da mesma fonte");
   const posicoes = async (filtro: ReturnType<typeof eq>, desde: string, ate: string) => {
     const rows = await db
       .select()
@@ -100,14 +104,16 @@ export function dadosMonitorDoBanco(db: Db): MonitorDados {
     return rows.map(paraPosicao);
   };
   const posicoesDaLinha = (servico: string, desde: string, ate: string) =>
-    posicoes(eq(posicoesReplay.servico, servico), desde, ate);
+    lerPosicoes ? lerPosicoes({ servico }, desde, ate) : posicoes(eq(posicoesReplay.servico, servico), desde, ate);
 
   return {
-    buscarEvento: dadosDoBanco(db).buscarEvento,
-    posicoesDoVeiculo: (idVeiculo, desde, ate) => posicoes(eq(posicoesReplay.idVeiculo, idVeiculo), desde, ate),
+    buscarEvento: dadosDoBanco(db, escopo).buscarEvento,
+    posicoesDoVeiculo: (idVeiculo, desde, ate) => lerPosicoes ? lerPosicoes({ idVeiculo }, desde, ate) : posicoes(eq(posicoesReplay.idVeiculo, idVeiculo), desde, ate),
     posicoesDaLinha,
     async historicoDoTrecho(servico, shapeId, desde, ate) {
-      return resumirHistorico(await posicoesDaLinha(servico, desde, ate), shapeId, desde, ate);
+      const resumo = resumirHistorico(await posicoesDaLinha(servico, desde, ate), shapeId, desde, ate);
+      return escopo.fonte === "ao_vivo" ? { ...resumo, fonte: "posicoes_ao_vivo" as const,
+        observacao: "Janela recente da SMTR; não é referência histórica de normalidade." } : resumo;
     },
     async tracado(shapeId) {
       const [s] = await db
@@ -137,7 +143,7 @@ export function dadosMonitorDoBanco(db: Db): MonitorDados {
         .from(eventos)
         .leftJoin(triagens, eq(triagens.idEvento, eventos.idEvento))
         .leftJoin(decisoes, eq(decisoes.triagemId, triagens.id))
-        .where(and(eq(eventos.servico, servico), lt(eventos.detectadoEm, new Date(antesDe))))
+        .where(and(eq(eventos.servico, servico), eq(eventos.fonte, escopo.fonte), lt(eventos.detectadoEm, teto(escopo, antesDe))))
         .orderBy(desc(eventos.detectadoEm), desc(triagens.avaliadoEm), desc(decisoes.decididoEm))
         .limit(limite * 4);
       // Keep the latest triage and decision per event.
@@ -151,7 +157,7 @@ export function dadosMonitorDoBanco(db: Db): MonitorDados {
 }
 
 /** Production trace: one `agent_runs` row per run, one `agent_steps` row per step. */
-export function rastroNoBanco(db: Db): Rastro {
+export function rastroNoBanco(db: Db, contexto?: unknown): Rastro {
   const gravarPassos = async (runId: string, passos: Parameters<Rastro["falhar"]>[2]) => {
     if (passos.length) {
       await db.insert(agentSteps).values(passos.map((p) => ({ ...p, runId, payload: p.payload ?? null })));
@@ -159,7 +165,7 @@ export function rastroNoBanco(db: Db): Rastro {
   };
   return {
     async iniciar(agent, model, input) {
-      const [run] = await db.insert(agentRuns).values({ agent, model, input }).returning({ id: agentRuns.id });
+      const [run] = await db.insert(agentRuns).values({ agent, model, input: contexto ? { consulta: input, contexto } : input }).returning({ id: agentRuns.id });
       return run.id;
     },
     async concluir(runId, { output, passos, inputTokens, outputTokens }) {

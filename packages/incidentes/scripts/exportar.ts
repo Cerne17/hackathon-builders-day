@@ -7,7 +7,7 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { createDb, decisoes, eventos, sql, triagens } from "@repo/db";
+import { createDb, decisoes, eq, eventos, sql, triagens } from "@repo/db";
 import { COLUNAS_ACOES, gerarCsv, gerarEntregas, linhasAcoes } from "../src/exportar";
 
 async function main() {
@@ -20,7 +20,7 @@ async function main() {
   }
   const db = createDb();
   const [evs, tris, decs] = await Promise.all([
-    db.select().from(eventos),
+    db.select().from(eventos).where(eq(eventos.fonte, "demonstracao")),
     db.select().from(triagens),
     db.select().from(decisoes),
   ]);
@@ -35,8 +35,12 @@ async function main() {
     ).rows.map((r) => (r as { id: string }).id),
   );
 
-  const { eventosCsv, decisoesCsv } = gerarEntregas(evs, tris, decs);
-  const acoesCsv = gerarCsv(COLUNAS_ACOES, linhasAcoes(tris, decs, notificadas));
+  const ids = new Set(evs.map(e => e.idEvento));
+  const triagensDemo = tris.filter(t => ids.has(t.idEvento));
+  const idsTriagens = new Set(triagensDemo.map(t => t.id));
+  const decisoesDemo = decs.filter(d => idsTriagens.has(d.triagemId));
+  const { eventosCsv, decisoesCsv } = gerarEntregas(evs, triagensDemo, decisoesDemo);
+  const acoesCsv = gerarCsv(COLUNAS_ACOES, linhasAcoes(triagensDemo, decisoesDemo, notificadas));
   const dir = fileURLToPath(new URL("../../../entregas/", import.meta.url));
   mkdirSync(dir, { recursive: true });
   writeFileSync(`${dir}eventos.csv`, eventosCsv);

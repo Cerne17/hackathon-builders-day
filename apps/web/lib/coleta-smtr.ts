@@ -31,10 +31,10 @@ export function repositorioColeta(db: Db, versaoGtfs: string): RepositorioColeta
         with concessao as materialized (
           select modal from smtr_feeds where modal = ${modal} and token = ${token}::uuid and lease_ate > now() for update
         ), gravadas as (
-          insert into posicoes_ao_vivo (instante, id_veiculo, servico, sentido, shape_id, latitude, longitude, velocidade, registrado_em, publicado_em, versao_gtfs, modal, vinculo)
-          select to_timestamp(x."recebidoEm"/1000), x."idVeiculo", x.servico, x.sentido, x."shapeId", x.lat, x.lon, x.velocidade,
+          insert into posicoes_ao_vivo (route_id, trip_id, rumo, instante, id_veiculo, servico, sentido, shape_id, latitude, longitude, velocidade, registrado_em, publicado_em, versao_gtfs, modal, vinculo)
+          select x."routeId", x."tripId", x.rumo, to_timestamp(x."recebidoEm"/1000), x."idVeiculo", x.servico, x.sentido, x."shapeId", x.lat, x.lon, x.velocidade,
             to_timestamp(x."registradoEm"/1000), to_timestamp(x."publicadoEm"/1000), x."versaoGtfs", x.modal, x.vinculo
-          from jsonb_to_recordset(${JSON.stringify(pos)}::jsonb) as x("recebidoEm" double precision, "idVeiculo" text,
+          from jsonb_to_recordset(${JSON.stringify(pos)}::jsonb) as x("routeId" text, "tripId" text, rumo real, "recebidoEm" double precision, "idVeiculo" text,
             servico text, sentido text, "shapeId" text, lat double precision, lon double precision, velocidade real,
             "registradoEm" double precision, "publicadoEm" double precision, "versaoGtfs" text, modal text, vinculo text)
           where exists(select 1 from concessao)

@@ -3,7 +3,7 @@ import { type RespostaRelato, corpoRelato } from "@repo/shared";
 import { z } from "zod";
 import { criarLimite, ipDe } from "@/lib/limite";
 import { erroConsulta } from "@/lib/passageiro";
-import { instanteDaConsulta } from "@/lib/relogio";
+import { contextoHttp, validarContexto } from "@/lib/relogio";
 
 /** At most 5 reports per client every 10 real minutes (#103): reports feed the operator's panel. */
 const limite = criarLimite({ maximo: 5, janelaMs: 10 * 60_000 });
@@ -25,12 +25,16 @@ export async function POST(req: Request) {
   if (!q.success) return erroConsulta(z.treeifyError(q.error));
   const r = q.data;
   const db = createDb();
-  const T = await instanteDaConsulta(db);
+  const contexto = await contextoHttp(db);
+  if (contexto instanceof Response) return contexto;
+  const conflito = validarContexto(req, contexto);
+  if (conflito) return conflito;
+  const T = contexto.instante;
   const instante = new Date(T);
 
   const [novo] = await db
     .insert(relatos)
-    .values({ ...r, texto: r.texto || null, instante })
+    .values({ ...r, texto: r.texto || null, instante, fonte: contexto.fonte })
     .returning({ id: relatos.id });
 
   const mesmoLugar = [r.servico && eq(relatos.servico, r.servico), r.stopId && eq(relatos.stopId, r.stopId)].filter(
@@ -44,6 +48,7 @@ export async function POST(req: Request) {
       .where(
         and(
           eq(relatos.tipo, r.tipo),
+          eq(relatos.fonte, contexto.fonte),
           gte(relatos.instante, new Date(T - JANELA_MS)),
           lte(relatos.instante, instante),
           or(...mesmoLugar),

@@ -1,6 +1,7 @@
 import {
   type Db,
   asc,
+  and,
   decisoes,
   desc,
   eq,
@@ -35,19 +36,19 @@ const colunasIncidente = {
 };
 
 /** Production storage for `coordenar` (Neon via Drizzle). */
-export function repositorioDoBanco(db: Db): RepositorioIncidentes {
+export function repositorioDoBanco(db: Db, fonte: "demonstracao" | "ao_vivo" = "demonstracao"): RepositorioIncidentes {
   return {
     eventosSemIncidente: () =>
       db
         .select(colunasEvento)
         .from(eventos)
-        .where(sql`${eventos.idIncidente} is null`)
+        .where(and(sql`${eventos.idIncidente} is null`, eq(eventos.fonte, fonte)))
         .orderBy(asc(eventos.detectadoEm)),
     incidentesAtivos: (): Promise<Incidente[]> =>
       db
         .select(colunasIncidente)
         .from(incidentes)
-        .where(inArray(incidentes.status, ["aberto", "triado"])),
+        .where(and(eq(incidentes.fonte, fonte), inArray(incidentes.status, ["aberto", "triado"]))),
     async eventosDosIncidentes(ids) {
       if (!ids.length) return [];
       const rows = await db
@@ -57,15 +58,15 @@ export function repositorioDoBanco(db: Db): RepositorioIncidentes {
       return rows.map((r) => ({ ...r, idIncidente: r.idIncidente! }));
     },
     async criarIncidente(dados) {
-      const [r] = await db.insert(incidentes).values(dados).returning({ id: incidentes.id });
+      const [r] = await db.insert(incidentes).values({ ...dados, fonte }).returning({ id: incidentes.id });
       return r.id;
     },
     async atualizarIncidente(id, dados) {
-      await db.update(incidentes).set(dados).where(eq(incidentes.id, id));
+      await db.update(incidentes).set(dados).where(and(eq(incidentes.id, id), eq(incidentes.fonte, fonte)));
     },
     async vincularEventos(id, ids) {
       if (ids.length) {
-        await db.update(eventos).set({ idIncidente: id }).where(inArray(eventos.idEvento, ids));
+        await db.update(eventos).set({ idIncidente: id }).where(and(inArray(eventos.idEvento, ids), eq(eventos.fonte, fonte)));
       }
     },
   };
@@ -82,11 +83,12 @@ export type IncidenteDaFila = typeof incidentes.$inferSelect & {
  * the rest, each group by priority (highest first), with their events and
  * latest triage attached.
  */
-export async function filaDeIncidentes(db: Db, limite = 100): Promise<IncidenteDaFila[]> {
+export async function filaDeIncidentes(db: Db, limite = 100, fonte: "demonstracao" | "ao_vivo" = "demonstracao"): Promise<IncidenteDaFila[]> {
   const ativo = sql<number>`case when ${incidentes.status} in ('aberto', 'triado') then 0 else 1 end`;
   const incs = await db
     .select()
     .from(incidentes)
+    .where(eq(incidentes.fonte, fonte))
     .orderBy(ativo, desc(incidentes.prioridade), desc(incidentes.janelaFim))
     .limit(limite);
   if (!incs.length) return [];

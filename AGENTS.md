@@ -41,6 +41,7 @@ packages/
   incidentes/ # Incident coordinator (code, ADR 0006) + delivery CSV export
   routing/    # Transfer routing: bounded Bellman-Ford over the GTFS (ADR 0007)
   gps/        # GPS cleaning, replay snapshots, simulated clock, GTFS-Realtime adapter
+  smtr/       # Persistent SMTR collector contracts and quality (#130)
   detector/   # Rule-based event detector (level 2) over the replay
   shared/     # Shared types, schemas, utils used by web + api
 data/         # Event dataset, gitignored; `pnpm data:fetch` (ADR 0004)
@@ -53,7 +54,7 @@ docs/
 Rules:
 - `apps/*` never import from other `apps/*`. Share code through `packages/*`.
 - Replay time is shared by operator and passenger. Resolve it once per request with
-  `apps/web/lib/relogio.ts::instanteDaConsulta`; pass the resulting T to domain functions.
+  `apps/web/lib/relogio.ts::contextoDaConsulta` (`contextoHttp` for APIs); pass source, GTFS version, revision and T to domain functions.
   Passenger clients never generate their own `t`. See ADR 0007.
 - Environment variables live in Vercel. Commit only `.env.example`, never `.env*` with real values.
 - Never commit the dataset. Large computation runs in code; the agent reads results through tools (ADR 0004).
