@@ -114,6 +114,8 @@ export function Mapa(p: PropsMapa) {
       attributionControl: { compact: true },
     });
     mapa.current = m;
+    const ro = new ResizeObserver(() => m.resize());
+    ro.observe(caixa.current);
     m.on("load", () => {
       const texto = cssVar("--text", "black");
       m.addSource("percorrido", { type: "geojson", data: linhaGeo(undefined) });
@@ -129,6 +131,7 @@ export function Mapa(p: PropsMapa) {
     });
     const ons = onibus.current;
     return () => {
+      ro.disconnect();
       ons.forEach((mk) => mk.remove());
       ons.clear();
       m.remove();
@@ -220,5 +223,11 @@ export function Mapa(p: PropsMapa) {
     m.easeTo({ pitch: p.tresD ? 55 : 0, duration: 700 });
   }, [pronto, p.tresD]);
 
-  return <div ref={caixa} className="absolute inset-0 bg-surface-2" aria-label="Mapa" role="img" />;
+  // MapLibre sets `position: relative` on its container, so the container fills
+  // an absolute wrapper instead of being absolute itself.
+  return (
+    <div className="absolute inset-0 bg-surface-2">
+      <div ref={caixa} className="h-full w-full" aria-label="Mapa" role="img" />
+    </div>
+  );
 }

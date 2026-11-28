@@ -47,7 +47,7 @@ export async function planejarRotas(
   const acesso = g.grade.proximos(origem.lat, origem.lon, RAIO_ACESSO_M).slice(0, MAX_PONTOS_ETA);
   const shapes = new Set<string>();
   for (const a of acesso) for (const { t } of g.passagens.get(a.stopId) ?? []) shapes.add(g.tracados[t].shapeId);
-  const [rede, trilhas] = await Promise.all([redeEta(db), trilhasRecentes(db, [...shapes], T)]);
+  const [rede, trilhas] = await Promise.all([redeEta(db, [...shapes]), trilhasRecentes(db, [...shapes], T)]);
   const etaS = new Map<string, number>();
   for (const trilha of trilhas.values()) {
     const shapeId = trilha.at(-1)?.shapeId;
