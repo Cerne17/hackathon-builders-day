@@ -1,12 +1,35 @@
-import { createDb } from "@repo/db";
+import { createDb, eq, telegramConversas } from "@repo/db";
 import { consultarTrajeto } from "@/lib/assistente-trajeto";
 import { buscarPontosPorNome } from "@/lib/consultas-passageiro";
-import { receberTelegram } from "@/lib/telegram";
+import { type Conversas, receberTelegram } from "@/lib/telegram";
 
 export const maxDuration = 60;
 
+/** Telegram chat state in Neon, so the next message completes the request with or without "Reply". */
+function conversasNoBanco(): Conversas {
+  const db = createDb();
+  return {
+    async ler(chatId) {
+      const [r] = await db.select().from(telegramConversas).where(eq(telegramConversas.chatId, chatId)).limit(1);
+      return r ? { partida: r.partida, nomePartida: r.nomePartida, destino: r.destino, atualizadoEm: r.atualizadoEm.getTime() } : null;
+    },
+    async gravar(chatId, estado) {
+      if (!estado) {
+        await db.delete(telegramConversas).where(eq(telegramConversas.chatId, chatId));
+        return;
+      }
+      const valores = { ...estado, atualizadoEm: new Date() };
+      await db
+        .insert(telegramConversas)
+        .values({ chatId, ...valores })
+        .onConflictDoUpdate({ target: telegramConversas.chatId, set: valores });
+    },
+  };
+}
+
 export function POST(req: Request) {
   return receberTelegram(req, process.env.TELEGRAM_WEBHOOK_SECRET, {
+    conversas: conversasNoBanco(),
     consultarTrajeto,
     async buscarOrigem(nome) {
       const [ponto] = await buscarPontosPorNome(createDb(), nome, 1);

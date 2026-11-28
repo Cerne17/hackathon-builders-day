@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { RotaApi } from "@repo/shared";
-import { receberTelegram } from "./telegram";
+import { type Conversas, type EstadoConversa, receberTelegram } from "./telegram";
 
 const segredo = "segredo-de-teste";
 const instante = "2025-04-12T13:00:00Z";
@@ -55,7 +55,7 @@ test("valida o segredo e aceita apenas conversas privadas", async () => {
   assert.equal((await receberTelegram(pedido("Maracanã", "segredo-errado"), segredo, isolado)).status, 401);
   assert.equal((await receberTelegram(pedido("Maracanã", segredo, "group"), segredo, isolado)).status, 204);
   const inicio = await receberTelegram(pedido("/start"), segredo, isolado);
-  assert.match((await inicio.json()).text, /Central do Brasil/);
+  assert.match((await inicio.json()).text, /De onde você vai sair/);
 });
 
 test("responde com etapas, prazo, avisos e sugestão do trajeto consultado", async () => {
@@ -121,10 +121,65 @@ test("pede esclarecimento com botões e reaplica origem e prazo no toque", async
   assert.deepEqual(confirmados, ["cb1"]);
 });
 
-test("mostra atalhos de exemplo no /start", async () => {
+test("no /start pergunta a partida e oferece enviar a localização", async () => {
   const inicio = await receberTelegram(pedido("/start"), segredo, deps);
   const corpo = await inicio.json();
-  assert.ok(corpo.reply_markup.keyboard.flat().some((b: { text: string }) => b.text === "Quero ir ao Maracanã"));
+  assert.ok(corpo.reply_markup.keyboard.flat().some((b: { request_location?: boolean }) => b.request_location));
+});
+
+function resposta(texto: string, respondendoA: string) {
+  return new Request("http://localhost/api/telegram", {
+    method: "POST",
+    headers: { "x-telegram-bot-api-secret-token": segredo },
+    body: JSON.stringify({ message: { chat: { id: 123, type: "private" }, text: texto, reply_to_message: { text: respondendoA } } }),
+  });
+}
+
+test("só com o destino, pergunta de onde vai sair em vez de assumir", async () => {
+  const pergunta = await receberTelegram(pedido("Quero ir ao Maracanã até 10:10"), segredo, {
+    buscarOrigem: async () => assert.fail("não deve buscar origem ainda"),
+    consultarTrajeto: async () => assert.fail("não deve planejar sem partida"),
+  });
+  const corpo = await pergunta.json();
+  assert.match(corpo.text, /^Destino: Maracanã até 10:10\nDe onde você vai sair\?/);
+  assert.ok(corpo.reply_markup.keyboard.flat().some((b: { request_location?: boolean }) => b.request_location));
+
+  const rota = await receberTelegram(resposta("Praça Tiradentes", corpo.text), segredo, {
+    ...deps,
+    async buscarOrigem(nome) {
+      assert.equal(nome, "Praça Tiradentes");
+      return deps.buscarOrigem(nome);
+    },
+    async consultarTrajeto(input) {
+      assert.equal(input.origem, "A");
+      assert.match(input.pergunta, /Maracanã/);
+      assert.equal(input.chegarAte, "10:10");
+      return deps.consultarTrajeto(input);
+    },
+  });
+  const final = await rota.json();
+  assert.match(final.text, /Rota recomendada até Maracanã\nSaída de Praça Tiradentes/);
+});
+
+test("com a localização, pergunta o destino e usa as coordenadas como partida", async () => {
+  const local = new Request("http://localhost/api/telegram", {
+    method: "POST",
+    headers: { "x-telegram-bot-api-secret-token": segredo },
+    body: JSON.stringify({ message: { chat: { id: 123, type: "private" }, location: { latitude: -22.9035, longitude: -43.1909 } } }),
+  });
+  const pergunta = await (await receberTelegram(local, segredo, deps)).json();
+  assert.match(pergunta.text, /Para onde você vai\?/);
+  assert.equal(pergunta.reply_markup.force_reply, true);
+
+  const rota = await receberTelegram(resposta("Maracanã", pergunta.text), segredo, {
+    ...deps,
+    async consultarTrajeto(input) {
+      assert.equal(input.origem, "-22.90350,-43.19090");
+      assert.equal(input.pergunta, "Maracanã");
+      return deps.consultarTrajeto(input);
+    },
+  });
+  assert.match((await rota.json()).text, /Saída de sua localização/);
 });
 
 test("o comando /ponto digitado continua funcionando", async () => {
@@ -136,4 +191,82 @@ test("o comando /ponto digitado continua funcionando", async () => {
     },
   });
   assert.match((await resp.json()).text, /Rota recomendada/);
+});
+
+/** In-memory chat state, like telegram_conversas. */
+function memoria(): Conversas {
+  const m = new Map<string, EstadoConversa>();
+  return {
+    async ler(id) {
+      return m.get(id) ?? null;
+    },
+    async gravar(id, e) {
+      if (e) m.set(id, { ...e, atualizadoEm: Date.now() });
+      else m.delete(id);
+    },
+  };
+}
+function localizacao() {
+  return new Request("http://localhost/api/telegram", {
+    method: "POST",
+    headers: { "x-telegram-bot-api-secret-token": segredo },
+    body: JSON.stringify({ message: { chat: { id: 123, type: "private" }, location: { latitude: -22.9035, longitude: -43.1909 } } }),
+  });
+}
+
+test("localização e depois o destino digitado sem responder: planeja, não pergunta a partida de novo", async () => {
+  const conversas = memoria();
+  const pergunta = await (await receberTelegram(localizacao(), segredo, { ...deps, conversas })).json();
+  assert.match(pergunta.text, /Para onde você vai\?/);
+
+  const rota = await receberTelegram(pedido("Maracanã"), segredo, {
+    ...deps,
+    conversas,
+    async consultarTrajeto(input) {
+      assert.equal(input.origem, "-22.90350,-43.19090");
+      assert.equal(input.pergunta, "Maracanã");
+      return deps.consultarTrajeto(input);
+    },
+  });
+  const corpo = await rota.json();
+  assert.doesNotMatch(corpo.text, /De onde você vai sair/);
+  assert.match(corpo.text, /Rota recomendada até Maracanã\nSaída de sua localização/);
+});
+
+test("destino e depois a partida digitada sem responder: planeja com as duas", async () => {
+  const conversas = memoria();
+  await receberTelegram(pedido("Quero ir ao Maracanã"), segredo, { ...deps, conversas });
+  const rota = await receberTelegram(pedido("Praça Tiradentes"), segredo, {
+    ...deps,
+    conversas,
+    async consultarTrajeto(input) {
+      assert.equal(input.origem, "A");
+      assert.equal(input.pergunta, "Maracanã");
+      return deps.consultarTrajeto(input);
+    },
+  });
+  assert.match((await rota.json()).text, /Saída de Praça Tiradentes/);
+});
+
+test("destino e depois a localização: planeja na hora", async () => {
+  const conversas = memoria();
+  await receberTelegram(pedido("Quero ir ao Maracanã"), segredo, { ...deps, conversas });
+  const rota = await receberTelegram(localizacao(), segredo, {
+    ...deps,
+    conversas,
+    async consultarTrajeto(input) {
+      assert.equal(input.origem, "-22.90350,-43.19090");
+      assert.equal(input.pergunta, "Maracanã");
+      return deps.consultarTrajeto(input);
+    },
+  });
+  assert.match((await rota.json()).text, /Rota recomendada/);
+});
+
+test("/start recomeça a conversa", async () => {
+  const conversas = memoria();
+  await receberTelegram(localizacao(), segredo, { ...deps, conversas });
+  await receberTelegram(pedido("/start"), segredo, { ...deps, conversas });
+  const corpo = await (await receberTelegram(pedido("Maracanã"), segredo, { ...deps, conversas })).json();
+  assert.match(corpo.text, /De onde você vai sair/);
 });
