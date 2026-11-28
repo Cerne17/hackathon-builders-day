@@ -21,6 +21,9 @@ export const consultaPontos = z.object({
 
 export const consultaChegadas = z.object({ t: instante });
 
+/** Destination search by stop name (issue #21). */
+export const consultaBusca = z.object({ q: z.string().trim().min(2).max(80) });
+
 /** "lat,lon" or a GTFS stop_id. */
 export const lugar = z.string().min(1).transform((s, ctx) => {
   const m = s.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
@@ -37,8 +40,14 @@ export const consultaRotas = z.object({
   k: z.coerce.number().int().min(1).max(5).optional(),
 });
 
+/** Comma-separated list, so the favorites screen asks for every stop/line at once. */
+const lista = z
+  .string()
+  .transform((s) => s.split(",").map((x) => x.trim()).filter(Boolean))
+  .pipe(z.array(z.string().regex(/^[\w.-]+$/)).min(1).max(50));
+
 export const consultaAlertas = z
-  .object({ ponto: z.string().min(1).optional(), linha: z.string().min(1).optional() })
+  .object({ ponto: lista.optional(), linha: lista.optional() })
   .refine((q) => q.ponto || q.linha, "informe ponto ou linha");
 
 // ---------------------------------------------------------------------------
@@ -64,6 +73,10 @@ export const linhaDoPonto = z.object({
 export type LinhaDoPontoApi = z.infer<typeof linhaDoPonto>;
 
 export const respostaPontos = z.object({ pontos: z.array(ponto) });
+
+/** Stops matching a name; stops sharing a name (one per side of the street) collapse into one. */
+export const respostaBusca = z.object({ resultados: z.array(ponto.extend({ linhas: z.array(z.string()) })) });
+export type ResultadoBuscaApi = z.infer<typeof respostaBusca>["resultados"][number];
 
 /** One bus coming to the stop. `chegada` null = GPS silent, only the last position is known. */
 export const chegada = z.object({

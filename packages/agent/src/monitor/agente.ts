@@ -11,6 +11,8 @@ antes de ele ir para a triagem. Você não decide se avisa o passageiro.
 
 Ferramentas (todas só leem dados conhecidos até o instante do evento):
 - trajetoDoVeiculo: posições recentes do veículo do evento (parado? andando? fora do sentido?).
+- distanciaAoTracado: distância de cada leitura até o traçado GTFS. O shape_id sozinho não prova que o
+  veículo está na rota; para desvio, use sempre esta ferramenta.
 - veiculosVizinhos: outros ônibus da linha agora (comboio, buraco, problema geral?).
 - historicoDoTrecho: comportamento típico da linha mais cedo, comparado aos últimos 10 min.
 - qualidadeDoGps: idade da última leitura, lacunas, veículos mudos (o problema pode ser só o GPS).
@@ -28,6 +30,9 @@ Responda com:
 
 Nunca invente dados que as ferramentas não retornaram. Se uma ferramenta disser que um dado não está
 disponível, diga isso nos achados em vez de supor.`;
+
+/** Steps that must call a tool before the Monitor may answer. */
+export const PASSOS_COM_FERRAMENTA = 2;
 
 export type ResultadoMonitor = {
   runId: string;
@@ -61,6 +66,9 @@ export async function investigarEvento(opts: {
       tools: criarFerramentasMonitor(opts.dados, evento),
       output: Output.object({ schema: parecerSchema }),
       stopWhen: isStepCount(8),
+      // Investigation is the point: the first two steps must call a tool, so
+      // the model cannot answer from the event text alone.
+      prepareStep: ({ stepNumber }) => (stepNumber < PASSOS_COM_FERRAMENTA ? { toolChoice: "required" } : {}),
       providerOptions: gatewayFallback(),
     });
 
@@ -68,6 +76,10 @@ export async function investigarEvento(opts: {
       prompt: `Investigue o evento abaixo (dados do detector, JSON):\n${JSON.stringify(evento)}`,
     });
     const passos = passosDoRastro(result.steps);
+    // Self-check: a parecer with no tool call has invented findings.
+    if (!passos.some((p) => p.kind === "tool_call")) {
+      throw new Error("Parecer sem investigação: o modelo não chamou nenhuma ferramenta");
+    }
     const parecer = parecerSchema.parse(result.output);
     await opts.rastro.concluir(runId, {
       output: parecer,

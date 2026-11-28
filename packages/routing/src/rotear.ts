@@ -72,7 +72,9 @@ export type OpcoesRota = {
 };
 
 type PaiOnibus = { tipo: "onibus"; t: number; de: number; ate: number; esperaS: number; fonte: "eta" | "intervalo" };
-type PaiPe = { tipo: "pe"; de: string | null; distM: number };
+type PaiPe =
+  | { tipo: "pe"; de: null; distM: number }
+  | { tipo: "pe"; de: string; distM: number; chegadaOnibus: PaiOnibus };
 type Pai = PaiOnibus | PaiPe;
 
 const ORIGEM = null;
@@ -110,7 +112,7 @@ export function rotear(g: GrafoPronto, op: OpcoesRota): ResultadoRotas {
         if (j === undefined || i < j) inicio.set(t, i);
       }
 
-    const porOnibus = new Set<string>();
+    const porOnibus = new Map<string, { tempo: number; pai: PaiOnibus }>();
     for (const [t, i0] of inicio) {
       const tr = g.tracados[t];
       if (tr.intervaloS === null) continue;
@@ -122,12 +124,14 @@ export function rotear(g: GrafoPronto, op: OpcoesRota): ResultadoRotas {
         if (i > i0 && abordo < Infinity) abordo += tr.tempoTrechoS[i - 1];
         const s = tr.paradas[i];
         if (abordo < (atual.get(s) ?? Infinity)) {
+          const chegada: PaiOnibus = { tipo: "onibus", t, de: embarque, ate: i, esperaS: espera, fonte };
           atual.set(s, abordo);
-          pai.set(s, { tipo: "onibus", t, de: embarque, ate: i, esperaS: espera, fonte });
-          porOnibus.add(s);
+          pai.set(s, chegada);
+          porOnibus.set(s, { tempo: abordo, pai: chegada });
         }
         const chegou = ant.get(s);
-        if (chegou !== undefined && i < tr.paradas.length - 1) {
+        // An unchanged arrival was already considered with the correct boarding wait.
+        if (marcados.has(s) && chegou !== undefined && i < tr.paradas.length - 1) {
           const eta = r === 1 ? op.esperaInicial?.(tr.shapeId, s, chegou) : undefined;
           const w = eta ?? tr.intervaloS / 2;
           if (chegou + w < abordo) {
@@ -140,17 +144,15 @@ export function rotear(g: GrafoPronto, op: OpcoesRota): ResultadoRotas {
       }
     }
 
-    // Walk transfers from stops reached by bus this round. A walk never
-    // overwrites a stop reached by bus this round, so walk legs never chain.
+    // Use arrivals by bus as the fixed starting points for walks in this round.
+    // A walk can improve another stop without changing the starting point of a walk from it.
     const porPe = new Set<string>();
-    for (const s of porOnibus) {
-      const base = atual.get(s)!;
+    for (const [s, { tempo, pai: chegadaOnibus }] of porOnibus) {
       for (const v of g.vizinhos.get(s) ?? []) {
-        if (porOnibus.has(v.stopId)) continue;
-        const cand = base + v.distM / VELOCIDADE_PE_MPS;
+        const cand = tempo + v.distM / VELOCIDADE_PE_MPS;
         if (cand < (atual.get(v.stopId) ?? Infinity)) {
           atual.set(v.stopId, cand);
-          pai.set(v.stopId, { tipo: "pe", de: s, distM: v.distM });
+          pai.set(v.stopId, { tipo: "pe", de: s, distM: v.distM, chegadaOnibus });
           porPe.add(v.stopId);
         }
       }
@@ -165,7 +167,7 @@ export function rotear(g: GrafoPronto, op: OpcoesRota): ResultadoRotas {
     }
     melhorDestino.push(melhor);
 
-    marcados = new Set([...porOnibus, ...porPe]);
+    marcados = new Set([...porOnibus.keys(), ...porPe]);
     if (marcados.size === 0) {
       for (let q = r + 1; q <= k; q++) melhorDestino.push(melhor);
       break;
@@ -191,15 +193,18 @@ export function rotear(g: GrafoPronto, op: OpcoesRota): ResultadoRotas {
 
     let s = alvo.stopId;
     let r = alvo.r;
+    let chegadaOnibus: PaiOnibus | undefined;
     for (let guarda = 0; guarda < 4 * K_MAXIMO + 4; guarda++) {
-      while (r > 0 && !pais[r].has(s)) r--;
-      const p = pais[r].get(s)!;
+      if (!chegadaOnibus) while (r > 0 && !pais[r].has(s)) r--;
+      const p: Pai = chegadaOnibus ?? pais[r].get(s)!;
+      chegadaOnibus = undefined;
       if (p.tipo === "pe") {
         const de = p.de === ORIGEM ? { stopId: null, nome: "Origem", ...op.origem } : pontoDe(p.de);
         if (p.distM > 0)
           invertidas.push({ tipo: "pe", de, para: pontoDe(s), distM: p.distM, duracaoS: p.distM / VELOCIDADE_PE_MPS });
         if (p.de === ORIGEM) break;
         s = p.de;
+        chegadaOnibus = p.chegadaOnibus;
         continue;
       }
       const tr = g.tracados[p.t];

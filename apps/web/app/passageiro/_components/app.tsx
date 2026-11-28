@@ -1,0 +1,155 @@
+"use client";
+
+import type { RespostaRotas, RotaApi } from "@repo/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { type Lugar, buscarRotas } from "../_lib/api";
+import { dentroDoRio } from "../_lib/util";
+import { BarraRelogio, useRelogio } from "./relogio";
+import { ORIGENS_EXEMPLO, TelaBusca } from "./tela-busca";
+import { TelaChegando } from "./tela-chegando";
+import { TelaFim } from "./tela-fim";
+import { TelaOpcoes } from "./tela-opcoes";
+import { TelaViagem } from "./tela-viagem";
+
+type Etapa = "busca" | "opcoes" | "chegando" | "viagem" | "fim";
+type PernaOnibus = Extract<RotaApi["pernas"][number], { tipo: "onibus" }>;
+
+/**
+ * Passenger flow (issues #20 and #21): search → options → bus arriving →
+ * on board → arrived. Everything on screen comes from the passenger APIs and
+ * the shared simulated clock.
+ */
+export function AppPassageiro() {
+  const relogio = useRelogio();
+  const [etapa, setEtapa] = useState<Etapa>("busca");
+  const [origem, setOrigem] = useState<Lugar>(ORIGENS_EXEMPLO[0]);
+  const [origemDoGps, setOrigemDoGps] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [destino, setDestino] = useState<Lugar | null>(null);
+  const [rotas, setRotas] = useState<RespostaRotas | null>(null);
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [rota, setRota] = useState<RotaApi | null>(null);
+  const [perna, setPerna] = useState(0);
+  const [idVeiculo, setIdVeiculo] = useState<string | null>(null);
+  const [embarqueMs, setEmbarqueMs] = useState<number | null>(null);
+  const [chegadaMs, setChegadaMs] = useState<number | null>(null);
+
+  // Origin from the phone's GPS when in Rio; otherwise an example so the flow works anywhere.
+  useEffect(() => {
+    if (!navigator.geolocation) {
+      void Promise.resolve().then(() => setAviso("Sem GPS neste aparelho: usando Central do Brasil como partida. Toque em Trocar para mudar."));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        const l = { nome: "Sua localização", lat: p.coords.latitude, lon: p.coords.longitude };
+        if (dentroDoRio(l)) {
+          setOrigem(l);
+          setOrigemDoGps(true);
+          setAviso("O ponto de partida vem do seu GPS. Toque em Trocar para ver a rota saindo de outro lugar.");
+        } else setAviso("Você está fora do Rio: usando Central do Brasil como partida. Toque em Trocar para mudar.");
+      },
+      () => setAviso("Sem acesso ao GPS: usando Central do Brasil como partida. Toque em Trocar para mudar."),
+      { timeout: 8000, maximumAge: 60_000 },
+    );
+  }, []);
+
+  const pedido = useRef(0);
+  function pedirRotas(de: Lugar, para: Lugar) {
+    const n = ++pedido.current;
+    setCarregando(true);
+    setErro(null);
+    setRotas(null);
+    buscarRotas(de, para)
+      .then((r) => n === pedido.current && setRotas(r))
+      .catch((e: Error) => n === pedido.current && setErro(e.message))
+      .finally(() => n === pedido.current && setCarregando(false));
+  }
+  const msRef = useRef<number | null>(null);
+  useEffect(() => {
+    msRef.current = relogio?.ms ?? null;
+  }, [relogio?.ms]);
+
+  const pernasOnibus = (rota?.pernas.filter((p) => p.tipo === "onibus") ?? []) as PernaOnibus[];
+  const atual = pernasOnibus[perna];
+  const deOnde: Lugar | null = !atual ? null : perna === 0 ? origem : { ...pernasOnibus[perna - 1].paradas.at(-1)! };
+
+  const embarcou = useCallback((id: string | null) => {
+    setIdVeiculo(id);
+    setEmbarqueMs((t) => t ?? msRef.current);
+    setEtapa("viagem");
+  }, []);
+
+  function desceu() {
+    if (perna + 1 < pernasOnibus.length) {
+      setPerna(perna + 1);
+      setIdVeiculo(null);
+      setEtapa("chegando");
+    } else {
+      setChegadaMs(msRef.current);
+      setEtapa("fim");
+    }
+  }
+
+  function recomecar() {
+    setEtapa("busca");
+    setDestino(null);
+    setRota(null);
+    setPerna(0);
+    setEmbarqueMs(null);
+    setChegadaMs(null);
+  }
+
+  return (
+    <main className="relative mx-auto flex h-dvh w-full max-w-[480px] flex-col overflow-hidden bg-ink">
+      <BarraRelogio relogio={relogio} />
+      {etapa === "busca" && (
+        <TelaBusca
+          origem={origem}
+          origemDoGps={origemDoGps}
+          aviso={aviso}
+          onTrocarOrigem={(l) => {
+            setOrigem(l);
+            setOrigemDoGps(false);
+          }}
+          onDestino={(l) => {
+            setDestino(l);
+            pedirRotas(origem, l);
+            setEtapa("opcoes");
+          }}
+        />
+      )}
+      {etapa === "opcoes" && destino && (
+        <TelaOpcoes
+          origem={origem}
+          destino={destino}
+          rotas={rotas}
+          carregando={carregando}
+          erro={erro}
+          agoraMs={relogio?.ms ?? 0}
+          onVoltar={() => setEtapa("busca")}
+          onEscolher={(r) => {
+            setRota(r);
+            setPerna(0);
+            setEtapa("chegando");
+          }}
+        />
+      )}
+      {etapa === "chegando" && atual && deOnde && (
+        <TelaChegando key={`c${perna}`} de={deOnde} perna={atual} baldeacao={perna > 0} onVoltar={() => setEtapa("opcoes")} onEmbarcou={embarcou} />
+      )}
+      {etapa === "viagem" && atual && (
+        <TelaViagem key={`v${perna}`} perna={atual} idVeiculo={idVeiculo} temBaldeacao={perna + 1 < pernasOnibus.length} onDesceu={desceu} />
+      )}
+      {etapa === "fim" && rota && destino && (
+        <TelaFim
+          destino={destino.nome}
+          duracaoS={embarqueMs !== null && chegadaMs !== null && chegadaMs > embarqueMs ? (chegadaMs - embarqueMs) / 1000 : null}
+          previstoS={pernasOnibus.reduce((s, p) => s + p.viagemS, 0)}
+          onNovaViagem={recomecar}
+        />
+      )}
+    </main>
+  );
+}

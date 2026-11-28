@@ -105,6 +105,38 @@ describe("investigarEvento", () => {
     expect(run.status).toBe("failed");
   });
 
+  it("mede a distância real do veículo ao traçado GTFS", async () => {
+    const { rastro, runs } = rastroEmMemoria();
+    const model = modeloRoteirizado([
+      { ferramenta: "distanciaAoTracado", input: { minutos: 15 } },
+      { ferramenta: "trajetoDoVeiculo", input: { minutos: 15 } },
+      respostaFinal({ ...PARECER, confirmado: true, achados: ["distanciaAoTracado: ~400 m do n2a4"] }),
+    ]);
+
+    const r = await investigarEvento({ idEvento: "ev-0003", dados: dadosMonitorEmMemoria(), rastro, model });
+
+    const d = resultados(runs.get(r.runId)!.passos, "distanciaAoTracado");
+    expect(d.maxDistanciaM).toBeGreaterThan(350);
+    expect(d.maxDistanciaM).toBeLessThan(450);
+    expect(d.leiturasForaDoTracado).toBeGreaterThan(0);
+    // Only readings known by the event instant, one per reading time.
+    expect(d.leituras.every((l: { registradoEm: string }) => l.registradoEm <= "2026-01-03T14:02:00Z")).toBe(true);
+    expect(new Set(d.leituras.map((l: { registradoEm: string }) => l.registradoEm)).size).toBe(d.leituras.length);
+  });
+
+  it("rejeita parecer sem investigação, mesmo com saída válida no schema", async () => {
+    const { rastro, runs } = rastroEmMemoria();
+    // A model that answers straight from the event text, inventing findings.
+    const model = modeloRoteirizado([respostaFinal(PARECER)]);
+
+    await expect(
+      investigarEvento({ idEvento: "ev-0003", dados: dadosMonitorEmMemoria(), rastro, model }),
+    ).rejects.toThrow();
+
+    const [run] = [...runs.values()];
+    expect(run.status).toBe("failed");
+  });
+
   it("marca o run como falho quando o evento não existe", async () => {
     const { rastro, runs } = rastroEmMemoria();
 

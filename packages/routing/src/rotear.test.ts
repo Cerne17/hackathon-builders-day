@@ -71,6 +71,14 @@ describe("rotear", () => {
     expect(r.porRodada).toHaveLength(1);
   });
 
+  it("walks to a transfer stop when a bus also reaches it more slowly", () => {
+    const g = montarGrafo(pontos, [L1, L2, linha("L4", ["A", "E"], 900, 600)]);
+    const { maisRapida } = rotear(g, { origem, destino, k: 2 });
+
+    expect(maisRapida?.pernas.map((p) => p.tipo === "onibus" ? p.linha : "pe")).toEqual(["L1", "pe", "L2"]);
+    expect(maisRapida?.totalS).toBeCloseTo(300 + 240 + 200 / VELOCIDADE_PE_MPS + 150 + 200, 0);
+  });
+
   it("returns nothing when the only connection needs more buses than k", () => {
     const g = montarGrafo(pontos, [L1, L2]);
     expect(rotear(g, { origem, destino, k: 1 }).maisRapida).toBeNull();
@@ -94,6 +102,19 @@ describe("rotear", () => {
     expect(primeira.tipo === "onibus" && [primeira.esperaS, primeira.fonteEspera]).toEqual([30, "eta"]);
     // L2 is a transfer: planned wait (headway ÷ 2), not the ETA callback.
     expect(segunda.tipo === "onibus" && [segunda.esperaS, segunda.fonteEspera]).toEqual([150, "intervalo"]);
+  });
+
+  it("keeps the first boarding ETA when scanning the same line in later rounds", () => {
+    const direto = { ...linha("direto", ["B", "A", "C"], 120, 20), tempoTrechoS: [1_000, 120] };
+    const g = montarGrafo(pontos, [direto, linha("volta", ["A", "B"], 120, 20)]);
+    const { maisRapida } = rotear(g, {
+      origem,
+      destino: pos(2000, 0),
+      k: 2,
+      esperaInicial: (shapeId) => shapeId === "direto" ? 600 : undefined,
+    });
+
+    expect(maisRapida).toMatchObject({ totalS: 720, embarques: 1, pernas: [{ linha: "direto", fonteEspera: "eta" }] });
   });
 
   it("limits the number of buses to k across a chain of three lines", () => {

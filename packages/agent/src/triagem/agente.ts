@@ -49,6 +49,9 @@ export async function triarEvento(opts: {
     tools: criarFerramentas(opts.dados),
     output: Output.object({ schema: triagemSchema }),
     stopWhen: isStepCount(8),
+    // The first step must call a tool: the triage reads the event itself and
+    // does not just echo the Monitor's parecer.
+    prepareStep: ({ stepNumber }) => (stepNumber === 0 ? { toolChoice: "required" } : {}),
     providerOptions: gatewayFallback(),
   });
 
@@ -58,6 +61,9 @@ export async function triarEvento(opts: {
     const pedido = `Faça a triagem do evento ${opts.idEvento}.`;
     const result = await agente.generate({ prompt: opts.contexto ? `${pedido}\n\n${opts.contexto}` : pedido });
     const passos = passosDoRastro(result.steps);
+    if (!passos.some((p) => p.kind === "tool_call")) {
+      throw new Error("Triagem sem consulta: o modelo não chamou nenhuma ferramenta");
+    }
     const triagem = triagemSchema.parse(result.output);
     await opts.rastro.concluir(runId, {
       output: triagem,

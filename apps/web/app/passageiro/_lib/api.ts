@@ -1,0 +1,25 @@
+import type { RespostaChegadas, RespostaLinha, RespostaRotas, ResultadoBuscaApi } from "@repo/shared";
+
+export type Lugar = { nome: string; lat: number; lon: number; stopId?: string };
+
+async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const r = await fetch(url, { cache: "no-store", signal });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j as { erro?: string }).erro ?? "Não conseguimos falar com o servidor");
+  return j as T;
+}
+
+export const buscarPontos = (q: string, signal?: AbortSignal) =>
+  get<{ resultados: ResultadoBuscaApi[] }>(`/api/pontos/busca?q=${encodeURIComponent(q)}`, signal).then((r) => r.resultados);
+
+const lugarParam = (l: Lugar) => (l.stopId ? l.stopId : `${l.lat},${l.lon}`);
+
+export const buscarRotas = (de: Lugar, para: Lugar) =>
+  get<RespostaRotas>(`/api/rotas?de=${encodeURIComponent(lugarParam(de))}&para=${encodeURIComponent(lugarParam(para))}`);
+
+export const buscarChegadas = (stopId: string) => get<RespostaChegadas>(`/api/pontos/${encodeURIComponent(stopId)}/chegadas`);
+
+export const buscarLinha = (shapeId: string) => get<RespostaLinha>(`/api/linhas/${encodeURIComponent(shapeId)}`);
+
+export type Relogio = { instante: string; agoraReal: string; velocidade: number; pausado: boolean };
+export const buscarRelogio = () => get<Relogio>("/api/replay/relogio");

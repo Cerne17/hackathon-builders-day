@@ -65,6 +65,8 @@ export interface MonitorDados {
   historicoDoTrecho(servico: string, shapeId: string | null, desde: string, ate: string): Promise<HistoricoTrecho>;
   /** Events of the line detected strictly before `antesDe`, newest first, with triage/decision outcome. */
   memoriaDaLinha(servico: string, antesDe: string, limite: number): Promise<MemoriaLinha[]>;
+  /** GTFS polyline of a shape as [lon, lat] points, or null when the shape is unknown. */
+  tracado(shapeId: string): Promise<[number, number][] | null>;
 }
 
 /** What the Monitor agent must return. Validated before it reaches the triage. */

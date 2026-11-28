@@ -19,6 +19,7 @@ describe("investigarETriar", () => {
     const modelMonitor = comoProvedor(
       modeloRoteirizado([
         { ferramenta: "qualidadeDoGps", input: { minutos: 15 } },
+        { ferramenta: "memoriaDaLinha", input: { limite: 5 } },
         respostaFinal({
           confirmado: false,
           confiancaAjustada: 0.2,
