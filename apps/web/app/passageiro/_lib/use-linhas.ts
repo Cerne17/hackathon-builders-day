@@ -2,7 +2,7 @@
 
 import type { RespostaLinha } from "@repo/shared";
 import { useEffect, useState } from "react";
-import { buscarLinha } from "./api";
+import { type Caminhada, buscarCaminhada, buscarLinha } from "./api";
 
 const cache = new Map<string, Promise<RespostaLinha>>();
 
@@ -48,4 +48,25 @@ export function usePolling<T>(buscar: (() => Promise<T>) | null, ms: number) {
     };
   }, [buscar, ms]);
   return { dado, erro };
+}
+
+/**
+ * Walking path between two points along the streets (#84). Refetches only
+ * when either end moves ~11 m or more, so a phone's GPS jitter costs nothing.
+ */
+export function useCaminhada(de: { lat: number; lon: number }, para: { lat: number; lon: number }) {
+  const chave = [de.lat, de.lon, para.lat, para.lon].map((x) => x.toFixed(4)).join(",");
+  const [estado, setEstado] = useState<{ chave: string; c: Caminhada } | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    const [a, b, c, d] = chave.split(",").map(Number);
+    buscarCaminhada({ lat: a, lon: b }, { lat: c, lon: d })
+      .then((r) => vivo && setEstado({ chave, c: r }))
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [chave]);
+  // A path for other ends is stale: better the straight line than a wrong street.
+  return estado?.chave === chave ? estado.c : null;
 }

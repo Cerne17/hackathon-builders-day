@@ -6,10 +6,10 @@ export async function proxy(request: NextRequest) {
   const acesso = await exigirPapel("operador", request.headers);
   if (acesso.autorizado) return NextResponse.next();
   if (acesso.status === 401) return NextResponse.redirect(new URL("/entrar", request.url));
-  return new NextResponse(acesso.erro, {
-    status: 403,
-    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "private, no-store" },
-  });
+  // Signed in with another role (e.g. passenger): send them to sign in as an
+  // operator instead of a dead-end plain-text 403. Signing in again replaces
+  // the session. The /api/operador/* routes still answer 403 JSON on their own.
+  return NextResponse.redirect(new URL("/entrar?motivo=operador", request.url));
 }
 
 export const config = { matcher: "/operador/:path*" };

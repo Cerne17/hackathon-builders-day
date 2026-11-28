@@ -1,5 +1,5 @@
 import { and, createDb, eq, gtfsRoutes, gtfsShapes, intervaloPlanejado, pontosDoTracado, posicoesReplay } from "@repo/db";
-import { minutoDoInstante } from "@repo/gps";
+import { minutoDoInstante, motivoVinculoInvalido } from "@repo/gps";
 import { GPS_MUDO_S, consultaChegadas } from "@repo/shared";
 import { z } from "zod";
 import { preverChegada } from "@repo/eta";
@@ -52,6 +52,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/linhas/[id]">) {
     db
       .select({
         idVeiculo: posicoesReplay.idVeiculo,
+        servico: posicoesReplay.servico,
         lat: posicoesReplay.latitude,
         lon: posicoesReplay.longitude,
         idadeS: posicoesReplay.idadeS,
@@ -59,17 +60,22 @@ export async function GET(req: Request, ctx: RouteContext<"/api/linhas/[id]">) {
       .from(posicoesReplay)
       .where(and(eq(posicoesReplay.instante, new Date(minutoDoInstante(T))), eq(posicoesReplay.shapeId, id))),
     intervaloPlanejado(db, { shapeId: id, dia, segundosDoDia: minutosDoDia * 60 }),
-    redeEta(db),
+    redeEta(db, [id]),
     trilhasRecentes(db, [id], T),
   ]);
 
-  // Next bus at each stop: the soonest forecast over the line's vehicles (GPS-silent ones give none).
+  const veiculosDaLinha = veiculos.filter((v) => motivoVinculoInvalido(v, shape) === null);
+
+  // A vehicle must belong to the line to appear on the map or contribute its ETA.
   const proximo = new Map<string, number>();
-  for (const trilha of trilhas.values())
+  for (const { idVeiculo } of veiculosDaLinha) {
+    const trilha = trilhas.get(idVeiculo);
+    if (!trilha) continue;
     for (const p of pontos) {
       const prev = preverChegada(rede, trilha, p.stopId, T);
       if (prev && prev.chegada < (proximo.get(p.stopId) ?? Infinity)) proximo.set(p.stopId, prev.chegada);
     }
+  }
 
   return Response.json({
     instante: new Date(T).toISOString(),
@@ -90,7 +96,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/linhas/[id]">) {
         proximoMin: c === undefined ? null : Math.max(0, Math.round((c - T) / 60_000)),
       };
     }),
-    veiculos: veiculos.map((v) => ({ ...v, gpsMudo: v.idadeS > GPS_MUDO_S })),
+    veiculos: veiculosDaLinha.map(({ idVeiculo, lat, lon, idadeS }) => ({ idVeiculo, lat, lon, idadeS, gpsMudo: idadeS > GPS_MUDO_S })),
     intervaloMin: intervalo === null ? null : Math.round(intervalo / 60),
   });
 }

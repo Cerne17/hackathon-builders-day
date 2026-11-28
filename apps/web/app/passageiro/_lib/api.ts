@@ -28,3 +28,8 @@ export const buscarRelogio = () => get<Relogio>("/api/replay/relogio");
 /** Stops near a place, nearest first (#58). */
 export const buscarPontosProximos = (l: { lat: number; lon: number }, raio = 600) =>
   get<{ pontos: PontoApi[] }>(`/api/pontos?lat=${l.lat}&lon=${l.lon}&raio=${raio}`).then((r) => r.pontos);
+
+/** Walking path along the streets (#84); `fonte: "reta"` when the street router was unavailable. */
+export type Caminhada = { coords: [number, number][]; distM: number; duracaoS: number; fonte: "ruas" | "reta" };
+export const buscarCaminhada = (de: { lat: number; lon: number }, para: { lat: number; lon: number }) =>
+  get<Caminhada>(`/api/caminhada?de=${de.lat},${de.lon}&para=${para.lat},${para.lon}`);
