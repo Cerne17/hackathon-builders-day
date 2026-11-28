@@ -10,6 +10,12 @@ Neste repo: tokens em `tokens.css` (CSS + tema Tailwind v4), logos em
 Mono). Origem: `do-fundo-do-poco/identidade/design-system/` — se divergir,
 atualize aqui.
 
+> **28/11/2026 — paleta roxa e sem logo.** A pedido do time, os verdes viraram roxos
+> nos mesmos papéis (mesmo contraste: texto ≥ 7:1, acento ≥ 4,5:1) e a logo "Do Fundo
+> do Poço" saiu do site, do favicon e do deck. Valores vigentes: `tokens.css`. Os nomes
+> `--esmeralda` / `--verde` foram mantidos para não mexer no código das apps. As tabelas
+> abaixo descrevem a paleta verde original. O PNG do Rato de Ônibus ainda é verde.
+
 ## Paleta da marca (do kit)
 
 | Nome | Hex | Papel |
