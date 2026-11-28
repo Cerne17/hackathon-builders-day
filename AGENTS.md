@@ -86,7 +86,7 @@ pnpm replay:carregar         # clean Saturday A GPS into posicoes_replay (needs 
 pnpm eventos:detectar        # run the detector, write entregas/eventos.csv (+ Neon if set)
 pnpm entregas:exportar       # write entregas/eventos.csv + decisoes.csv from Neon
 pnpm db:generate             # after editing packages/db/src/schema.ts
-pnpm db:migrate              # apply migrations to Neon
+pnpm db:migrate              # apply migrations to Neon (production deploys do it automatically)
 pnpm gtfs:load               # load the event GTFS into Neon (needs data:fetch)
 pnpm gtfs:check              # row counts, sample queries, latency, GPS→GTFS link
 pnpm rotas:check             # real route Central → Maracanã and its latency (< 1 s)
@@ -99,6 +99,9 @@ pnpm entregas:previsoes      # write + check entregas/previsoes-caso-{principal,
 
 Local env: `cd apps/web && vercel env pull .env.local` (Neon credentials).
 Never edit the database by hand; change `schema.ts` and commit the migration.
+Production deploys of `apps/web` apply pending migrations before `next build`
+(`apps/web/vercel.json` → `scripts/build-vercel.sh`); a failed migration fails the
+deploy. Preview deploys never migrate, because they share the production credentials.
 
 Agents: every agent lives in `packages/agent`, takes its data source and trace
 as parameters (no hidden globals), and gets a mock-model unit test. Tools are
