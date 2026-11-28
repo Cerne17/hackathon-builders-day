@@ -253,6 +253,7 @@ describe("vincular", () => {
       { tripId: "t-volta", routeId: "R007", directionId: 1, shapeId: "volta" },
       { tripId: "t-var", routeId: "R007", directionId: 1, shapeId: "variante" },
       { tripId: "t-sem-shape", routeId: "R999", directionId: 0, shapeId: null },
+      { tripId: "t-sem-linha", routeId: "X", directionId: 0, shapeId: "ida" },
     ],
   });
   const p = (x: Partial<PosicaoAoVivo>) => ({ tripId: null, routeId: "R007", directionId: 0 as const, lat: -22.9, lon: -43.245, ...x });
@@ -283,6 +284,7 @@ describe("vincular", () => {
   });
 
   it("separa ausência de catálogo de ausência de sentido", () => {
+    expect(vincular(p({ tripId: "t-sem-linha", routeId: "X" }), indice)).toMatchObject({ motivo: "sem_catalogo" });
     expect(vincular(p({ routeId: "X" }), indice)).toMatchObject({ motivo: "sem_catalogo" });
     expect(vincular(p({ routeId: null }), indice)).toMatchObject({ motivo: "sem_catalogo" });
     expect(vincular(p({ routeId: "R999" }), indice)).toMatchObject({ motivo: "sem_catalogo" });
