@@ -21,12 +21,28 @@ apps/
   pitch/      # Next.js pitch site → 1565.pitch.cerne.pro
   api/        # Next.js backend (Route Handlers under app/api/*)
 packages/
+  brand/      # Design system "Ascensão": tokens.css, logos, guidelines
   shared/     # Shared types, schemas, utils used by web + api
 ```
 
 Rules:
 - `apps/*` never import from other `apps/*`. Share code through `packages/*`.
 - Environment variables live in Vercel. Commit only `.env.example`, never `.env*` with real values.
+
+## Design
+
+All UI (site and pitch) follows the Do Fundo do Poço "Ascensão" identity in
+`packages/brand/README.md`. Read it before touching UI.
+
+- Import tokens with `@import "@repo/brand/tokens.css";` after Tailwind. Use the
+  token utilities (`bg-ink`, `text-text`, `text-verde`, `bg-esmeralda`,
+  `rounded-md`…) and the `.display`, `.kicker`, `.eyebrow`, `.btn-cta` classes.
+  No raw hex in apps.
+- Fonts: Montserrat + IBM Plex Mono via `next/font/google` (`--font-montserrat`,
+  `--font-plex-mono`). Logos: import from `@repo/brand/logo/*.svg`.
+- Key rules: emerald (`#16C784`) is shape, never text on light; flat (no shadow,
+  gradient, glow); one emerald highlight per screen; PT-BR copy, no emoji.
+- The pitch deck follows the interactive-deck template (`/do-fundo-do-poco-interactive-deck` skill).
 
 ## Commands
 
@@ -62,7 +78,7 @@ Follow [Conventional Commits](https://www.conventionalcommits.org/):
 ```
 
 - **type**: `feat`, `fix`, `refactor`, `perf`, `style`, `test`, `docs`, `build`, `ci`, `chore`, `revert`
-- **scope** (optional): `web`, `pitch`, `api`, `shared`, `deps`, `config`
+- **scope** (optional): `web`, `pitch`, `brand`, `api`, `shared`, `deps`, `config`
 - **description**: imperative, lowercase, no period, ≤ 72 chars
 - Breaking change: add `!` after type/scope (`feat(api)!: ...`) and a `BREAKING CHANGE:` footer
 
