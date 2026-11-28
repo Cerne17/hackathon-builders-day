@@ -7,6 +7,7 @@
  * to the CSV the judges expect.
  */
 import {
+  boolean,
   doublePrecision,
   index,
   integer,
@@ -28,6 +29,7 @@ export const tipoEvento = pgEnum("tipo_evento", [
   "desvio",
   "comboio",
   "buraco",
+  "gps_mudo",
 ]);
 
 export const recomendacao = pgEnum("recomendacao", ["avisar", "nao_avisar"]);
@@ -55,6 +57,8 @@ export const eventos = pgTable(
     evidencia: text("evidencia").notNull(),
     confianca: real("confianca").notNull(),
     modeloDetector: text("modelo_detector").notNull(),
+    /** Set by the incident coordinator when it groups this event (not exported). */
+    idIncidente: uuid("id_incidente").references(() => incidentes.id),
   },
   (t) => [index("eventos_servico_idx").on(t.servico, t.detectadoEm)],
 );
@@ -250,3 +254,59 @@ export const tracadoVelocidades = pgTable(
   },
   (t) => [primaryKey({ columns: [t.shapeId, t.faixaMin] })],
 );
+export const statusIncidente = pgEnum("status_incidente", ["aberto", "triado", "decidido", "descartado"]);
+
+/**
+ * Incident = events of one or more lines on the same stretch within a 10 min
+ * window, grouped by deterministic code (ADR 0006, row 11) and ranked by impact.
+ */
+export const incidentes = pgTable(
+  "incidentes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Grouping key: stop_id, or shape_id when the event has no stop. */
+    trecho: text("trecho").notNull(),
+    janelaInicio: instant("janela_inicio").notNull(),
+    janelaFim: instant("janela_fim").notNull(),
+    tipoPrincipal: tipoEvento("tipo_principal").notNull(),
+    servicos: text("servicos").array().notNull(),
+    prioridade: real("prioridade").notNull(),
+    status: statusIncidente("status").notNull().default("aberto"),
+    criadoEm: instant("criado_em").notNull().defaultNow(),
+  },
+  (t) => [index("incidentes_fila_idx").on(t.status, t.prioridade)],
+);
+
+/**
+ * Replay of the main case (Saturday A): each vehicle's last valid position as
+ * known at each minute, after cleaning. Built offline by
+ * `pnpm --filter @repo/gps replay:carregar` (issue #11).
+ */
+export const posicoesReplay = pgTable(
+  "posicoes_replay",
+  {
+    instante: instant("instante").notNull(),
+    idVeiculo: text("id_veiculo").notNull(),
+    servico: text("servico"),
+    sentido: text("sentido"),
+    shapeId: text("shape_id"),
+    latitude: doublePrecision("latitude").notNull(),
+    longitude: doublePrecision("longitude").notNull(),
+    velocidade: real("velocidade"),
+    registradoEm: instant("registrado_em").notNull(),
+    idadeS: integer("idade_s").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.instante, t.idVeiculo] }),
+    index("posicoes_replay_servico_idx").on(t.servico, t.instante),
+  ],
+);
+
+/** Single-row simulated clock shared by every screen (packages/gps/src/relogio.ts). */
+export const relogioSimulado = pgTable("relogio_simulado", {
+  id: integer("id").primaryKey().default(1),
+  instanteBase: instant("instante_base").notNull(),
+  ancoraReal: instant("ancora_real").notNull(),
+  velocidade: real("velocidade").notNull().default(1),
+  pausado: boolean("pausado").notNull().default(true),
+});

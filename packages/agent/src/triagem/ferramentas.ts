@@ -1,6 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
-import type { TriagemDados } from "./tipos";
+import { type TriagemDados, eventoSchema } from "./tipos";
 
 /** Tools the triage agent may call. All read-only: the agent never writes. */
 export function criarFerramentas(dados: TriagemDados) {
@@ -26,7 +26,7 @@ export function criarFerramentas(dados: TriagemDados) {
       description:
         "Lista decisões anteriores do operador para o mesmo tipo de evento. Use para calibrar quando o operador costuma avisar o público.",
       inputSchema: z.object({
-        tipo: z.enum(["atraso", "viagem_nao_saiu", "desvio", "comboio", "buraco"]),
+        tipo: eventoSchema.shape.tipo,
         limite: z.number().int().min(1).max(20).default(10),
       }),
       execute: async ({ tipo, limite }) => dados.decisoesPassadas(tipo, limite),

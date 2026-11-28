@@ -7,9 +7,14 @@ import {
   desc,
   eq,
   eventos,
+  gte,
   lt,
+  lte,
+  posicoesReplay,
   triagens,
 } from "@repo/db";
+import { resumirHistorico } from "./monitor/ferramentas";
+import type { MemoriaLinha, MonitorDados, PosicaoReplay } from "./monitor/tipos";
 import type { Rastro } from "./rastro";
 import type { Evento, TriagemDados } from "./triagem/tipos";
 
@@ -49,6 +54,77 @@ export function dadosDoBanco(db: Db): TriagemDados {
         .where(eq(eventos.tipo, tipo))
         .orderBy(desc(decisoes.decididoEm))
         .limit(limite);
+    },
+  };
+}
+
+const paraPosicao = (p: typeof posicoesReplay.$inferSelect): PosicaoReplay => ({
+  ...p,
+  instante: p.instante.toISOString(),
+  registradoEm: p.registradoEm.toISOString(),
+});
+
+/**
+ * Production data source for the Line Monitor tools, over `posicoes_replay`
+ * and past events. Every query is capped at the caller's upper bound, and
+ * replay rows also at `registrado_em`, so nothing after the event leaks in.
+ * Stretch normals come from the replay itself until GTFS tables exist (issue #9).
+ */
+export function dadosMonitorDoBanco(db: Db): MonitorDados {
+  const posicoes = async (filtro: ReturnType<typeof eq>, desde: string, ate: string) => {
+    const rows = await db
+      .select()
+      .from(posicoesReplay)
+      .where(
+        and(
+          filtro,
+          gte(posicoesReplay.instante, new Date(desde)),
+          lte(posicoesReplay.instante, new Date(ate)),
+          lte(posicoesReplay.registradoEm, new Date(ate)),
+        ),
+      )
+      .orderBy(posicoesReplay.instante, posicoesReplay.idVeiculo);
+    return rows.map(paraPosicao);
+  };
+  const posicoesDaLinha = (servico: string, desde: string, ate: string) =>
+    posicoes(eq(posicoesReplay.servico, servico), desde, ate);
+
+  return {
+    buscarEvento: dadosDoBanco(db).buscarEvento,
+    posicoesDoVeiculo: (idVeiculo, desde, ate) => posicoes(eq(posicoesReplay.idVeiculo, idVeiculo), desde, ate),
+    posicoesDaLinha,
+    async historicoDoTrecho(servico, shapeId, desde, ate) {
+      return resumirHistorico(await posicoesDaLinha(servico, desde, ate), shapeId, desde, ate);
+    },
+    async memoriaDaLinha(servico, antesDe, limite) {
+      // Left joins: an event may have no triage yet, a triage no decision yet.
+      // Bounded by the earlier event's detectado_em (simulated time);
+      // avaliado_em / decidido_em are wall-clock and are not returned.
+      const rows = await db
+        .select({
+          idEvento: eventos.idEvento,
+          detectadoEm: eventos.detectadoEm,
+          tipo: eventos.tipo,
+          idVeiculo: eventos.idVeiculo,
+          stopId: eventos.stopId,
+          descricao: eventos.descricao,
+          confianca: eventos.confianca,
+          recomendacao: triagens.recomendacao,
+          confiancaTriagem: triagens.confiancaTriagem,
+          decisaoHumana: decisoes.decisaoHumana,
+        })
+        .from(eventos)
+        .leftJoin(triagens, eq(triagens.idEvento, eventos.idEvento))
+        .leftJoin(decisoes, eq(decisoes.triagemId, triagens.id))
+        .where(and(eq(eventos.servico, servico), lt(eventos.detectadoEm, new Date(antesDe))))
+        .orderBy(desc(eventos.detectadoEm), desc(triagens.avaliadoEm), desc(decisoes.decididoEm))
+        .limit(limite * 4);
+      // Keep the latest triage and decision per event.
+      const porEvento = new Map<string, MemoriaLinha>();
+      for (const r of rows) {
+        if (!porEvento.has(r.idEvento)) porEvento.set(r.idEvento, { ...r, detectadoEm: r.detectadoEm.toISOString() });
+      }
+      return [...porEvento.values()].slice(0, limite);
     },
   };
 }
