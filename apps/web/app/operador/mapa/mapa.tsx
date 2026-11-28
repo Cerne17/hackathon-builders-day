@@ -4,6 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { type GeoJSONSource, Map as MapaLibre } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import type { CamadasDoMapa } from "@/lib/mapa-operador";
+import { AVISO_SEM_MAPA, temWebGL } from "@/lib/webgl";
 
 /** Free vector basemap, no key (OpenFreeMap). */
 const ESTILO = "https://tiles.openfreemap.org/styles/positron";
@@ -55,6 +56,7 @@ export function MapaOperador() {
   const [t, setT] = useState<number>();
   const [dados, setDados] = useState<CamadasDoMapa>();
   const [erro, setErro] = useState<string>();
+  const [semMapa, setSemMapa] = useState(false);
   const [visiveis, setVisiveis] = useState<Record<Camada, boolean>>({
     veiculos: true,
     lentos: true,
@@ -67,7 +69,15 @@ export function MapaOperador() {
   // Map + static network layer, once.
   useEffect(() => {
     if (!div.current) return;
-    const m = new MapaLibre({ container: div.current, style: ESTILO, center: CENTRO_RIO, zoom: 11 });
+    let m: MapaLibre;
+    try {
+      if (!temWebGL()) throw new Error("sem WebGL");
+      m = new MapaLibre({ container: div.current, style: ESTILO, center: CENTRO_RIO, zoom: 11 });
+    } catch {
+      // No map (#102): the layer counts, incidents and longest waits on the side still work.
+      void Promise.resolve().then(() => setSemMapa(true));
+      return;
+    }
     mapa.current = m;
     m.on("load", async () => {
       const vazio = fc([]);
@@ -209,7 +219,17 @@ export function MapaOperador() {
 
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[1fr_22rem] gap-4">
-      <div ref={div} className="min-h-[24rem] overflow-hidden rounded-md border border-surface-2" aria-label="Mapa da operação" />
+      <div className="relative min-h-[24rem] overflow-hidden rounded-md border border-surface-2">
+        {/* maplibre-gl.css makes its container `position: relative`: keep it inside an absolute wrapper. */}
+        <div className="absolute inset-0">
+          <div ref={div} className="h-full w-full" aria-label="Mapa da operação" />
+        </div>
+        {semMapa && (
+          <p role="status" className="absolute inset-x-6 top-6 rounded-md border border-surface-2 bg-surface p-3 text-sm text-text-muted">
+            {AVISO_SEM_MAPA} As camadas, os incidentes e os pontos com maior espera seguem na lateral.
+          </p>
+        )}
+      </div>
       <aside className="flex min-h-0 flex-col gap-5 overflow-y-auto">
         <section className="grid gap-2 rounded-md border border-surface-2 bg-surface p-4">
           <h2 className="text-sm font-bold">Horário do replay (sábado, 10h–11h10)</h2>

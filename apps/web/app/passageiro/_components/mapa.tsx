@@ -3,6 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import maplibregl, { type GeoJSONSource, type Map as MapaML, type Marker } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
+import { AVISO_SEM_MAPA, temWebGL } from "@/lib/webgl";
 import { corNoMapa } from "../_lib/util";
 
 /** Free vector tiles, no key (openfreemap.org). Liberty has 3D buildings. */
@@ -118,6 +119,7 @@ export function Mapa(p: PropsMapa) {
   const extras = useRef<Marker[]>([]);
   const enquadrado = useRef(false);
   const [pronto, setPronto] = useState(false);
+  const [semMapa, setSemMapa] = useState(false);
   const aoTocar = useRef(p.onPonto);
   // Fallback for light GTFS colors: dark brand green, the same in both themes (the basemap is always light).
   const cor = corNoMapa(p.cor) ?? cssVar("--apoio", "darkgreen");
@@ -128,7 +130,13 @@ export function Mapa(p: PropsMapa) {
 
   useEffect(() => {
     if (!caixa.current) return;
-    const m = new maplibregl.Map({
+    if (!temWebGL()) {
+      void Promise.resolve().then(() => setSemMapa(true));
+      return;
+    }
+    let m: MapaML;
+    try {
+      m = new maplibregl.Map({
       container: caixa.current,
       style: ESTILO,
       center: p.seguir ? [p.seguir.lon, p.seguir.lat] : p.enquadrar?.[0] ? [p.enquadrar[0].lon, p.enquadrar[0].lat] : CENTRO,
@@ -142,6 +150,11 @@ export function Mapa(p: PropsMapa) {
         [-42.9, -22.6],
       ],
     });
+    } catch {
+      // WebGL present but context creation failed (GPU blocklist, lost context).
+      void Promise.resolve().then(() => setSemMapa(true));
+      return;
+    }
     mapa.current = m;
     const ro = new ResizeObserver(() => m.resize());
     ro.observe(caixa.current);
@@ -313,6 +326,11 @@ export function Mapa(p: PropsMapa) {
   return (
     <div className="absolute inset-0 bg-surface-2">
       <div ref={caixa} className="h-full w-full" aria-label="Mapa" role="img" />
+      {semMapa && (
+        <p role="status" className="absolute inset-x-4 top-24 rounded-md border border-surface-2 bg-surface p-3 text-center text-sm text-text-muted">
+          {AVISO_SEM_MAPA}
+        </p>
+      )}
     </div>
   );
 }
