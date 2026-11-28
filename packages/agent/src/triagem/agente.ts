@@ -2,6 +2,7 @@ import { type LanguageModel, Output, ToolLoopAgent, isStepCount } from "ai";
 import { MODELS, gatewayFallback } from "../models";
 import { type PassoRastro, type Rastro, passosDoRastro } from "../rastro";
 import { criarFerramentas } from "./ferramentas";
+import { type OrigemTexto, garantirTexto } from "./texto";
 import { type Triagem, type TriagemDados, triagemSchema } from "./tipos";
 
 export const INSTRUCOES_TRIAGEM = `Você é o agente de triagem do Centro de Operações de mobilidade do Rio.
@@ -24,6 +25,8 @@ Passos:
 Nunca invente dados que as ferramentas não retornaram. A decisão final é sempre de um operador humano.`;
 
 export type ResultadoTriagem = {
+  /** "complemento"/"padrao" when the agent recommended avisar without a text. */
+  origemTexto: OrigemTexto;
   runId: string;
   model: string;
   triagem: Triagem;
@@ -67,14 +70,17 @@ export async function triarEvento(opts: {
     if (!passos.some((p) => p.kind === "tool_call")) {
       throw new Error("Triagem sem consulta: o modelo não chamou nenhuma ferramenta");
     }
-    const triagem = triagemSchema.parse(result.output);
+    const { triagem, origemTexto } = await garantirTexto(triagemSchema.parse(result.output), {
+      model,
+      buscarEvento: () => opts.dados.buscarEvento(opts.idEvento),
+    });
     await opts.rastro.concluir(runId, {
-      output: triagem,
+      output: origemTexto === "triagem" ? triagem : { ...triagem, origemTexto },
       passos,
       inputTokens: result.totalUsage.inputTokens,
       outputTokens: result.totalUsage.outputTokens,
     });
-    return { runId, model: modelId, triagem, passos };
+    return { runId, model: modelId, triagem, passos, origemTexto };
   } catch (err) {
     await opts.rastro.falhar(runId, err instanceof Error ? err.message : String(err), []);
     throw err;
