@@ -22,8 +22,8 @@
   --on-profundo: #f5f3ed;
   --alerta: #b3261e;
   /* Overlays drawn on the map basemap, which is always light: same in both themes. */
-  --mapa-trajeto: #b3261e;
-  --mapa-passado: #2e7d32;
+  --mapa-trajeto: #6a2bb5; /* the passenger's bus leg: accent purple, never the alert red */
+  --mapa-passado: #9b93a8; /* stretch already ridden: muted */
   --mapa-resto: #4a4a4a;
   /* Operator map: one hue family per layer, intensity by color (not size). */
   --mapa-lento-1: #f2b43c;
