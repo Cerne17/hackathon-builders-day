@@ -81,7 +81,15 @@ export function TelaViagem({
     } catch {}
   }, [notificar, restantes, min, chegou, perna.linha, destino.nome]);
 
-  const instrucao = chegou ? "Desça agora" : restantes === 1 ? "Desça no próximo ponto" : `Desça em ${restantes} pontos`;
+  // Until the arrivals API answers, do not show a stop count it did not give.
+  const carregando = !chegadas;
+  const instrucao = carregando
+    ? "Localizando seu ônibus"
+    : chegou
+      ? "Desça agora"
+      : restantes === 1
+        ? "Desça no próximo ponto"
+        : `Desça em ${restantes} pontos`;
   const fala = `Você está no ${perna.linha}. ${instrucao}, em ${nomeCurto(destino.nome)}. ${chegou ? "" : `Faltam ${min} minutos. O celular vibra ${AVISO_PARADAS} pontos antes.`}`;
 
   const paradas = useMemo(() => perna.paradas.map((p) => ({ lat: p.lat, lon: p.lon })), [perna.paradas]);
@@ -105,7 +113,7 @@ export function TelaViagem({
           Você está no ônibus
         </span>
         <span className="row-span-2 text-right text-[30px] font-extrabold leading-none tabular-nums">
-          {min}
+          {carregando ? "--" : min}
           <small className="block text-[11px] font-semibold opacity-80">min</small>
         </span>
         <b className="text-[22px] font-extrabold leading-tight">{instrucao}</b>
@@ -132,7 +140,11 @@ export function TelaViagem({
           </div>
           <div className="ml-[8.5px] h-3.5 w-[3px] rounded bg-surface-2" />
           <div className="pl-[30px] text-[12.5px] font-semibold text-text-muted">
-            {Math.max(0, restantes - 1)} pontos depois · vibra {AVISO_PARADAS} antes de descer
+            {carregando
+              ? "Atualizando…"
+              : restantes - 1 === 1
+                ? `1 ponto depois · vibra ${AVISO_PARADAS} antes de descer`
+                : `${Math.max(0, restantes - 1)} pontos depois · vibra ${AVISO_PARADAS} antes de descer`}
           </div>
           <div className="ml-[8.5px] h-3.5 w-[3px] rounded bg-surface-2" />
           <div className="grid grid-cols-[20px_1fr_auto] items-center gap-2.5">
