@@ -1,0 +1,47 @@
+import { dadosDoBanco, dadosMonitorDoBanco, investigarETriar, rastroNoBanco } from "@repo/agent";
+import { createDb, triagens } from "@repo/db";
+import { exigirOperador } from "@/lib/sessao";
+
+// Two agent loops (Monitor, then Triagem), each with several model calls.
+export const maxDuration = 60;
+
+/**
+ * POST /api/eventos/:id/investigar
+ * Runs the Line Monitor (model A) and then the triage agent (model B) on one
+ * event, stores the triage in `triagens` (both traces in `agent_runs` /
+ * `agent_steps`) and returns parecer + triage for the operator to decide.
+ */
+export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const negado = await exigirOperador(req);
+  if (negado) return negado;
+
+  const { id: idEvento } = await ctx.params;
+
+  const db = createDb();
+  const dados = { ...dadosDoBanco(db), ...dadosMonitorDoBanco(db) };
+  if (!(await dados.buscarEvento(idEvento))) {
+    return Response.json({ erro: "Evento não encontrado" }, { status: 404 });
+  }
+
+  const r = await investigarETriar({ idEvento, dados, rastro: rastroNoBanco(db) });
+
+  const [salva] = await db
+    .insert(triagens)
+    .values({
+      idEvento,
+      modeloTriagem: r.triagem.model,
+      confiancaTriagem: r.triagem.triagem.confianca,
+      recomendacao: r.triagem.triagem.recomendacao,
+      textoSugerido: r.triagem.triagem.textoSugerido,
+      justificativa: r.triagem.triagem.justificativa,
+      runId: r.triagem.runId,
+    })
+    .returning();
+
+  return Response.json({
+    parecer: r.monitor.parecer,
+    monitor: { runId: r.monitor.runId, model: r.monitor.model, passos: r.monitor.passos },
+    triagem: salva,
+    passos: r.triagem.passos,
+  });
+}
