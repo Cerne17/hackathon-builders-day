@@ -3,6 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import maplibregl, { type GeoJSONSource, type Map as MapaML, type Marker } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
+import { AVISO_SEM_MAPA, webglDisponivel } from "@/lib/webgl";
 import { corNoMapa } from "../_lib/util";
 
 /** Free vector tiles, no key (openfreemap.org). Liberty has 3D buildings. */
@@ -118,6 +119,7 @@ export function Mapa(p: PropsMapa) {
   const extras = useRef<Marker[]>([]);
   const enquadrado = useRef(false);
   const [pronto, setPronto] = useState(false);
+  const [semMapa, setSemMapa] = useState(false);
   const aoTocar = useRef(p.onPonto);
   // Fallback for light GTFS colors: dark brand green, the same in both themes (the basemap is always light).
   const cor = corNoMapa(p.cor) ?? cssVar("--apoio", "darkgreen");
@@ -128,20 +130,30 @@ export function Mapa(p: PropsMapa) {
 
   useEffect(() => {
     if (!caixa.current) return;
-    const m = new maplibregl.Map({
-      container: caixa.current,
-      style: ESTILO,
-      center: p.seguir ? [p.seguir.lon, p.seguir.lat] : p.enquadrar?.[0] ? [p.enquadrar[0].lon, p.enquadrar[0].lat] : CENTRO,
-      zoom: 15,
-      pitch: p.tresD ? 55 : 0,
-      attributionControl: { compact: true },
-      // Keep the map on Rio: zooming far out showed a tilted view of half the state.
-      minZoom: 10,
-      maxBounds: [
-        [-44.1, -23.25],
-        [-42.9, -22.6],
-      ],
-    });
+    if (!webglDisponivel()) {
+      void Promise.resolve().then(() => setSemMapa(true));
+      return;
+    }
+    let m: MapaML;
+    try {
+      m = new maplibregl.Map({
+        container: caixa.current,
+        style: ESTILO,
+        center: p.seguir ? [p.seguir.lon, p.seguir.lat] : p.enquadrar?.[0] ? [p.enquadrar[0].lon, p.enquadrar[0].lat] : CENTRO,
+        zoom: 15,
+        pitch: p.tresD ? 55 : 0,
+        attributionControl: { compact: true },
+        // Keep the map on Rio: zooming far out showed a tilted view of half the state.
+        minZoom: 10,
+        maxBounds: [
+          [-44.1, -23.25],
+          [-42.9, -22.6],
+        ],
+      });
+    } catch {
+      void Promise.resolve().then(() => setSemMapa(true));
+      return;
+    }
     mapa.current = m;
     const ro = new ResizeObserver(() => m.resize());
     ro.observe(caixa.current);
@@ -312,7 +324,13 @@ export function Mapa(p: PropsMapa) {
   // an absolute wrapper instead of being absolute itself.
   return (
     <div className="absolute inset-0 bg-surface-2">
-      <div ref={caixa} className="h-full w-full" aria-label="Mapa" role="img" />
+      {semMapa ? (
+        <p role="status" className="grid h-full place-items-center p-6 text-center text-sm text-text-muted">
+          {AVISO_SEM_MAPA}
+        </p>
+      ) : (
+        <div ref={caixa} className="h-full w-full" aria-label="Mapa" role="img" />
+      )}
     </div>
   );
 }

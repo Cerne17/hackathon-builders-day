@@ -3,6 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { type GeoJSONSource, Map as MapaLibre } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
+import { AVISO_SEM_MAPA, webglDisponivel } from "@/lib/webgl";
 import type { CamadasDoMapa } from "@/lib/mapa-operador";
 
 /** Free vector basemap, no key (OpenFreeMap). */
@@ -50,6 +51,7 @@ export function MapaOperador() {
   const div = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaLibre | null>(null);
   const [pronto, setPronto] = useState(false);
+  const [semMapa, setSemMapa] = useState(false);
   const [relogio, setRelogio] = useState<Relogio>();
   /** Selected instant (ms); undefined = follow the shared simulated clock. */
   const [t, setT] = useState<number>();
@@ -67,7 +69,14 @@ export function MapaOperador() {
   // Map + static network layer, once.
   useEffect(() => {
     if (!div.current) return;
-    const m = new MapaLibre({ container: div.current, style: ESTILO, center: CENTRO_RIO, zoom: 11 });
+    let m: MapaLibre;
+    try {
+      if (!webglDisponivel()) throw new Error("sem WebGL");
+      m = new MapaLibre({ container: div.current, style: ESTILO, center: CENTRO_RIO, zoom: 11 });
+    } catch {
+      void Promise.resolve().then(() => setSemMapa(true));
+      return;
+    }
     mapa.current = m;
     m.on("load", async () => {
       const vazio = fc([]);
@@ -209,7 +218,13 @@ export function MapaOperador() {
 
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[1fr_22rem] gap-4">
-      <div ref={div} className="min-h-[24rem] overflow-hidden rounded-md border border-surface-2" aria-label="Mapa da operação" />
+      {semMapa ? (
+        <p role="status" className="grid min-h-[24rem] place-items-center rounded-md border border-surface-2 p-6 text-center text-sm text-text-muted">
+          {AVISO_SEM_MAPA}
+        </p>
+      ) : (
+        <div ref={div} className="min-h-[24rem] overflow-hidden rounded-md border border-surface-2" aria-label="Mapa da operação" />
+      )}
       <aside className="flex min-h-0 flex-col gap-5 overflow-y-auto">
         <section className="grid gap-2 rounded-md border border-surface-2 bg-surface p-4">
           <h2 className="text-sm font-bold">Horário do replay (sábado, 10h–11h10)</h2>
