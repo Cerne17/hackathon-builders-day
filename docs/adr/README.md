@@ -8,7 +8,7 @@ propor mudança estrutural; mudar uma decisão = novo ADR que substitui o antigo
 | --- | --- | --- |
 | [0001](0001-monorepo-vercel.md) | Monorepo pnpm, um projeto Vercel por app | Aceita |
 | [0002](0002-neon-drizzle.md) | Neon Postgres + Drizzle, schema como código | Aceita |
-| [0003](0003-agente-ia.md) | Agente com AI SDK, ferramentas tipadas e humano no laço | Aceita (provedor de modelo em aberto) |
+| [0003](0003-agente-ia.md) | Agente com AI SDK, ferramentas tipadas e humano no laço | Aceita |
 | [0004](0004-dados-e-computacao.md) | Código calcula, agente decide; dataset fora do git | Aceita |
 | [0005](0005-desenvolvimento-agentico.md) | Práticas para desenvolvimento com agentes | Aceita |
 
