@@ -60,3 +60,26 @@ de `lib/relogio.ts` e passe-o às funções de domínio. O parâmetro `t=<ISO>` 
 APIs serve para consultas históricas explícitas; os clientes normais o omitem.
 Execute `pnpm --filter web test` para verificar a resolução do tempo.
 Veja [ADR 0007](../../docs/adr/0007-relogio-compartilhado.md).
+
+## Bot do Telegram
+
+O bot recebe pedidos de trajeto em conversas privadas e usa o mesmo planejador,
+relógio de demonstração e avisos do app. Envie `Quero ir ao Maracanã` para
+partir da Central do Brasil, ou `Da Praça Tiradentes para o Maracanã até 11:30`
+para indicar uma origem e um horário-limite.
+
+1. Crie o bot no [BotFather](https://t.me/BotFather) e guarde o token como
+   `TELEGRAM_BOT_TOKEN` no ambiente local usado para registrar o webhook.
+2. Gere um segredo distinto com `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
+   Configure `TELEGRAM_WEBHOOK_SECRET` no ambiente local e no deploy web do Vercel.
+3. Após o deploy, registre o webhook a partir da raiz do repositório. Use uma
+   URL HTTPS pública com acesso ao Neon e ao AI Gateway.
+
+   ```sh
+   node --env-file-if-exists=apps/web/.env.local apps/web/scripts/telegram-webhook.mjs https://1565.cerne.pro
+   ```
+
+4. Abra o bot no Telegram, envie `/start` e teste um pedido de trajeto.
+   Cada bot tem um webhook ativo. Use bots separados para demo e testes.
+
+O webhook pode ser validado localmente com `pnpm --filter web test`.
