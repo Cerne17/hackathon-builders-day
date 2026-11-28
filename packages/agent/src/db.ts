@@ -12,6 +12,8 @@ import {
   lt,
   lte,
   posicoesReplay,
+  relatos,
+  sql,
   triagens,
 } from "@repo/db";
 import { resumirHistorico } from "./monitor/ferramentas";
@@ -39,6 +41,16 @@ export function dadosDoBanco(db: Db): TriagemDados {
         .orderBy(desc(eventos.detectadoEm))
         .limit(limite);
       return rows.map(paraEvento);
+    },
+    async relatosDePassageiros(servico, antesDe, limite) {
+      const rows = await db
+        .select({ tipo: relatos.tipo, stopId: relatos.stopId, instante: relatos.instante, texto: relatos.texto })
+        .from(relatos)
+        // Automated connection checks are marked TESTE-*: never evidence.
+        .where(and(eq(relatos.servico, servico), lt(relatos.instante, new Date(antesDe)), sql`${relatos.servico} not like 'TESTE%'`))
+        .orderBy(desc(relatos.instante))
+        .limit(limite);
+      return rows.map((r) => ({ ...r, instante: r.instante.toISOString() }));
     },
     async decisoesPassadas(tipo, limite) {
       return db
