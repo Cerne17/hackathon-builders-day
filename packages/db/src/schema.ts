@@ -18,6 +18,7 @@ import {
   real,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -370,4 +371,40 @@ export const authVerification = pgTable(
     updatedAt: instant("updated_at").notNull().defaultNow(),
   },
   (t) => [index("auth_verification_identifier_idx").on(t.identifier)],
+);
+
+// ---------------------------------------------------------------------------
+// Passenger account data (#22, ADR 0008): only for signed-in users. Anonymous
+// passengers use every screen without these tables.
+// ---------------------------------------------------------------------------
+
+export const tipoFavorito = pgEnum("tipo_favorito", ["ponto", "linha"]);
+
+/** A stop (GTFS stop_id) or a line (number passengers see, e.g. "371") the user follows. */
+export const favoritos = pgTable(
+  "favoritos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    usuarioId: text("usuario_id").notNull().references(() => authUser.id, { onDelete: "cascade" }),
+    tipo: tipoFavorito("tipo").notNull(),
+    /** stop_id for `ponto`, line number for `linha`. */
+    ref: text("ref").notNull(),
+    /** Name shown in the list (stop name, "371 · Leblon"), saved so the list needs no GTFS lookup. */
+    rotulo: text("rotulo").notNull(),
+    criadoEm: instant("criado_em").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("favoritos_usuario_ref_idx").on(t.usuarioId, t.tipo, t.ref)],
+);
+
+/** Each route the user looked up, newest first. `de` / `para` are "lat,lon" or a stop_id, as in /api/rotas. */
+export const trajetosHistorico = pgTable(
+  "trajetos_historico",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    usuarioId: text("usuario_id").notNull().references(() => authUser.id, { onDelete: "cascade" }),
+    de: text("de").notNull(),
+    para: text("para").notNull(),
+    consultadoEm: instant("consultado_em").notNull().defaultNow(),
+  },
+  (t) => [index("trajetos_historico_usuario_idx").on(t.usuarioId, t.consultadoEm)],
 );
