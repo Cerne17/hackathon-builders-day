@@ -11,7 +11,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "gtfs:load": "tsx scripts/load-gtfs.ts",
+    "gtfs:check": "tsx scripts/check-gtfs.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "1.2.2",
@@ -19,7 +21,10 @@
   },
   "devDependencies": {
     "@types/node": "^20.19.43",
+    "csv-parse": "^7.0.3",
     "drizzle-kit": "0.31.11",
+    "fflate": "^0.8.3",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3"
   }
 }

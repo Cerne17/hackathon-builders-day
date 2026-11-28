@@ -9,7 +9,9 @@
     "db:generate": "pnpm --filter @repo/db db:generate",
     "db:migrate": "pnpm --filter @repo/db db:migrate",
     "test": "pnpm -r --if-present test",
-    "test:live": "pnpm --filter @repo/agent test:live"
+    "test:live": "pnpm --filter @repo/agent test:live",
+    "gtfs:load": "pnpm --filter @repo/db gtfs:load",
+    "gtfs:check": "pnpm --filter @repo/db gtfs:check"
   },
   "packageManager": "pnpm@11.19.0"
 }
