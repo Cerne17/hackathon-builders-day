@@ -1,9 +1,7 @@
-import { spawn } from "node:child_process";
-import { createReadStream } from "node:fs";
-import readline from "node:readline";
-import type { Readable } from "node:stream";
-import { createGunzip } from "node:zlib";
+import { criarLimpador } from "@repo/gps";
+import { lerArquivoGps } from "@repo/gps/ler";
 
+/** A cleaned GPS position as the engine uses it. */
 export type RegistroGps = {
   /** Position time reported by the vehicle (ms). */
   t: number;
@@ -16,46 +14,26 @@ export type RegistroGps = {
 };
 
 /**
- * Reads GPS files (.jsonl.gz, .jsonl.xz or .jsonl) into per-vehicle tracks
- * sorted by time. Drops wrong clocks and stale resends (like the official
- * baseline), duplicates, and positions outside Rio.
+ * Reads GPS files into per-vehicle tracks sorted by time, cleaned with the
+ * same rules as the replay (`@repo/gps`: wrong clocks, stale resends,
+ * duplicates, out of the city, impossible jumps).
  */
 export async function lerGps(caminhos: string[]): Promise<Map<string, RegistroGps[]>> {
+  const limpador = criarLimpador();
   const trilhas = new Map<string, RegistroGps[]>();
   for (const caminho of caminhos) {
-    let entrada: Readable;
-    if (caminho.endsWith(".xz")) entrada = spawn("xz", ["-dc", caminho]).stdout;
-    else if (caminho.endsWith(".gz")) entrada = createReadStream(caminho).pipe(createGunzip());
-    else entrada = createReadStream(caminho);
-    for await (const linha of readline.createInterface({ input: entrada })) {
-      if (!linha) continue;
-      const obj = JSON.parse(linha) as { minuto_utc: string; registros: Record<string, unknown>[] };
-      const minuto = Date.parse(obj.minuto_utc);
-      for (const r of obj.registros) {
-        const lat = r.latitude as number | null;
-        const lon = r.longitude as number | null;
-        if (lat == null || lon == null || !r.datetime) continue;
-        if (lat < -23.1 || lat > -22.7 || lon < -43.8 || lon > -43.1) continue;
-        const t = Date.parse(r.datetime as string);
-        if (t < minuto - 600_000 || t > minuto + 120_000) continue;
-        const v = r.id_veiculo as string;
-        const lista = trilhas.get(v) ?? [];
-        lista.push({
-          t,
-          minuto,
-          lat,
-          lon,
-          shapeId: (r.shape_id as string) || null,
-          servico: (r.servico as string) || null,
-        });
-        trilhas.set(v, lista);
+    for await (const minuto of lerArquivoGps(caminho)) {
+      for (const reg of minuto.registros) {
+        if (reg.latitude == null || reg.longitude == null || !reg.datetime) continue;
+        const p = limpador.processar(reg, minuto.minuto_utc);
+        if (typeof p === "string") continue;
+        const lista = trilhas.get(p.idVeiculo) ?? [];
+        lista.push({ t: p.registradoEm, minuto: p.recebidoEm, lat: p.lat, lon: p.lon, shapeId: p.shapeId, servico: p.servico });
+        trilhas.set(p.idVeiculo, lista);
       }
     }
   }
-  for (const lista of trilhas.values()) {
-    lista.sort((a, b) => a.t - b.t);
-    for (let i = lista.length - 1; i > 0; i--) if (lista[i].t === lista[i - 1].t) lista.splice(i, 1);
-  }
+  for (const lista of trilhas.values()) lista.sort((a, b) => a.t - b.t);
   return trilhas;
 }
 

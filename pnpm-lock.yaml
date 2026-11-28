@@ -169,6 +169,9 @@ importers:
       '@repo/db':
         specifier: workspace:*
         version: link:../db
+      '@repo/gps':
+        specifier: workspace:*
+        version: link:../gps
     devDependencies:
       '@types/node':
         specifier: ^20.19.43
