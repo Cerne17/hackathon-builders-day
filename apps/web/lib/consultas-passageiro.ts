@@ -53,7 +53,7 @@ export async function planejarRotas(
     const shapeId = trilha.at(-1)?.shapeId;
     if (!shapeId) continue;
     for (const a of acesso) {
-      const p = preverChegada(rede, trilha, a.stopId, T);
+      const p = preverChegada(rede, trilha, a.stopId, T, { somenteEmbarque: true });
       if (!p) continue;
       const chave = `${shapeId}|${a.stopId}`;
       const s = (p.chegada - T) / 1000;
