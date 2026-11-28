@@ -12,5 +12,17 @@ export function POST(req: Request) {
       const [ponto] = await buscarPontosPorNome(createDb(), nome, 1);
       return ponto && { id: ponto.stopId, nome: ponto.nome };
     },
+    // Stops the spinner on a tapped destination button. Without the token the
+    // answer still arrives; the button just keeps loading for a few seconds.
+    async confirmarBotao(callbackId) {
+      const token = process.env.TELEGRAM_BOT_TOKEN;
+      if (!token) return;
+      await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ callback_query_id: callbackId }),
+        signal: AbortSignal.timeout(5_000),
+      });
+    },
   });
 }
