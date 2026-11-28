@@ -146,17 +146,17 @@ Meta da Prefeitura: 90%.
 
 | Linha | Pedidos com resposta | Linha de base do evento | Nosso motor |
 | --- | ---: | ---: | ---: |
-| 483 | 708 | 26,1% | <!-- TODO(entrega): nota do ETA (#13) --> — |
-| 557 | 1.061 | 38,3% | — |
-| 629 | 1.158 | 45,2% | — |
-| 863 | 460 | 42,6% | — |
-| 867 | 806 | 46,9% | — |
+| 483 | 708 | 26,1% | 66,9% |
+| 557 | 1.061 | 38,3% | 79,5% |
+| 629 | 1.158 | 45,2% | 78,2% |
+| 863 | 460 | 42,6% | 63,5% |
+| 867 | 806 | 46,9% | 90,7% |
 | **Total** | **4.193** | **40,3%** | — |
 
 A linha de base é o `baseline_previsao.py` do evento (distância em linha reta e
-velocidade média). As previsões dos dois casos do desafio estão em
-`previsoes-caso-principal.csv` e `previsoes-caso-adicional.csv`; essas são
-medidas pelos jurados com as chegadas que ficam com eles.
+velocidade média). O [README do motor de ETA](packages/eta/README.md) descreve a
+avaliação e os dias de histórico usados. Os jurados avaliam as previsões dos casos
+principal e adicional com as chegadas observadas que ficam com eles.
 
 Para reproduzir (precisa do dataset, `pnpm data:fetch`):
 
@@ -174,21 +174,17 @@ python3 scripts/avaliar_previsao.py --previsoes <previsoes.csv> \
 A demo roda sobre o **replay do sábado A** (dados reais da SMTR, 10h às 11h10)
 com um relógio simulado. Assim o resultado é reproduzível e nada vem do futuro.
 
-<!-- TODO(entrega): conferir cada passo no deploy de produção quando as telas (#20, #24) entrarem -->
-
 **1. Como passageiro (celular ou janela estreita)**
 
-1. Abra https://1565.cerne.pro e escolha um ponto no mapa.
-2. Confira os próximos ônibus com o ETA e a faixa de incerteza.
-3. Toque numa linha para ver os ônibus dela no mapa. Se um veículo está sem
-   sinal, aparece "última posição há X min".
+1. Abra a [tela do passageiro](https://1565.cerne.pro/passageiro) e mantenha **Central do Brasil** como origem.
+2. Toque em **Maracanã**. A tela de opções mostra a linha sugerida, o tempo previsto e o horário de chegada.
+3. Abra a opção **Mais rápida** para ver no mapa o ponto de embarque. O horário simulado aparece no topo.
 
 **2. Como operador da SMTR (desktop)**
 
-1. Entre com a conta de operador. O acesso de demonstração foi enviado aos
-   jurados por canal privado.
+1. Abra a [área do operador](https://1565.cerne.pro/operador) e entre com a conta de demonstração fornecida ao júri por canal privado.
 2. Abra a fila de incidentes. Ela vem ordenada por prioridade.
-3. Abra o primeiro incidente e clique em **Investigar**. O Agente Monitor da
+3. Abra o primeiro incidente e clique em **Investigar com agentes**. O Agente Monitor da
    Linha consulta trajeto, vizinhos, histórico do trecho e qualidade do GPS. Em
    seguida o Agente de Triagem dá confiança, recomendação e texto sugerido. Cada
    passo aparece no rastro.
@@ -199,10 +195,10 @@ com um relógio simulado. Assim o resultado é reproduzível e nada vem do futur
 **Onde conferir o resultado:** o rastro de cada agente fica no próprio cartão do
 incidente. As decisões ficam na tabela `decisoes` e no `decisoes.csv`.
 
-**Entregáveis do desafio** (formato dos modelos do evento):
-`previsoes-caso-principal.csv`, `previsoes-caso-adicional.csv`, `eventos.csv`,
-`decisoes.csv`. Gerados por código: `pnpm entregas:exportar`.
-<!-- TODO(entrega): link para os CSVs gerados no repositório ou no deploy -->
+**Entregáveis do desafio**
+
+- [Previsões do caso principal](entregas/previsoes-caso-principal.csv) e [previsões do caso adicional](entregas/previsoes-caso-adicional.csv). Para gerar os CSVs, execute `pnpm entregas:previsoes`.
+- Para exportar `eventos.csv` e `decisoes.csv` com os registros da aplicação, execute `pnpm entregas:exportar`.
 
 ## O que veio pronto
 
