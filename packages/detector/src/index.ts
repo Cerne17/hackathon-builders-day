@@ -18,3 +18,5 @@ export {
   type Tracado,
 } from "./gtfs";
 export { intervaloHistoricoS, montarReferencia, referenciaVazia, type Referencia } from "./referencia";
+export * from "./regras";
+export { criarDetector, type Detector, type OpcoesDetector } from "./detector";
