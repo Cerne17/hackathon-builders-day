@@ -6,6 +6,8 @@
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
     "data:fetch": "./scripts/fetch-event-data.sh",
+    "replay:carregar": "pnpm --filter @repo/gps replay:carregar",
+    "eventos:detectar": "pnpm --filter @repo/detector detectar",
     "entregas:exportar": "pnpm --filter @repo/incidentes exportar",
     "db:generate": "pnpm --filter @repo/db db:generate",
     "db:migrate": "pnpm --filter @repo/db db:migrate",
