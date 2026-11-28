@@ -57,7 +57,7 @@ Rules:
 
 ## Design
 
-All UI (site and pitch) follows the Do Fundo do Poço "Ascensão" identity in
+All UI (site and pitch) follows the "Ascensão" identity (purple palette) in
 `packages/brand/README.md`. Read it before touching UI.
 
 - Import tokens with `@import "@repo/brand/tokens.css";` after Tailwind. Use the
@@ -65,8 +65,8 @@ All UI (site and pitch) follows the Do Fundo do Poço "Ascensão" identity in
   `rounded-md`…) and the `.display`, `.kicker`, `.eyebrow`, `.btn-cta` classes.
   No raw hex in apps.
 - Fonts: Montserrat + IBM Plex Mono via `next/font/google` (`--font-montserrat`,
-  `--font-plex-mono`). Logos: import from `@repo/brand/logo/*.svg`.
-- Key rules: emerald (`#16C784`) is shape, never text on light; flat (no shadow,
+  `--font-plex-mono`). No team logo: the product shows its name.
+- Key rules: the accent (`--esmeralda`, purple) is shape, never text on light; flat (no shadow,
   gradient, glow); one emerald highlight per screen; PT-BR copy, no emoji.
 - The pitch deck follows the interactive-deck template (`/do-fundo-do-poco-interactive-deck` skill).
 

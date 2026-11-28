@@ -208,9 +208,9 @@ Nada do código deste repositório existia antes das 10h de 28/11. Veio pronto:
   dos CSVs e os scripts Python de leitura, linha de base e avaliação, do
   repositório público do Builders Day. Baixados por `pnpm data:fetch` e fora do
   histórico deste repo.
-- **Identidade visual do time** ("Ascensão"): logos, paleta e tipografia do Do
-  Fundo do Poço, em [`packages/brand`](packages/brand/README.md). Os tokens CSS
-  foram escritos no dia a partir desse kit.
+- **Identidade visual** ("Ascensão"): tipografia e regras de layout de um kit
+  anterior do time, em [`packages/brand`](packages/brand/README.md). Os tokens CSS
+  e a paleta roxa foram feitos no dia.
 - **Template de deck interativo** do time (motor de slides com cronômetro,
   usado em `apps/pitch`).
 - **Bibliotecas abertas:** Next.js, React, Tailwind CSS, Vercel AI SDK, Drizzle
