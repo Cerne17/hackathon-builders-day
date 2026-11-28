@@ -4,6 +4,7 @@
   "private": true,
   "exports": {
     "./tokens.css": "./tokens.css",
-    "./logo/*": "./logo/*"
+    "./logo/*": "./logo/*",
+    "./rato-de-onibus/*": "./rato-de-onibus/*"
   }
 }
