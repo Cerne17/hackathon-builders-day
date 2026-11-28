@@ -30,6 +30,7 @@ const evs: Evento[] = [
     confianca: 0.55,
     modeloDetector: "distancia-ao-shape-v2",
     idIncidente: null,
+    fonte: "demonstracao",
   },
   {
     idEvento: "ev-0001",
@@ -43,6 +44,7 @@ const evs: Evento[] = [
     confianca: 0.72,
     modeloDetector: "regra-intervalo-v1",
     idIncidente: null,
+    fonte: "demonstracao",
   },
   {
     idEvento: "ev-0002",
@@ -56,6 +58,7 @@ const evs: Evento[] = [
     confianca: 0.81,
     modeloDetector: "regra-intervalo-v1",
     idIncidente: null,
+    fonte: "demonstracao",
   },
 ];
 
@@ -99,7 +102,7 @@ const tris: Triagem[] = [
   tri({ id: "t3b", idEvento: "ev-0003", avaliadoEm: d("2026-01-03T15:00:00Z") }),
 ];
 
-const dec = (p: Omit<Decisao, "id" | "operador"> & { id: string }): Decisao => ({ operador: "Ana (time)", ...p });
+const dec = (p: Omit<Decisao, "id" | "operador" | "vigenciaInicio" | "vigenciaFim" | "retiradoEm"> & { id: string }): Decisao => ({ operador: "Ana (time)", vigenciaInicio: null, vigenciaFim: null, retiradoEm: null, ...p });
 
 const decs: Decisao[] = [
   dec({

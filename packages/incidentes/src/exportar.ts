@@ -31,9 +31,9 @@ export const COLUNAS_DECISOES = [
   "texto_final",
 ] as const;
 
-type Evento = typeof eventos.$inferSelect;
+type Evento = Omit<typeof eventos.$inferSelect, "fonte">;
 type Triagem = typeof triagens.$inferSelect;
-type Decisao = typeof decisoes.$inferSelect;
+type Decisao = Omit<typeof decisoes.$inferSelect, "vigenciaInicio" | "vigenciaFim" | "retiradoEm">;
 type Celula = string | number | Date | null | undefined;
 
 /** ISO 8601 in UTC with `Z`, to the second (`2026-01-03T14:08:40Z`). */

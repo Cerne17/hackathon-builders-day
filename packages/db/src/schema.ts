@@ -24,6 +24,8 @@ import {
 
 const instant = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 
+export const fonteDados = pgEnum("fonte_dados", ["demonstracao", "ao_vivo"]);
+
 export const tipoEvento = pgEnum("tipo_evento", [
   "atraso",
   "viagem_nao_saiu",
@@ -49,6 +51,7 @@ export const eventos = pgTable(
   "eventos",
   {
     idEvento: text("id_evento").primaryKey(),
+    fonte: fonteDados("fonte").notNull().default("demonstracao"),
     detectadoEm: instant("detectado_em").notNull(),
     tipo: tipoEvento("tipo").notNull(),
     servico: text("servico").notNull(),
@@ -91,6 +94,9 @@ export const decisoes = pgTable("decisoes", {
   operador: text("operador").notNull(),
   decididoEm: instant("decidido_em").notNull().defaultNow(),
   textoFinal: text("texto_final"),
+  vigenciaInicio: instant("vigencia_inicio"),
+  vigenciaFim: instant("vigencia_fim"),
+  retiradoEm: instant("retirado_em"),
 }, (t) => [
   // One human decision per triage: a double click cannot record two.
   uniqueIndex("decisoes_triagem_idx").on(t.triagemId),
@@ -270,6 +276,7 @@ export const incidentes = pgTable(
   "incidentes",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    fonte: fonteDados("fonte").notNull().default("demonstracao"),
     /** Grouping key: stop_id, or shape_id when the event has no stop. */
     trecho: text("trecho").notNull(),
     janelaInicio: instant("janela_inicio").notNull(),
@@ -315,6 +322,9 @@ export const relogioSimulado = pgTable("relogio_simulado", {
   ancoraReal: instant("ancora_real").notNull(),
   velocidade: real("velocidade").notNull().default(1),
   pausado: boolean("pausado").notNull().default(true),
+  fonte: fonteDados("fonte").notNull().default("demonstracao"),
+  versaoGtfs: text("versao_gtfs").notNull().default("evento"),
+  revisao: integer("revisao").notNull().default(1),
 });
 
 export const papelUsuario = pgEnum("papel_usuario", ["passageiro", "operador"]);
@@ -460,7 +470,8 @@ export const relatos = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     criadoEm: instant("criado_em").notNull().defaultNow(),
-    /** Simulated replay instant the report refers to (ADR 0004). */
+    fonte: fonteDados("fonte").notNull().default("demonstracao"),
+    /** Query instant in the selected data source (ADR 0004). */
     instante: instant("instante").notNull(),
     tipo: tipoRelato("tipo").notNull(),
     servico: text("servico"),
@@ -473,3 +484,34 @@ export const relatos = pgTable(
   },
   (t) => [index("relatos_servico_idx").on(t.servico, t.instante), index("relatos_tipo_idx").on(t.tipo, t.instante)],
 );
+
+// Live data never shares replay storage. Trip crosswalk is an administrative,
+// hash-versioned import; shapes themselves remain in the validated GTFS tables.
+export const smtrCatalogos = pgTable("smtr_catalogos", {
+  versao: text("versao").primaryKey(),
+  viagens: jsonb("viagens").$type<{ tripId: string; shapeId: string; routeId: string; directionId: number | null }[]>().notNull(),
+  formasHash: text("formas_hash").notNull(),
+  carregadoEm: instant("carregado_em").notNull().defaultNow(),
+});
+export const smtrFeeds = pgTable("smtr_feeds", {
+  modal: text("modal", { enum: ["onibus", "brt"] }).primaryKey(),
+  token: uuid("token"),
+  leaseAte: instant("lease_ate"),
+  proximaTentativa: instant("proxima_tentativa").notNull().defaultNow(),
+  estado: jsonb("estado").$type<Record<string, unknown>>().notNull().default({}),
+});
+export const posicoesAoVivo = pgTable("posicoes_ao_vivo", {
+  instante: instant("instante").notNull(),
+  idVeiculo: text("id_veiculo").notNull(),
+  servico: text("servico"), sentido: text("sentido"), shapeId: text("shape_id"),
+  latitude: doublePrecision("latitude").notNull(), longitude: doublePrecision("longitude").notNull(),
+  velocidade: real("velocidade"), registradoEm: instant("registrado_em").notNull(),
+  publicadoEm: instant("publicado_em").notNull(), versaoGtfs: text("versao_gtfs").notNull(),
+  modal: text("modal", { enum: ["onibus", "brt"] }).notNull(),
+  vinculo: text("vinculo").notNull(),
+}, t => [
+  primaryKey({ columns: [t.idVeiculo, t.registradoEm, t.versaoGtfs] }),
+  index("posicoes_vivo_instante_idx").on(t.instante),
+  index("posicoes_vivo_linha_idx").on(t.servico, t.instante),
+  index("posicoes_vivo_shape_idx").on(t.shapeId, t.instante),
+]);
