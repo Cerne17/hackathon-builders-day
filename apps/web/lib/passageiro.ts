@@ -9,15 +9,20 @@ import {
   desc,
   eq,
   eventos,
+  FAIXA_TODAS,
   gte,
   gtfsRoutes,
+  gtfsShapeStops,
   gtfsShapes,
   inArray,
   lte,
   posicoesReplay,
+  sql,
+  tracadoVelocidades,
+  trechoTempos,
   triagens,
 } from "@repo/db";
-import { type Rede, type RegistroGps, carregarRede, preverChegada } from "@repo/eta";
+import { type Rede, type RegistroGps, montarRede, preverChegada } from "@repo/eta";
 import { publicaAviso } from "@repo/incidentes";
 import { JANELA_SABADO_A, instanteSimulado, minutoDoInstante } from "@repo/gps";
 import { type AlertaApi, type ChegadaApi, GPS_MUDO_S } from "@repo/shared";
@@ -41,14 +46,66 @@ export function horaLocal(ms: number) {
   return { dia, minutosDoDia: d.getUTCHours() * 60 + d.getUTCMinutes() };
 }
 
-let rede: Promise<Rede> | undefined;
-/** Whole ETA network (shapes, stops, segment times), loaded once per function instance. */
-export function redeEta(db: Db) {
-  rede ??= carregarRede(db).catch((e) => {
-    rede = undefined;
-    throw e;
+type DadosTracado = {
+  shape: { shapeId: string; pontos: [number, number, number][] };
+  paradas: { shapeId: string; seq: number; stopId: string; distM: number }[];
+  tempos: (typeof trechoTempos.$inferSelect)[];
+  velocidades: (typeof tracadoVelocidades.$inferSelect)[];
+};
+const porTracado = new Map<string, Promise<DadosTracado | null>>();
+let velocidadeRede: Promise<number> | undefined;
+
+async function carregarTracados(db: Db, ids: string[]) {
+  const [shapes, paradas, tempos, velocidades] = await Promise.all([
+    db.select({ shapeId: gtfsShapes.shapeId, pontos: gtfsShapes.pontos }).from(gtfsShapes).where(inArray(gtfsShapes.shapeId, ids)),
+    db
+      .select({ shapeId: gtfsShapeStops.shapeId, seq: gtfsShapeStops.seq, stopId: gtfsShapeStops.stopId, distM: gtfsShapeStops.distM })
+      .from(gtfsShapeStops)
+      .where(inArray(gtfsShapeStops.shapeId, ids)),
+    db.select().from(trechoTempos).where(inArray(trechoTempos.shapeId, ids)),
+    db.select().from(tracadoVelocidades).where(inArray(tracadoVelocidades.shapeId, ids)),
+  ]);
+  const out = new Map<string, DadosTracado>();
+  for (const s of shapes) out.set(s.shapeId, { shape: s, paradas: [], tempos: [], velocidades: [] });
+  for (const x of paradas) out.get(x.shapeId)?.paradas.push(x);
+  for (const x of tempos) out.get(x.shapeId)?.tempos.push(x);
+  for (const x of velocidades) out.get(x.shapeId)?.velocidades.push(x);
+  return out;
+}
+
+/**
+ * ETA network for just the shapes a request needs, cached per shape for the
+ * function instance. Loading the whole network (127k segment rows) over the
+ * Neon HTTP driver takes over 30 s and can be cut mid-response; a request
+ * touches a few dozen shapes at most.
+ */
+export async function redeEta(db: Db, shapeIds: string[]): Promise<Rede> {
+  velocidadeRede ??= db
+    .execute(sql`select percentile_cont(0.5) within group (order by mediana_mps) as v from tracado_velocidades where faixa_min = ${FAIXA_TODAS}`)
+    .then((r) => Number((r.rows[0] as { v: number }).v))
+    .catch((e) => {
+      velocidadeRede = undefined;
+      throw e;
+    });
+  const ids = [...new Set(shapeIds)];
+  const faltam = ids.filter((id) => !porTracado.has(id));
+  if (faltam.length) {
+    const lote = carregarTracados(db, faltam);
+    for (const id of faltam) {
+      const p = lote.then((m) => m.get(id) ?? null);
+      p.catch(() => porTracado.delete(id));
+      porTracado.set(id, p);
+    }
+  }
+  const [dados, v] = await Promise.all([Promise.all(ids.map((id) => porTracado.get(id)!)), velocidadeRede]);
+  const ok = dados.filter((d): d is DadosTracado => d !== null);
+  return montarRede({
+    shapes: ok.map((d) => d.shape),
+    paradas: ok.flatMap((d) => d.paradas),
+    tempos: ok.flatMap((d) => d.tempos),
+    velocidades: ok.flatMap((d) => d.velocidades),
+    velocidadeRedeMps: v,
   });
-  return rede;
 }
 
 /**
@@ -109,7 +166,7 @@ export async function infoTracados(db: Db, shapeIds: string[]): Promise<Map<stri
  * so the screen can say "última posição há X min" instead of inventing an ETA.
  */
 export async function chegadasNoPonto(db: Db, stopId: string, shapeIds: string[], T: number): Promise<ChegadaApi[]> {
-  const [r, trilhas, info] = await Promise.all([redeEta(db), trilhasRecentes(db, shapeIds, T), infoTracados(db, shapeIds)]);
+  const [r, trilhas, info] = await Promise.all([redeEta(db, shapeIds), trilhasRecentes(db, shapeIds, T), infoTracados(db, shapeIds)]);
   const iso = (ms: number) => new Date(ms).toISOString();
   const out: ChegadaApi[] = [];
   for (const [idVeiculo, trilha] of trilhas) {
