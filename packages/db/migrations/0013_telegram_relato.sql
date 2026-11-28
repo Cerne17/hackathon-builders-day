@@ -1,0 +1,1 @@
+ALTER TABLE "telegram_conversas" ADD COLUMN "relato_linha" text;

@@ -534,5 +534,7 @@ export const telegramConversas = pgTable("telegram_conversas", {
   partida: text("partida"),
   nomePartida: text("nome_partida"),
   destino: text("destino"),
+  /** Set while waiting for the description of an "Outro" report on this line ("" = line unknown). */
+  relatoLinha: text("relato_linha"),
   atualizadoEm: instant("atualizado_em").notNull().defaultNow(),
 });
