@@ -1,5 +1,30 @@
 # Rato de Ônibus — identidade do app do passageiro
 
+> **Versão atual: roxa** (`03_prancha_roxa.jpeg` e a pasta `roxo/`), na paleta
+> roxa da Ascensão. As pranchas e recortes verdes (`01_`, `02_`, `*-opcao-1.png`)
+> ficam como histórico e não são mais usados nas telas.
+
+![Prancha roxa](03_prancha_roxa.jpeg)
+
+## Arquivos em uso (`roxo/`)
+
+| Arquivo | Onde aparece |
+| --- | --- |
+| `logo.png` | Cartão do passageiro na página inicial |
+| `cabeca.png` | Topo da busca "Para onde você vai?" e tela "Você chegou" |
+| `icone-app.png` | Ícone da aba e da tela inicial do celular em `/passageiro` (`apps/web/app/passageiro/icon.png`, `apple-icon.png`) |
+| `atento.png` | Esperando o ônibus; calculando rotas |
+| `correndo.png` | "Corra: o ônibus chega antes de você" |
+| `embarcado.png` | Na viagem |
+| `alerta.png` | Relato enviado |
+| `voz.png` | Reservado para o assistente por voz |
+
+Recortes feitos da prancha gerada por IA, com fundo transparente nas poses
+(menos `embarcado`, que tem cenário, e `logo`, que tem o nome sobre off-white).
+Os textos da prancha têm erros de grafia e **não são usados**: só as ilustrações.
+Balões com números fixos (ex.: "Desça em 3 pontos!") também ficaram de fora,
+para o mascote nunca contradizer a tela.
+
 Marca do produto do passageiro (`apps/web`, rota `/passageiro`). Vive dentro da
 identidade do time, "Ascensão" (`../README.md`): **mesma paleta, mesma
 tipografia, mesmas regras**. O que muda é o nome, o mascote e a voz.
