@@ -132,6 +132,9 @@ importers:
       '@neondatabase/serverless':
         specifier: 1.2.2
         version: 1.2.2
+      csv-parse:
+        specifier: ^7.0.3
+        version: 7.0.3
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@neondatabase/serverless@1.2.2)
@@ -139,9 +142,6 @@ importers:
       '@types/node':
         specifier: ^20.19.43
         version: 20.19.43
-      csv-parse:
-        specifier: ^7.0.3
-        version: 7.0.3
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
@@ -154,6 +154,28 @@ importers:
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
+
+  packages/eta:
+    dependencies:
+      '@repo/db':
+        specifier: workspace:*
+        version: link:../db
+    devDependencies:
+      '@types/node':
+        specifier: ^20.19.43
+        version: 20.19.43
+      csv-parse:
+        specifier: ^7.0.3
+        version: 7.0.3
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@20.19.43)(vite@8.4.0(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
   packages/gps:
     dependencies:
