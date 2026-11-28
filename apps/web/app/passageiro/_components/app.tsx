@@ -199,7 +199,17 @@ export function AppPassageiro() {
         />
       )}
       {etapa === "chegando" && atual && deOnde && (
-        <TelaChegando key={`c${perna}`} de={deOnde} perna={atual} baldeacao={perna > 0} seguintes={seguintes} onVoltar={() => setEtapa("opcoes")} onEmbarcou={embarcou} />
+        <TelaChegando
+          key={`c${perna}`}
+          de={deOnde}
+          // Live GPS only on the first leg of a route that starts at "Sua localização" (#134).
+          usarGps={perna === 0 && origemDoGps}
+          perna={atual}
+          baldeacao={perna > 0}
+          seguintes={seguintes}
+          onVoltar={() => setEtapa("opcoes")}
+          onEmbarcou={embarcou}
+        />
       )}
       {etapa === "viagem" && atual && (
         <TelaViagem key={`v${perna}`} perna={atual} idVeiculo={idVeiculo} temBaldeacao={perna + 1 < pernasOnibus.length} seguintes={seguintes} onDesceu={desceu} />
