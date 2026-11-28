@@ -3,6 +3,9 @@ export const TARIFA_BUC = 5;
 export const preco = (embarques: number) => TARIFA_BUC * Math.max(1, Math.ceil(embarques / 2));
 export const reais = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+/** GTFS stop names like "Geógrafo Milton Santos :: Linhas Municipais e via São Cristóvão" → the part before "::". */
+export const nomeCurto = (nome: string) => nome.split(" :: ")[0].trim();
+
 export const minutos = (s: number) => Math.max(0, Math.round(s / 60));
 
 /** "10:42" in Rio time (UTC−3) for an instant in ms. */

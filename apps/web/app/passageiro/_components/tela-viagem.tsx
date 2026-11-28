@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buscarChegadas, buscarLinha } from "../_lib/api";
 import { Avisos } from "@/components/avisos";
 import { usePolling } from "../_lib/use-linhas";
-import { distanciaM, hora } from "../_lib/util";
+import { distanciaM, hora, nomeCurto } from "../_lib/util";
 import { IcCheck, IcSino } from "./icones";
 import { Linha } from "./linha";
 import { Mapa } from "./mapa";
@@ -72,7 +72,7 @@ export function TelaViagem({
     if (!notificar || typeof Notification === "undefined" || Notification.permission !== "granted") return;
     try {
       new Notification(`${perna.linha} · ${chegou ? "desça agora" : `desça em ${restantes} pontos`}`, {
-        body: `${destino.nome} · ${min} min`,
+        body: `${nomeCurto(destino.nome)} · ${min} min`,
         tag: "viagem",
         silent: true,
       });
@@ -80,10 +80,10 @@ export function TelaViagem({
   }, [notificar, restantes, min, chegou, perna.linha, destino.nome]);
 
   const instrucao = chegou ? "Desça agora" : restantes === 1 ? "Desça no próximo ponto" : `Desça em ${restantes} pontos`;
-  const fala = `Você está no ${perna.linha}. ${instrucao}, em ${destino.nome}. ${chegou ? "" : `Faltam ${min} minutos. O celular vibra ${AVISO_PARADAS} pontos antes.`}`;
+  const fala = `Você está no ${perna.linha}. ${instrucao}, em ${nomeCurto(destino.nome)}. ${chegou ? "" : `Faltam ${min} minutos. O celular vibra ${AVISO_PARADAS} pontos antes.`}`;
 
   const paradas = useMemo(() => perna.paradas.map((p) => ({ lat: p.lat, lon: p.lon })), [perna.paradas]);
-  const desembarque = useMemo(() => ({ lat: destino.lat, lon: destino.lon, nome: destino.nome }), [destino]);
+  const desembarque = useMemo(() => ({ lat: destino.lat, lon: destino.lon, nome: nomeCurto(destino.nome) }), [destino]);
   const onibus = useMemo(
     () => (veiculo ? [{ id: veiculo.idVeiculo, lat: veiculo.lat, lon: veiculo.lon, destaque: true, mudo: veiculo.gpsMudo }] : []),
     [veiculo],
@@ -125,7 +125,7 @@ export function TelaViagem({
           <div className="grid grid-cols-[20px_1fr_auto] items-center gap-2.5">
             <span className="size-3.5 justify-self-center rounded-full border-[3px] bg-surface" style={{ borderColor: "currentColor" }} />
             <span className="truncate">
-              Próximo: <b className="font-extrabold">{proximaParada.nome}</b>
+              Próximo: <b className="font-extrabold">{nomeCurto(proximaParada.nome)}</b>
             </span>
           </div>
           <div className="ml-[8.5px] h-3.5 w-[3px] rounded bg-surface-2" />
@@ -135,7 +135,7 @@ export function TelaViagem({
           <div className="ml-[8.5px] h-3.5 w-[3px] rounded bg-surface-2" />
           <div className="grid grid-cols-[20px_1fr_auto] items-center gap-2.5">
             <span className="size-3.5 justify-self-center rounded-[3px] bg-text" />
-            <b className="truncate font-extrabold">{destino.nome}</b>
+            <b className="truncate font-extrabold">{nomeCurto(destino.nome)}</b>
             <time className="font-mono text-[12.5px] text-text-muted">{base ? hora(base + min * 60_000) : ""}</time>
           </div>
         </div>
