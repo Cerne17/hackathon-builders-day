@@ -77,9 +77,9 @@ júri por canal privado. Passo a passo detalhado em
 
 ## Telas
 
-| Passageiro: início | Assistente de trajeto | Chegando ao ponto |
-| --- | --- | --- |
-| ![Tela inicial do passageiro com busca de destino e assistente](docs/screenshots/01-passageiro-inicio.png) | ![Assistente avisando que a rota não chega até 11h30, com conferência em código](docs/screenshots/02-passageiro-assistente.png) | ![Mapa com partida, caminho a pé, ponto de embarque e previsão com faixa](docs/screenshots/03-passageiro-chegando.png) |
+| Passageiro: início | Rotas com baldeação | Assistente de trajeto | Chegando ao ponto |
+| --- | --- | --- | --- |
+| ![Tela inicial do passageiro com busca de destino e assistente](docs/screenshots/01-passageiro-inicio.png) | ![Opções de rota: mais rápida com baldeação 010 → 100 e direta pela 100, com o ônibus real a 8 min](docs/screenshots/07-passageiro-opcoes-baldeacao.png) | ![Assistente avisando que a rota não chega até 11h30, com conferência em código](docs/screenshots/02-passageiro-assistente.png) | ![Mapa com partida, caminho a pé, ponto de embarque e previsão com faixa](docs/screenshots/03-passageiro-chegando.png) |
 
 **Operador da SMTR:** fila priorizada, evidência do detector e investigação do Agente Monitor da Linha.
 
