@@ -3,6 +3,7 @@
 import type { TipoRelato } from "@repo/shared";
 import { useState } from "react";
 import { minutos } from "../_lib/util";
+import { IcRelato } from "./icones";
 import { Ouvir } from "./ouvir";
 import { type ContextoRelato, enviarRelato } from "./relato";
 
@@ -39,6 +40,8 @@ export function TelaFim({
   const [problemas, setProblemas] = useState<TipoRelato[]>([]);
   const [enviado, setEnviado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // Under a minute means the trip was ended by hand right after boarding: no real duration to compare.
+  if (duracaoS !== null && duracaoS < 60) duracaoS = null;
   const diff = duracaoS === null ? null : Math.round((duracaoS - previstoS) / 60);
 
   return (
@@ -89,18 +92,22 @@ export function TelaFim({
           {nota && nota !== "boa" && (
             <div className="flex flex-col gap-3">
               <span className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-text-muted">O que aconteceu?</span>
-              <div className="flex flex-wrap gap-2">
-                {PROBLEMAS.map(({ rotulo: p, tipo }) => {
+              <div className="grid grid-cols-2 gap-2">
+                {PROBLEMAS.map(({ rotulo, tipo }) => {
                   const on = problemas.includes(tipo);
+                  const risco = tipo === "tiroteio" || tipo === "fogo";
                   return (
                     <button
-                      key={p}
+                      key={tipo}
                       type="button"
                       aria-pressed={on}
                       onClick={() => setProblemas((xs) => (on ? xs.filter((x) => x !== tipo) : [...xs, tipo]))}
-                      className={`rounded-pill border px-3.5 py-2 text-[13.5px] font-semibold ${on ? "border-text bg-text text-ink" : "border-surface-2 bg-surface"}`}
+                      className={`flex min-h-[76px] flex-col items-start gap-2 rounded-md p-3 text-left text-[13.5px] font-bold leading-tight ${
+                        on ? "border-2 border-text bg-text text-ink" : "border border-surface-2 bg-surface"
+                      }`}
                     >
-                      {p}
+                      <IcRelato tipo={tipo} className={`size-6 ${on ? "" : risco ? "text-alerta" : "text-text"}`} />
+                      {rotulo}
                     </button>
                   );
                 })}
