@@ -87,6 +87,9 @@ do Telegram (`reply_to_message`), então o servidor não guarda estado da conver
    traz o botão "Abrir no app". Os toques nos botões chegam como
    `callback_query`: rode de novo o passo 3 sempre que o script mudar.
    Com `TELEGRAM_BOT_TOKEN` também no deploy, o botão tocado para de carregar na hora.
+   Com o token no deploy, a rota encontrada também chega com um mapa (PNG com
+   tiles do OpenStreetMap, partida A, chegada B, ônibus em linha cheia e
+   caminhada pontilhada), enviado logo depois das etapas. Sem o token, só o texto.
    Cada bot tem um webhook ativo. Use bots separados para demo e testes.
 
 O webhook pode ser validado localmente com `pnpm --filter web test`.

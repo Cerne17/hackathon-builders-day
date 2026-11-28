@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { type TipoRelato, lugar } from "@repo/shared";
+import { type RotaApi, type TipoRelato, lugar } from "@repo/shared";
 import { z } from "zod";
 import type { consultarTrajeto } from "./assistente-trajeto";
 
@@ -68,7 +68,9 @@ type Teclado =
       input_field_placeholder?: string;
     }
   | { force_reply: true; input_field_placeholder?: string };
-type Resposta = { texto: string; teclado?: Teclado };
+/** `rota` set: the route was found, and a map of it follows the text when the bot can send one. */
+type Resposta = { texto: string; teclado?: Teclado; rota?: RotaApi };
+const LEGENDA_MAPA = "Mapa da rota: A é a partida e B a chegada. Linha cheia é ônibus, pontilhada é caminhada.";
 
 type Dependencias = {
   consultarTrajeto: typeof consultarTrajeto;
@@ -82,6 +84,14 @@ type Dependencias = {
    */
   enviarMensagem?: (corpo: Record<string, unknown>) => Promise<void>;
   emSegundoPlano?: (tarefa: () => Promise<void>) => void;
+  /**
+   * Route map sent as a photo right after the steps, in the background task
+   * (so it needs `enviarMensagem` and `emSegundoPlano`). Optional.
+   */
+  mapa?: {
+    desenhar: (rota: RotaApi) => Promise<Uint8Array | null>;
+    enviarFoto: (chatId: number, png: Uint8Array, legenda: string) => Promise<void>;
+  };
   /** Saves a passenger report (same `relatos` table as the app). Optional: without it the menu says reports are offline. */
   registrarRelato?: (relato: { tipo: TipoRelato; servico?: string; texto?: string }) => Promise<void>;
   /** Short-lived state per chat (telegram_conversas). Optional: without it only "Reply" answers are understood. */
@@ -200,22 +210,32 @@ export async function receberTelegram(req: Request, segredo: string | undefined,
       };
     }
     return {
-      method: "sendMessage",
-      chat_id: conversa.id,
-      text: resposta.texto,
-      ...(resposta.teclado ? { reply_markup: resposta.teclado } : {}),
+      mensagem: {
+        method: "sendMessage",
+        chat_id: conversa.id,
+        text: resposta.texto,
+        ...(resposta.teclado ? { reply_markup: resposta.teclado } : {}),
+      },
+      rota: resposta.rota,
     };
   };
 
   // Answer Telegram right away and send the route when it is ready.
   if (deps.enviarMensagem && deps.emSegundoPlano) {
     const enviar = deps.enviarMensagem;
+    const mapa = deps.mapa;
     deps.emSegundoPlano(async () => {
-      await enviar(await montar());
+      const { mensagem, rota } = await montar();
+      // Drawing (tile downloads) runs while the text goes out; the map only after the text.
+      const png = rota && mapa ? mapa.desenhar(rota).catch(() => null) : null;
+      await enviar(mensagem);
+      const foto = await png;
+      // The steps already arrived: a failed map is not worth an error message.
+      if (foto && mapa) await mapa.enviarFoto(conversa.id, foto, LEGENDA_MAPA).catch(() => {});
     });
     return Response.json({ method: "sendChatAction", chat_id: conversa.id, action: "typing" });
   }
-  return Response.json(await montar());
+  return Response.json((await montar()).mensagem);
 }
 
 const coordenada = (p: { lat: number; lon: number }) => `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
@@ -415,5 +435,6 @@ async function planejar(
         [NOVA_ROTA, { text: "Reportar problema", callback_data: `r|${rota.pernas.find((p) => p.tipo === "onibus")?.linha ?? ""}`.slice(0, MAX_CALLBACK) }],
       ],
     },
+    rota,
   };
 }
