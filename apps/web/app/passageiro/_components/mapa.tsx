@@ -5,6 +5,7 @@ import maplibregl, { type GeoJSONSource, type Map as MapaML, type Marker } from 
 import { useEffect, useRef, useState } from "react";
 import { AVISO_SEM_MAPA, webglDisponivel } from "@/lib/webgl";
 import { corNoMapa } from "../_lib/util";
+import { IcRecentralizar, IcVisaoGeral } from "./icones";
 
 /** Free vector tiles, no key (openfreemap.org). Liberty has 3D buildings. */
 const ESTILO = "https://tiles.openfreemap.org/styles/liberty";
@@ -12,6 +13,13 @@ const ESTILO = "https://tiles.openfreemap.org/styles/liberty";
 const CENTRO: [number, number] = [-43.1909, -22.9035];
 
 export type Ponto = { lat: number; lon: number };
+
+/**
+ * Camera mode, like a navigation app (#163, #164): "auto" frames and follows
+ * by itself; "livre" after the person drags, zooms or rotates (nothing pulls
+ * the camera back); "geral" shows the whole trip. "Recentralizar" returns to auto.
+ */
+type ModoCamera = "auto" | "livre" | "geral";
 export type OnibusNoMapa = Ponto & { id: string; rotulo?: string; destaque?: boolean; mudo?: boolean };
 
 export type PropsMapa = {
@@ -124,6 +132,11 @@ export function Mapa(p: PropsMapa) {
   const enquadrado = useRef(false);
   const [pronto, setPronto] = useState(false);
   const [semMapa, setSemMapa] = useState(false);
+  const [modo, setModo] = useState<ModoCamera>("auto");
+  const modoRef = useRef<ModoCamera>("auto");
+  useEffect(() => {
+    modoRef.current = modo;
+  }, [modo]);
   const aoTocar = useRef(p.onPonto);
   // Fallback for light GTFS colors: dark brand green, the same in both themes (the basemap is always light).
   const cor = corNoMapa(p.cor) ?? cssVar("--apoio", "darkgreen");
@@ -159,6 +172,11 @@ export function Mapa(p: PropsMapa) {
       return;
     }
     mapa.current = m;
+    // A move with an originalEvent came from the person (drag, wheel, pinch,
+    // rotate); our own easeTo/fitBounds have none. From then on, stop following.
+    m.on("movestart", (e) => {
+      if ((e as { originalEvent?: unknown }).originalEvent) setModo("livre");
+    });
     const ro = new ResizeObserver(() => m.resize());
     ro.observe(caixa.current);
     m.on("load", () => {
@@ -310,6 +328,8 @@ export function Mapa(p: PropsMapa) {
     // Side padding leaves room for the stop labels drawn above markers.
     const pad = { top: 140, left: 90, right: 90, bottom: (p.margemInferior ?? 0) + 40 };
     const pts = (p.enquadrar ?? []).filter(Boolean);
+    // The person moved the map or asked for the overview: never pull the camera back.
+    if (enquadrado.current && modoRef.current !== "auto") return;
     if (!enquadrado.current && pts.length >= 2) {
       const b = new maplibregl.LngLatBounds();
       pts.forEach((x) => b.extend([x.lon, x.lat]));
@@ -336,6 +356,47 @@ export function Mapa(p: PropsMapa) {
     };
   }, [pronto, p.tresD]);
 
+  // Padding that keeps framed things clear of the overlays (top bar, labels, bottom sheet).
+  const padding = () => ({ top: 140, left: 90, right: 90, bottom: (p.margemInferior ?? 0) + 40 });
+
+  /** Back to the screen's own framing: follow the bus, else fit the scene again (#163). */
+  function recentralizar() {
+    const m = mapa.current;
+    setModo("auto");
+    if (!m) return;
+    if (p.seguir) {
+      m.easeTo({ center: [p.seguir.lon, p.seguir.lat], zoom: Math.max(m.getZoom(), 15), padding: padding(), duration: 800 });
+      return;
+    }
+    const pts = (p.enquadrar ?? []).filter(Boolean);
+    if (pts.length >= 2) {
+      const b = new maplibregl.LngLatBounds();
+      pts.forEach((x) => b.extend([x.lon, x.lat]));
+      m.fitBounds(b, { padding: padding(), maxZoom: 16.5, pitch: p.tresD ? 55 : 0, duration: 800 });
+    } else if (pts[0]) m.easeTo({ center: [pts[0].lon, pts[0].lat], zoom: 15.5, duration: 800 });
+  }
+
+  // Everything this trip draws: walk, ride, transfers, stops, the person and the bus.
+  const geometriaDaViagem: [number, number][] = [
+    ...(p.aPe ?? []),
+    ...(p.tracado ?? []),
+    ...(p.passado ?? []),
+    ...(p.trajeto ?? []),
+    ...(p.proximos ?? []).flat(),
+    ...[p.usuario, p.embarque, p.desembarque, p.seguir].filter((x): x is Ponto => !!x).map((x): [number, number] => [x.lon, x.lat]),
+  ];
+  const temViagem = (p.trajeto?.length ?? 0) > 1 || (p.proximos?.length ?? 0) > 0 || (p.aPe?.length ?? 0) > 1;
+
+  /** The whole trip in one view, flat, until "Recentralizar" (#164). */
+  function visaoGeral() {
+    const m = mapa.current;
+    if (!m || geometriaDaViagem.length < 2) return;
+    const b = new maplibregl.LngLatBounds();
+    geometriaDaViagem.forEach((c) => b.extend(c));
+    setModo("geral");
+    m.fitBounds(b, { padding: padding(), maxZoom: 16, pitch: 0, bearing: 0, duration: 900 });
+  }
+
   // MapLibre sets `position: relative` on its container, so the container fills
   // an absolute wrapper instead of being absolute itself.
   // Legend of what is drawn right now, so the colors read without explanation.
@@ -357,6 +418,33 @@ export function Mapa(p: PropsMapa) {
               {l.texto}
             </span>
           ))}
+        </div>
+      )}
+      {!semMapa && pronto && (temViagem || modo !== "auto") && (
+        // Bottom right, just above the bottom sheet (same margin the framing uses).
+        <div className="absolute right-3 z-10 flex flex-col items-end gap-2" style={{ bottom: (p.margemInferior ?? 0) + 14 }}>
+          {temViagem && (
+            <button
+              type="button"
+              onClick={() => (modo === "geral" ? recentralizar() : visaoGeral())}
+              aria-pressed={modo === "geral"}
+              aria-label="Visão geral da viagem"
+              title="Visão geral da viagem"
+              className="grid size-11 place-items-center rounded-full border border-surface-2 bg-surface text-text aria-pressed:bg-text aria-pressed:text-ink"
+            >
+              <IcVisaoGeral className="size-5" />
+            </button>
+          )}
+          {modo !== "auto" && (
+            <button
+              type="button"
+              onClick={recentralizar}
+              className="flex items-center gap-1.5 rounded-pill border border-surface-2 bg-surface py-2 pl-3 pr-4 text-sm font-extrabold text-text"
+            >
+              <IcRecentralizar className="size-4" />
+              Recentralizar
+            </button>
+          )}
         </div>
       )}
       {semMapa ? (

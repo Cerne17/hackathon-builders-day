@@ -41,3 +41,7 @@ const DESENHO_RELATO: Record<string, React.ReactNode> = {
 export function IcRelato({ tipo, ...p }: SVGProps<SVGSVGElement> & { tipo: string }) {
   return <svg {...base(p)}>{DESENHO_RELATO[tipo] ?? DESENHO_RELATO.outro}</svg>;
 }
+/** Trip overview (#164): a route between two points. */
+export const IcVisaoGeral = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)}><circle cx="6" cy="18" r="2.2" /><circle cx="18" cy="6" r="2.2" /><path d="M8 18h5a3 3 0 000-6h-2a3 3 0 010-6h5" /></svg>);
+/** Recenter (#163): a navigation arrow. */
+export const IcRecentralizar = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)}><path d="M12 3l7 18-7-4-7 4z" /></svg>);

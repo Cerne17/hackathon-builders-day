@@ -160,8 +160,9 @@ export function TelaViagem({
 
   return (
     <div className="relative min-h-0 flex-1">
+      {/* The sheet starts at 52% and this box ends at 56%: margemInferior keeps the map buttons above it. */}
       <div className="absolute inset-x-0 top-0 bottom-[44%]">
-        <Mapa percorrido={linha?.tracado} trajeto={trajeto} passado={passado} proximos={proximos} cor={linha?.cor} numeroLinha={perna.linha} onibus={onibus} paradas={paradas} desembarque={desembarque} seguir={seguir} enquadrar={enquadrar} tresD={false} />
+        <Mapa percorrido={linha?.tracado} trajeto={trajeto} passado={passado} proximos={proximos} cor={linha?.cor} numeroLinha={perna.linha} onibus={onibus} paradas={paradas} desembarque={desembarque} seguir={seguir} enquadrar={enquadrar} tresD={false} margemInferior={70} />
       </div>
 
       <div className="absolute inset-x-3.5 top-14 z-10 grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 rounded-[20px] bg-profundo px-4 py-3.5 text-on-profundo">
