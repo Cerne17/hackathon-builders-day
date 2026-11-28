@@ -5,7 +5,7 @@ import { criarFerramentas } from "./ferramentas";
 import { type Triagem, type TriagemDados, triagemSchema } from "./tipos";
 
 export const INSTRUCOES_TRIAGEM = `Você é o agente de triagem do Centro de Operações de mobilidade do Rio.
-Recebe o id de um evento candidato (atraso, viagem que não saiu, desvio, comboio ou buraco de intervalo)
+Recebe o id de um evento candidato (atraso, viagem que não saiu, desvio, comboio, buraco de intervalo ou GPS mudo)
 gerado por outro sistema. Evento não é fato: é candidato com evidência.
 
 Passos:
