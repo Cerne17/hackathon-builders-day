@@ -3,6 +3,7 @@
 import type { RotaApi } from "@repo/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buscarChegadas, buscarLinha } from "../_lib/api";
+import { localizarOnibusEmbarcado } from "@/lib/onibus-embarcado";
 import { Avisos } from "@/components/avisos";
 import { usePolling, useProximasPernas } from "../_lib/use-linhas";
 import { distanciaM, hora, nomeCurto, trechoDaLinha } from "../_lib/util";
@@ -37,7 +38,7 @@ export function TelaViagem({
   onDesceu: () => void;
 }) {
   const destino = perna.paradas.at(-1)!;
-  const lerChegadas = useCallback(() => buscarChegadas(destino.stopId), [destino.stopId]);
+  const lerChegadas = useCallback(() => buscarChegadas(destino.stopId, "desembarque"), [destino.stopId]);
   const lerLinha = useCallback(() => buscarLinha(perna.shapeId), [perna.shapeId]);
   const { dado: chegadas } = usePolling(lerChegadas, POLL_MS);
   const { dado: linha } = usePolling(lerLinha, POLL_MS);
@@ -45,16 +46,16 @@ export function TelaViagem({
   const [relatando, setRelatando] = useState(false);
   const vibrou = useRef(false);
 
-  // The bus we are on: the one we boarded, else the next of this line to reach our stop.
-  const minha = useMemo(() => {
-    const daLinha = (chegadas?.chegadas ?? []).filter((c) => c.shapeId === perna.shapeId && c.minutos !== null);
-    return daLinha.find((c) => c.idVeiculo === idVeiculo) ?? daLinha.sort((a, b) => (a.minutos ?? 0) - (b.minutos ?? 0))[0];
-  }, [chegadas, perna.shapeId, idVeiculo]);
-  const veiculo = linha?.veiculos.find((v) => v.idVeiculo === (minha?.idVeiculo ?? idVeiculo));
+  const acompanhamento = useMemo(
+    () => localizarOnibusEmbarcado(idVeiculo, perna.shapeId, chegadas?.chegadas ?? [], linha),
+    [idVeiculo, perna.shapeId, chegadas, linha],
+  );
+  const minha = acompanhamento?.chegada;
+  const veiculo = acompanhamento?.veiculo;
 
   // Next stop: nearest stop of the leg to the bus, or the one after it once passed.
   const proximaParada = useMemo(() => {
-    if (!veiculo) return perna.paradas[1] ?? destino;
+    if (!veiculo) return null;
     let i = 0;
     perna.paradas.forEach((p, k) => {
       if (distanciaM(p, veiculo) < distanciaM(perna.paradas[i], veiculo)) i = k;
@@ -62,9 +63,9 @@ export function TelaViagem({
     return distanciaM(perna.paradas[i], veiculo) < 60 ? (perna.paradas[i + 1] ?? destino) : perna.paradas[i];
   }, [veiculo, perna.paradas, destino]);
 
-  const restantes = minha?.paradasRestantes ?? perna.paradas.length - 1;
-  const min = minha?.minutos ?? Math.round(perna.viagemS / 60);
-  const chegou = restantes <= 0 || (veiculo ? distanciaM(veiculo, destino) < 80 : false);
+  const restantes = minha?.paradasRestantes ?? null;
+  const min = minha?.minutos ?? null;
+  const chegou = restantes !== null && (restantes <= 0 || (restantes <= 1 && !!veiculo && distanciaM(veiculo, destino) < 80));
   const base = chegadas ? Date.parse(chegadas.instante) : null;
 
   // The bus reached the alighting stop: move on by itself, no tap needed.
@@ -74,7 +75,7 @@ export function TelaViagem({
   useEffect(() => {
     aoDescer.current = onDesceu;
   }, [onDesceu]);
-  const pronto = !!chegadas && chegou;
+  const pronto = !!acompanhamento && chegou;
   useEffect(() => {
     if (!pronto) return;
     const id = setTimeout(() => aoDescer.current(), AVANCO_AUTOMATICO_MS);
@@ -82,7 +83,7 @@ export function TelaViagem({
   }, [pronto]);
 
   useEffect(() => {
-    if (restantes <= AVISO_PARADAS && !vibrou.current) {
+    if (restantes !== null && restantes <= AVISO_PARADAS && !vibrou.current) {
       vibrou.current = true;
       try {
         navigator.vibrate?.([300, 150, 300]);
@@ -92,26 +93,30 @@ export function TelaViagem({
 
   // Web version of the lock-screen widget: one notification, replaced on every update.
   useEffect(() => {
-    if (!notificar || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    if (!acompanhamento || !notificar || typeof Notification === "undefined" || Notification.permission !== "granted") return;
     try {
-      new Notification(`${perna.linha} · ${chegou ? "desça agora" : `desça em ${restantes} pontos`}`, {
+      const aviso = new Notification(`${perna.linha} · ${chegou ? "desça agora" : `desça em ${restantes} pontos`}`, {
         body: `${nomeCurto(destino.nome)} · ${min} min`,
         tag: "viagem",
         silent: true,
       });
+      return () => aviso.close();
     } catch {}
-  }, [notificar, restantes, min, chegou, perna.linha, destino.nome]);
+  }, [acompanhamento, notificar, restantes, min, chegou, perna.linha, destino.nome]);
 
-  // Until the arrivals API answers, do not show a stop count it did not give.
-  const carregando = !chegadas;
-  const instrucao = carregando
-    ? "Localizando seu ônibus"
-    : chegou
-      ? "Desça agora"
-      : restantes === 1
-        ? "Desça no próximo ponto"
-        : `Desça em ${restantes} pontos`;
-  const fala = `Você está no ${perna.linha}. ${instrucao}, em ${nomeCurto(destino.nome)}. ${chegou ? "" : `Faltam ${min} minutos. O celular vibra ${AVISO_PARADAS} pontos antes.`}`;
+  const instrucao = !idVeiculo
+    ? "Ônibus não identificado"
+    : !acompanhamento
+      ? "Sem previsão do seu ônibus"
+      : chegou
+        ? "Desça agora"
+        : restantes === 1
+          ? "Desça no próximo ponto"
+          : `Desça em ${restantes} pontos`;
+  const semAcompanhamento = `Não conseguimos acompanhar sua descida. Confira o destino e toque em ${temBaldeacao ? "Desci para a baldeação" : "Cheguei"} ao desembarcar.`;
+  const fala = !acompanhamento
+    ? `Você está no ${perna.linha}. ${instrucao}. ${semAcompanhamento} Destino: ${nomeCurto(destino.nome)}.`
+    : `Você está no ${perna.linha}. ${instrucao}, em ${nomeCurto(destino.nome)}. ${chegou ? "" : `Faltam ${min} minutos. O celular vibra ${AVISO_PARADAS} pontos antes.`}`;
 
   const paradas = useMemo(() => perna.paradas.map((p) => ({ lat: p.lat, lon: p.lon })), [perna.paradas]);
   const desembarque = useMemo(() => ({ lat: destino.lat, lon: destino.lon, nome: nomeCurto(destino.nome) }), [destino]);
@@ -145,35 +150,36 @@ export function TelaViagem({
           Você está no ônibus
         </span>
         <span className="row-span-2 text-right text-[30px] font-extrabold leading-none tabular-nums">
-          {carregando ? "--" : min}
+          {min ?? "--"}
           <small className="block text-[11px] font-semibold opacity-80">min</small>
         </span>
         <b className="text-[22px] font-extrabold leading-tight">{instrucao}</b>
       </div>
       <Ouvir texto={fala} className="absolute left-4 top-[164px] z-10" />
 
-      <div className="absolute inset-x-0 bottom-0 top-[52%] z-10 flex flex-col gap-3 rounded-t-[28px] border-t border-surface-2 bg-surface px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-2.5">
+      <div className="absolute inset-x-0 bottom-0 top-[52%] z-10 flex flex-col gap-3 overflow-y-auto rounded-t-[28px] border-t border-surface-2 bg-surface px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-2.5">
         <span className="h-1 w-10 self-center rounded bg-surface-2" />
         <div className="h-1.5 overflow-hidden rounded bg-surface-2">
           <i
             className="block h-full bg-esmeralda transition-[width] duration-700"
-            style={{ width: `${Math.round(100 * (1 - restantes / Math.max(1, perna.paradas.length - 1)))}%` }}
+            style={{ width: `${Math.round(100 * (restantes === null ? 0 : Math.max(0, 1 - restantes / Math.max(1, perna.paradas.length - 1))))}%` }}
           />
         </div>
         <div className="max-h-28 overflow-y-auto empty:hidden">
           <Avisos pontos={[destino.stopId]} linhas={[perna.linha]} />
         </div>
+        {!acompanhamento && <p role="status" className="text-sm text-text-muted">{semAcompanhamento}</p>}
         <div className="flex flex-col gap-0.5 text-sm">
           <div className="grid grid-cols-[20px_1fr_auto] items-center gap-2.5">
             <span className="size-3.5 justify-self-center rounded-full border-[3px] bg-surface" style={{ borderColor: "currentColor" }} />
             <span className="truncate">
-              Próximo: <b className="font-extrabold">{nomeCurto(proximaParada.nome)}</b>
+              {proximaParada ? <>Próximo: <b className="font-extrabold">{nomeCurto(proximaParada.nome)}</b></> : "Próxima parada indisponível"}
             </span>
           </div>
           <div className="ml-[8.5px] h-3.5 w-[3px] rounded bg-surface-2" />
           <div className="pl-[30px] text-[12.5px] font-semibold text-text-muted">
-            {carregando
-              ? "Atualizando…"
+            {restantes === null
+              ? "Acompanhe o destino no mapa"
               : restantes - 1 === 1
                 ? `1 ponto depois · vibra ${AVISO_PARADAS} antes de descer`
                 : `${Math.max(0, restantes - 1)} pontos depois · vibra ${AVISO_PARADAS} antes de descer`}
@@ -182,7 +188,7 @@ export function TelaViagem({
           <div className="grid grid-cols-[20px_1fr_auto] items-center gap-2.5">
             <span className="size-3.5 justify-self-center rounded-[3px] bg-text" />
             <b className="truncate font-extrabold">{nomeCurto(destino.nome)}</b>
-            <time className="font-mono text-[12.5px] text-text-muted">{base ? hora(base + min * 60_000) : ""}</time>
+            <time className="font-mono text-[12.5px] text-text-muted">{base && min !== null ? hora(base + min * 60_000) : ""}</time>
           </div>
         </div>
         <Image
@@ -202,6 +208,7 @@ export function TelaViagem({
           <button
             type="button"
             aria-pressed={notificar}
+            disabled={!acompanhamento}
             onClick={async () => {
               if (!notificar && typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission().catch(() => {});
               setNotificar((v) => !v);
@@ -225,7 +232,7 @@ export function TelaViagem({
           contexto={{
             servico: perna.linha,
             shapeId: perna.shapeId,
-            stopId: proximaParada.stopId,
+            stopId: proximaParada?.stopId,
             idVeiculo: veiculo?.idVeiculo,
             lat: veiculo?.lat,
             lon: veiculo?.lon,

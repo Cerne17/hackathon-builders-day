@@ -20,6 +20,10 @@ export const consultaPontos = z.object({
 });
 
 export const consultaChegadas = z.object({ t: instante });
+/** Stop screens show boardable buses; an onboard passenger may query a terminus. */
+export const consultaChegadasPonto = consultaChegadas.extend({
+  uso: z.enum(["embarque", "desembarque"]).default("embarque"),
+});
 
 /** Destination search by stop name (issue #21). */
 export const consultaBusca = z.object({ q: z.string().trim().min(2).max(80) });

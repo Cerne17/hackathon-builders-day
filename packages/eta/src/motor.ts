@@ -23,6 +23,8 @@ export type OpcoesMotor = {
   pesoRitmo?: number;
   /** Ignore GPS older than this (s). */
   idadeMaxS?: number;
+  /** Boarding queries exclude the last stop occurrence; alighting still needs it. */
+  somenteEmbarque?: boolean;
 };
 
 const DESVIO_MAX_M = 150;
@@ -93,7 +95,10 @@ export function preverChegada(
   // a bus that is gone as "arriving now" (#62).
   if (atual.t !== ultimo.t) return null;
 
-  const alvo = tr.paradas.find((p) => p.stopId === stopId && p.distM >= atual.distM - 30);
+  const ultimaSeq = tr.paradas.at(-1)!.seq;
+  const alvo = tr.paradas.find((p) =>
+    p.stopId === stopId && p.distM >= atual.distM - 30 && (!opcoes.somenteEmbarque || p.seq < ultimaSeq),
+  );
   if (!alvo) return null;
 
   const faixa = faixaLocal(T);
@@ -101,6 +106,7 @@ export function preverChegada(
   const base = tempoEntre(tr, faixa, atual.distM, alvo.distM, "medianaS");
   const p10 = tempoEntre(tr, faixa, atual.distM, alvo.distM, "p10S");
   const p90 = tempoEntre(tr, faixa, atual.distM, alvo.distM, "p90S");
+  if (![base, p10, p90].every(Number.isFinite)) return null;
 
   // Vehicle's own pace over the last minutes vs the typical time for that stretch.
   let ritmo = 1;

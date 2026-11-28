@@ -37,6 +37,29 @@ describe("preverChegada", () => {
     expect(p!.max).toBeGreaterThan(p!.chegada);
   });
 
+  it("exclui o fim da linha apenas nas consultas de embarque", () => {
+    const gps = [reg(3000, 750)];
+    expect(preverChegada(rede, gps, "P4", T, { somenteEmbarque: true })).toBeNull();
+    expect(preverChegada(rede, gps, "P4", T)?.paradasRestantes).toBe(3);
+    expect(preverChegada(rede, gps, "P3", T, { somenteEmbarque: true })).not.toBeNull();
+  });
+
+  it("não promete embarque na última ocorrência do ponto repetido de uma circular", () => {
+    const circuito = montarRede({
+      shapes: [{ shapeId: "c", pontos: [
+        [lonAt(0), LAT, 0], [lonAt(500), LAT, 500],
+        [lonAt(500), LAT + 500 / 110540, 1000],
+        [lonAt(0), LAT + 500 / 110540, 1500], [lonAt(0), LAT, 2000],
+      ] }],
+      paradas: [0, 1, 2, 3, 4].map(i => ({ shapeId: "c", seq: i, stopId: i === 4 ? "P0" : `P${i}`, distM: i * 500 })),
+      tempos: [], velocidades: [], velocidadeRedeMps: 5,
+    });
+    const voltando = [reg(1000, 0, { shapeId: "c", lat: LAT + 100 / 110540 })];
+    expect(preverChegada(circuito, voltando, "P0", T)).not.toBeNull();
+    expect(preverChegada(circuito, voltando, "P0", T, { somenteEmbarque: true })).toBeNull();
+    expect(preverChegada(circuito, [reg(1000, 0, { shapeId: "c" })], "P0", T, { somenteEmbarque: true })).not.toBeNull();
+  });
+
   it("devolve null para ponto que já ficou para trás", () => {
     expect(preverChegada(rede, [reg(30_000, 1600)], "P1", T)).toBeNull();
   });
