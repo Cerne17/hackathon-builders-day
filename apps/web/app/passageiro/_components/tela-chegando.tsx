@@ -3,6 +3,7 @@
 import type { ChegadaApi, RotaApi } from "@repo/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Lugar, buscarChegadas, buscarLinha } from "../_lib/api";
+import { Avisos } from "@/components/avisos";
 import { usePolling } from "../_lib/use-linhas";
 import { dentroDoRio, distanciaM, hora, minutosAPe } from "../_lib/util";
 import { IcCheck, IcSinal, IcVoltar } from "./icones";
@@ -174,6 +175,7 @@ export function TelaChegando({
               : erro ?? "Atualizando…"}
           {proximo && proximo.idadeGpsS > 120 && ` · GPS de ${Math.round(proximo.idadeGpsS / 60)} min atrás`}
         </p>
+        <Avisos pontos={[ponto.stopId]} linhas={[perna.linha]} />
         <div aria-hidden className="grid grid-cols-3 gap-1.5">
           {[0, 1, 2].map((i) => (
             <i key={i} className={`h-[5px] rounded ${i <= etapa ? "bg-esmeralda" : "bg-surface-2"}`} />

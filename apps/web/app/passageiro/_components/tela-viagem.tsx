@@ -3,6 +3,7 @@
 import type { RotaApi } from "@repo/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buscarChegadas, buscarLinha } from "../_lib/api";
+import { Avisos } from "@/components/avisos";
 import { usePolling } from "../_lib/use-linhas";
 import { distanciaM, hora } from "../_lib/util";
 import { IcCheck, IcSino } from "./icones";
@@ -116,6 +117,9 @@ export function TelaViagem({
             className="block h-full bg-esmeralda transition-[width] duration-700"
             style={{ width: `${Math.round(100 * (1 - restantes / Math.max(1, perna.paradas.length - 1)))}%` }}
           />
+        </div>
+        <div className="max-h-28 overflow-y-auto empty:hidden">
+          <Avisos pontos={[destino.stopId]} linhas={[perna.linha]} />
         </div>
         <div className="flex flex-col gap-0.5 text-sm">
           <div className="grid grid-cols-[20px_1fr_auto] items-center gap-2.5">
