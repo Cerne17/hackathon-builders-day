@@ -111,9 +111,10 @@ export function TelaChegando({
   );
   const aPe = useMemo<[number, number][]>(() => [[origemPe.lon, origemPe.lat], [ponto.lon, ponto.lat]], [origemPe.lat, origemPe.lon, ponto.lat, ponto.lon]);
   const usuarioMapa = useMemo(() => ({ lat: origemPe.lat, lon: origemPe.lon }), [origemPe.lat, origemPe.lon]);
+  const alvoId = (proximo ?? perdido)?.idVeiculo;
   const onibus = useMemo(
-    () => (linha?.veiculos ?? []).map((v) => ({ id: v.idVeiculo, lat: v.lat, lon: v.lon, destaque: v.idVeiculo === (proximo ?? perdido)?.idVeiculo, mudo: v.gpsMudo })),
-    [linha, proximo?.idVeiculo, perdido?.idVeiculo],
+    () => (linha?.veiculos ?? []).map((v) => ({ id: v.idVeiculo, lat: v.lat, lon: v.lon, destaque: v.idVeiculo === alvoId, mudo: v.gpsMudo })),
+    [linha, alvoId],
   );
   const enquadrar = useMemo(() => [usuarioMapa, ponto, ...(veiculo ? [veiculo] : [])], [usuarioMapa, ponto, veiculo]);
   return (
