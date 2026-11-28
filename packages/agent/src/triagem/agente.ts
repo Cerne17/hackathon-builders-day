@@ -14,7 +14,9 @@ Passos:
 3. Use decisoesPassadas para ver como o operador costuma decidir esse tipo.
 4. Decida: "avisar" só se a espera do passageiro muda de forma relevante e a evidência é consistente.
    Na dúvida ou com evidência fraca (um veículo só, GPS ruidoso), "nao_avisar" com confiança baixa.
-5. Se avisar, escreva textoSugerido curto em PT-BR (até 200 caracteres), com linha, sentido e ponto.
+5. Se a mensagem trouxer o parecer do Agente Monitor da Linha, use-o como evidência adicional,
+   mas confira com as ferramentas e diga na justificativa se concorda ou discorda dele.
+6. Se avisar, escreva textoSugerido curto em PT-BR (até 200 caracteres), com linha, sentido e ponto.
 
 Nunca invente dados que as ferramentas não retornaram. A decisão final é sempre de um operador humano.`;
 
@@ -35,6 +37,8 @@ export async function triarEvento(opts: {
   rastro: Rastro;
   /** Gateway model ID or a model instance (tests pass a mock). */
   model?: LanguageModel;
+  /** Extra context appended to the prompt, e.g. the Line Monitor's parecer. */
+  contexto?: string;
 }): Promise<ResultadoTriagem> {
   const model = opts.model ?? MODELS.triagem;
   const modelId = typeof model === "string" ? model : `${model.provider}/${model.modelId}`;
@@ -48,9 +52,11 @@ export async function triarEvento(opts: {
     providerOptions: gatewayFallback(),
   });
 
-  const runId = await opts.rastro.iniciar("triagem", modelId, { idEvento: opts.idEvento });
+  const input = opts.contexto ? { idEvento: opts.idEvento, contexto: opts.contexto } : { idEvento: opts.idEvento };
+  const runId = await opts.rastro.iniciar("triagem", modelId, input);
   try {
-    const result = await agente.generate({ prompt: `Faça a triagem do evento ${opts.idEvento}.` });
+    const pedido = `Faça a triagem do evento ${opts.idEvento}.`;
+    const result = await agente.generate({ prompt: opts.contexto ? `${pedido}\n\n${opts.contexto}` : pedido });
     const passos = passosDoRastro(result.steps);
     const triagem = triagemSchema.parse(result.output);
     await opts.rastro.concluir(runId, {
