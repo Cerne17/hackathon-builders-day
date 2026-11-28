@@ -1,5 +1,5 @@
 import { createDb } from "@repo/db";
-import { eventoRepresentativo } from "@repo/incidentes";
+import { type EstadoAgente, agentesPorLinha, eventoRepresentativo } from "@repo/incidentes";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { forbidden, redirect } from "next/navigation";
@@ -70,9 +70,14 @@ async function Painel() {
         <div className="grid gap-2">
           <p className="kicker text-sm text-verde">SMTR / CCO</p>
           <h1 className="text-3xl font-extrabold">Fila de incidentes</h1>
-          <Link href="/operador/mapa" className="w-fit text-sm font-semibold text-verde underline">
-            Mapa da operação
-          </Link>
+          <nav className="flex gap-4">
+            <Link href="/operador/mapa" className="w-fit text-sm font-semibold text-verde underline">
+              Mapa da operação
+            </Link>
+            <Link href="/operador/recorrencia" className="w-fit text-sm font-semibold text-verde underline">
+              Relatório de recorrência
+            </Link>
+          </nav>
         </div>
         <dl className="flex gap-8 text-sm">
           <div>
@@ -95,6 +100,18 @@ async function Painel() {
         </dl>
       </header>
       <RelogioOperador atualizarPagina />
+      <AgentesAtivos
+        agentes={agentesPorLinha(
+          cartoes.map((c) => ({
+            servicos: c.servicos,
+            status: c.status,
+            prioridade: c.prioridade,
+            ultimoRun: (c.monitor?.status as "running" | "waiting_human" | "succeeded" | "failed" | undefined) ?? null,
+            temTriagem: !!c.triagem,
+            decidido: !!c.triagem?.decisao,
+          })),
+        )}
+      />
       <Fila incidentes={incidentes} />
     </>
   );
@@ -110,5 +127,37 @@ export default function Operador() {
         <Painel />
       </Suspense>
     </main>
+  );
+}
+
+const ESTADO: Record<EstadoAgente, string> = {
+  investigando: "Investigando",
+  aguardando_humano: "Aguardando operador",
+  falhou: "Investigação falhou",
+  aguardando_investigacao: "Aguardando investigação",
+  concluido: "Concluído",
+};
+
+/** "Agentes de linha ativos agora" (fluxo 2, #61): lines with an open incident and their agents' state. */
+function AgentesAtivos({ agentes }: { agentes: ReturnType<typeof agentesPorLinha> }) {
+  return (
+    <section aria-label="Agentes de linha ativos agora" className="grid gap-2">
+      <h2 className="text-sm font-bold">Agentes de linha ativos agora ({agentes.length})</h2>
+      {agentes.length === 0 ? (
+        <p className="text-sm text-text-muted">Nenhuma linha com incidente aberto neste horário.</p>
+      ) : (
+        <ul className="flex flex-wrap gap-2">
+          {agentes.slice(0, 24).map((a) => (
+            <li key={a.servico} className="rounded-pill border border-surface-2 bg-surface px-3 py-1 text-sm">
+              <span className="font-semibold">{a.servico}</span>{" "}
+              <span className={a.estado === "falhou" ? "text-alerta" : "text-text-muted"}>
+                {ESTADO[a.estado]}
+                {a.incidentes > 1 ? ` · ${a.incidentes} incidentes` : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

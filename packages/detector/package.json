@@ -10,7 +10,8 @@
   "scripts": {
     "lint": "tsc --noEmit",
     "test": "vitest run",
-    "detectar": "tsx scripts/detectar.ts"
+    "detectar": "tsx scripts/detectar.ts",
+    "recorrencia": "tsx scripts/recorrencia.ts"
   },
   "dependencies": {
     "@repo/db": "workspace:*",
