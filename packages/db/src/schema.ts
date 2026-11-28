@@ -520,3 +520,19 @@ export const posicoesAoVivo = pgTable("posicoes_ao_vivo", {
   index("posicoes_vivo_linha_idx").on(t.servico, t.instante),
   index("posicoes_vivo_shape_idx").on(t.shapeId, t.instante),
 ]);
+
+/**
+ * Short-lived state of a Telegram trip conversation (one row per private chat),
+ * so a follow-up message completes the request whether or not the person used
+ * "Reply": after sharing a location the next text is the destination, after a
+ * destination the next text is the origin. Rows older than 30 min are ignored.
+ * Holds only a stop id or coordinates the person sent, nothing else about them.
+ */
+export const telegramConversas = pgTable("telegram_conversas", {
+  chatId: text("chat_id").primaryKey(),
+  /** "lat,lon" or a stop_id. */
+  partida: text("partida"),
+  nomePartida: text("nome_partida"),
+  destino: text("destino"),
+  atualizadoEm: instant("atualizado_em").notNull().defaultNow(),
+});
