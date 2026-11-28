@@ -396,7 +396,11 @@ export function Mapa(p: PropsMapa) {
     const b = new maplibregl.LngLatBounds();
     geometriaDaViagem.forEach((c) => b.extend(c));
     setModo("geral");
-    m.fitBounds(b, { padding: padding(), maxZoom: 16, pitch: 0, bearing: 0, duration: 900 });
+    // The bottom sheet is often taller than the declared margin: keep the whole trip
+    // in the upper part of the map, at least 45% of its height clear at the bottom.
+    const alturaMapa = m.getContainer().clientHeight;
+    const pad = { ...padding(), top: 150, bottom: Math.max((p.margemInferior ?? 0) + 40, Math.round(alturaMapa * 0.45)) };
+    m.fitBounds(b, { padding: pad, maxZoom: 16, pitch: 0, bearing: 0, duration: 900 });
   }
 
   // MapLibre sets `position: relative` on its container, so the container fills
