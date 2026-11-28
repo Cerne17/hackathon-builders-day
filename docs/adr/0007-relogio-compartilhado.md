@@ -1,6 +1,6 @@
 # 0007. Um relógio compartilhado para a demonstração
 
-**Status:** aceita · 28/11/2026
+**Status:** aceita · 28/11/2026 · estendida pela [0010](0010-contexto-de-operacao.md): `instanteDaConsulta` virou `contextoDaConsulta`
 
 ## Contexto
 O passageiro iniciava um relógio pessoal às 10h15 e enviava `t` implicitamente

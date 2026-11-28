@@ -4,7 +4,7 @@ import { GPS_MUDO_S, consultaChegadas } from "@repo/shared";
 import { z } from "zod";
 import { preverChegada } from "@repo/eta";
 import { erroConsulta, horaLocal, redeEta, trilhasRecentes } from "@/lib/passageiro";
-import { instanteDaConsulta } from "@/lib/relogio";
+import { contextoDaConsulta } from "@/lib/relogio";
 
 /** Keeps about one vertex every `passoM` meters: plenty for drawing, far less JSON. */
 function simplificar(pontos: [number, number, number][], passoM = 25): [number, number][] {
@@ -46,7 +46,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/linhas/[id]">) {
     .limit(1);
   if (!shape) return Response.json({ erro: "Linha não encontrada" }, { status: 404 });
 
-  const T = await instanteDaConsulta(db, q.data.t);
+  const T = (await contextoDaConsulta(db, q.data.t)).instante;
   const { dia, minutosDoDia } = horaLocal(T);
   const [pontos, veiculos, intervalo, rede, trilhas] = await Promise.all([
     pontosDoTracado(db, id),

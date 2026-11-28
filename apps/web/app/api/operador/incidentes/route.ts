@@ -2,7 +2,7 @@ import { createDb } from "@repo/db";
 import { filaNoInstante } from "@repo/incidentes";
 import { filaDeIncidentes } from "@repo/incidentes/db";
 import { connection } from "next/server";
-import { instanteDaConsulta } from "@/lib/relogio";
+import { contextoDaConsulta } from "@/lib/relogio";
 import { exigirOperador } from "@/lib/sessao";
 
 /**
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   const db = createDb();
   const t = new URL(req.url).searchParams.get("t") ?? undefined;
   if (t && !Number.isFinite(Date.parse(t))) return Response.json({ erro: "t deve ser ISO 8601" }, { status: 400 });
-  const T = await instanteDaConsulta(db, t);
-  const incidentes = filaNoInstante(await filaDeIncidentes(db, 500), T);
-  return Response.json({ instante: new Date(T).toISOString(), incidentes });
+  const { instante: T, fonte } = await contextoDaConsulta(db, t);
+  const incidentes = filaNoInstante(await filaDeIncidentes(db, fonte, 500), T);
+  return Response.json({ fonte, instante: new Date(T).toISOString(), incidentes });
 }

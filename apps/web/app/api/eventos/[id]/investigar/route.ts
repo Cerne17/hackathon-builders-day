@@ -1,5 +1,6 @@
 import { dadosDoBanco, dadosMonitorDoBanco, investigarETriar, rastroNoBanco } from "@repo/agent";
 import { createDb, triagens } from "@repo/db";
+import { contextoDaConsulta } from "@/lib/relogio";
 import { exigirOperador } from "@/lib/sessao";
 
 // Two agent loops (Monitor, then Triagem), each with several model calls.
@@ -18,7 +19,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const { id: idEvento } = await ctx.params;
 
   const db = createDb();
-  const dados = { ...dadosDoBanco(db), ...dadosMonitorDoBanco(db) };
+  // Only events of the current source (ADR 0010): a demo event is "not found" live.
+  const { fonte } = await contextoDaConsulta(db);
+  const dados = { ...dadosDoBanco(db, fonte), ...dadosMonitorDoBanco(db, fonte) };
   if (!(await dados.buscarEvento(idEvento))) {
     return Response.json({ erro: "Evento não encontrado" }, { status: 404 });
   }

@@ -2,7 +2,7 @@ import { createDb, eq, gtfsRoutes, gtfsShapes, inArray } from "@repo/db";
 import { consultaAlertas } from "@repo/shared";
 import { z } from "zod";
 import { alertasPublicados, erroConsulta } from "@/lib/passageiro";
-import { instanteDaConsulta } from "@/lib/relogio";
+import { contextoDaConsulta } from "@/lib/relogio";
 
 /**
  * GET /api/alertas?ponto=<stop_id,...>&linha=<número ou shape_id,...>&t=<ISO>
@@ -25,7 +25,7 @@ export async function GET(req: Request) {
     const porShape = new Map(shapes.map((s) => [s.shapeId, s.linha]));
     servicos = q.data.linha.map((l) => porShape.get(l) ?? l);
   }
-  const T = await instanteDaConsulta(db, q.data.t);
-  const alertas = await alertasPublicados(db, { stopIds: q.data.ponto, servicos, T });
+  const { instante: T, fonte } = await contextoDaConsulta(db, q.data.t);
+  const alertas = await alertasPublicados(db, { fonte, stopIds: q.data.ponto, servicos, T });
   return Response.json({ alertas });
 }

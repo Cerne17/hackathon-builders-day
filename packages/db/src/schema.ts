@@ -37,6 +37,15 @@ export const recomendacao = pgEnum("recomendacao", ["avisar", "nao_avisar"]);
 
 export const decisaoHumana = pgEnum("decisao_humana", ["aceitou", "rejeitou", "ajustou"]);
 
+/**
+ * Data source a row belongs to (ADR 0010, mirrors `FONTES` in @repo/shared).
+ * Events, incidents and reports carry it; triages, decisions and alerts follow
+ * their event, so a demo approval never becomes a live alert.
+ */
+export const fonteDados = pgEnum("fonte_dados", ["demonstracao", "ao_vivo"]);
+export type FonteDados = (typeof fonteDados.enumValues)[number];
+const fonte = () => fonteDados("fonte").notNull().default("demonstracao");
+
 export const statusRun = pgEnum("status_run", [
   "running",
   "waiting_human",
@@ -60,8 +69,9 @@ export const eventos = pgTable(
     modeloDetector: text("modelo_detector").notNull(),
     /** Set by the incident coordinator when it groups this event (not exported). */
     idIncidente: uuid("id_incidente").references(() => incidentes.id),
+    fonte: fonte(),
   },
-  (t) => [index("eventos_servico_idx").on(t.servico, t.detectadoEm)],
+  (t) => [index("eventos_servico_idx").on(t.servico, t.detectadoEm), index("eventos_fonte_idx").on(t.fonte, t.detectadoEm)],
 );
 
 /** Level 3: the triage agent's assessment of an event (a different model than the detector). */
@@ -279,8 +289,9 @@ export const incidentes = pgTable(
     prioridade: real("prioridade").notNull(),
     status: statusIncidente("status").notNull().default("aberto"),
     criadoEm: instant("criado_em").notNull().defaultNow(),
+    fonte: fonte(),
   },
-  (t) => [index("incidentes_fila_idx").on(t.status, t.prioridade)],
+  (t) => [index("incidentes_fila_idx").on(t.fonte, t.status, t.prioridade)],
 );
 
 /**
@@ -308,9 +319,13 @@ export const posicoesReplay = pgTable(
   ],
 );
 
-/** Single-row simulated clock shared by every screen (packages/gps/src/relogio.ts). */
+/**
+ * Single-row operation context shared by every screen: the selected data source
+ * and the demo's simulated clock (packages/gps/src/relogio.ts, ADR 0010).
+ */
 export const relogioSimulado = pgTable("relogio_simulado", {
   id: integer("id").primaryKey().default(1),
+  fonte: fonte(),
   instanteBase: instant("instante_base").notNull(),
   ancoraReal: instant("ancora_real").notNull(),
   velocidade: real("velocidade").notNull().default(1),
@@ -470,6 +485,38 @@ export const relatos = pgTable(
     lat: doublePrecision("lat"),
     lon: doublePrecision("lon"),
     texto: text("texto"),
+    fonte: fonte(),
   },
   (t) => [index("relatos_servico_idx").on(t.servico, t.instante), index("relatos_tipo_idx").on(t.tipo, t.instante)],
 );
+
+/** Persistent SMTR collection, versioned independently of replay (#130). */
+export const smtrCatalogos = pgTable("smtr_catalogos", {
+  versao: text("versao").primaryKey(),
+  viagens: jsonb("viagens").$type<{ tripId: string; shapeId: string; routeId: string; directionId: number | null }[]>().notNull(),
+  formasHash: text("formas_hash").notNull(),
+  carregadoEm: instant("carregado_em").notNull().defaultNow(),
+});
+export const smtrFeeds = pgTable("smtr_feeds", {
+  modal: text("modal", { enum: ["onibus", "brt"] }).primaryKey(),
+  token: uuid("token"),
+  leaseAte: instant("lease_ate"),
+  proximaTentativa: instant("proxima_tentativa").notNull().defaultNow(),
+  estado: jsonb("estado").$type<Record<string, unknown>>().notNull().default({}),
+});
+export const posicoesAoVivo = pgTable("posicoes_ao_vivo", {
+  routeId: text("route_id"), tripId: text("trip_id"), rumo: real("rumo"),
+  instante: instant("instante").notNull(),
+  idVeiculo: text("id_veiculo").notNull(),
+  servico: text("servico"), sentido: text("sentido"), shapeId: text("shape_id"),
+  latitude: doublePrecision("latitude").notNull(), longitude: doublePrecision("longitude").notNull(),
+  velocidade: real("velocidade"), registradoEm: instant("registrado_em").notNull(),
+  publicadoEm: instant("publicado_em").notNull(), versaoGtfs: text("versao_gtfs").notNull(),
+  modal: text("modal", { enum: ["onibus", "brt"] }).notNull(),
+  vinculo: text("vinculo").notNull(),
+}, t => [
+  primaryKey({ columns: [t.idVeiculo, t.registradoEm, t.versaoGtfs] }),
+  index("posicoes_vivo_instante_idx").on(t.instante),
+  index("posicoes_vivo_linha_idx").on(t.servico, t.instante),
+  index("posicoes_vivo_shape_idx").on(t.shapeId, t.instante),
+]);

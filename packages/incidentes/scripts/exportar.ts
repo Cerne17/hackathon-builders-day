@@ -7,7 +7,7 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { createDb, decisoes, eventos, sql, triagens } from "@repo/db";
+import { createDb, decisoes, eq, eventos, sql, triagens } from "@repo/db";
 import { COLUNAS_ACOES, gerarCsv, gerarEntregas, linhasAcoes } from "../src/exportar";
 
 async function main() {
@@ -19,11 +19,16 @@ async function main() {
     process.exit(1);
   }
   const db = createDb();
-  const [evs, tris, decs] = await Promise.all([
-    db.select().from(eventos),
+  // The delivery covers the event's replay only: live rows stay out (ADR 0010).
+  const [evs, todasTriagens, todasDecisoes] = await Promise.all([
+    db.select().from(eventos).where(eq(eventos.fonte, "demonstracao")),
     db.select().from(triagens),
     db.select().from(decisoes),
   ]);
+  const idsEventos = new Set(evs.map((e) => e.idEvento));
+  const tris = todasTriagens.filter((t) => idsEventos.has(t.idEvento));
+  const idsTriagens = new Set(tris.map((t) => t.id));
+  const decs = todasDecisoes.filter((d) => idsTriagens.has(d.triagemId));
 
   // The decision route records "notify the bus company" in the triage run's
   // human step (agent_steps), not in `decisoes`.

@@ -25,7 +25,7 @@ import {
 import { type Rede, type RegistroGps, carregarRede, montarRede, preverChegada } from "@repo/eta";
 import { publicaAviso } from "@repo/incidentes";
 import { minutoDoInstante } from "@repo/gps";
-import { type AlertaApi, type ChegadaApi, GPS_MUDO_S } from "@repo/shared";
+import { type AlertaApi, type ChegadaApi, type Fonte, GPS_MUDO_S } from "@repo/shared";
 
 /** How far back the replay is read to rebuild each vehicle's recent track. */
 const JANELA_TRILHA_MS = 10 * 60_000;
@@ -211,8 +211,11 @@ export async function chegadasNoPonto(db: Db, stopId: string, shapeIds: string[]
  */
 export async function alertasPublicados(
   db: Db,
-  /** `T`: only alerts on events detected by then (availability rule, #83); omit for all. */
-  filtro: { stopIds?: string[]; servicos?: string[]; limite?: number; T?: number } = {},
+  /**
+   * `fonte`: only alerts of that data source (ADR 0010). `T`: only alerts on
+   * events detected by then (availability rule, #83); omit for all.
+   */
+  filtro: { fonte: Fonte; stopIds?: string[]; servicos?: string[]; limite?: number; T?: number },
 ): Promise<AlertaApi[]> {
   const rows = await db
     .selectDistinctOn([decisoes.triagemId], {
@@ -231,6 +234,7 @@ export async function alertasPublicados(
     .from(decisoes)
     .innerJoin(triagens, eq(decisoes.triagemId, triagens.id))
     .innerJoin(eventos, eq(triagens.idEvento, eventos.idEvento))
+    .where(eq(eventos.fonte, filtro.fonte))
     .orderBy(decisoes.triagemId, desc(decisoes.decididoEm));
 
   const stops = filtro.stopIds && new Set(filtro.stopIds);
