@@ -65,6 +65,7 @@ describe("triarEvento", () => {
   it("acrescenta o contexto extra ao pedido e ao input do rastro", async () => {
     const { rastro, runs } = rastroEmMemoria();
     const model = modeloRoteirizado([
+      { ferramenta: "buscarEvento", input: { idEvento: "ev-0003" } },
       respostaFinal({ recomendacao: "nao_avisar", confianca: 0.3, textoSugerido: null, justificativa: "GPS mudo." }),
     ]);
 
