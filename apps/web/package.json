@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "auth:seed": "tsx scripts/seed-auth.ts",
-    "test": "tsx --test lib/*.test.ts"
+    "test": "tsx --test lib/*.test.ts",
+    "smtr:catalogar": "tsx scripts/catalogar-smtr.ts",
+    "smtr:coletar": "tsx scripts/coletar-smtr.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.28",
