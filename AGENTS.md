@@ -36,6 +36,7 @@ packages/
   brand/      # Design system "Ascensão": tokens.css, logos, guidelines
   agent/      # AI agents (AI SDK + AI Gateway): tools, models, trace (ADR 0003)
   db/         # Drizzle schema, migrations and Neon client (ADR 0002)
+  eta/        # Arrival forecast engine, level 1 (see packages/eta/README.md)
   shared/     # Shared types, schemas, utils used by web + api
 data/         # Event dataset, gitignored; `pnpm data:fetch` (ADR 0004)
 docs/
@@ -82,6 +83,7 @@ pnpm gtfs:load               # load the event GTFS into Neon (needs data:fetch)
 pnpm gtfs:check              # row counts, sample queries, latency, GPS→GTFS link
 pnpm trechos:build           # typical segment times from history arrivals (after gtfs:load)
 pnpm trechos:check           # coverage and sample segments
+pnpm eta:avaliar             # ETA score on the 5 solved examples (official script, no leakage)
 ```
 
 Local env: `cd apps/web && vercel env pull .env.local` (Neon credentials).
@@ -115,7 +117,7 @@ Follow [Conventional Commits](https://www.conventionalcommits.org/):
 ```
 
 - **type**: `feat`, `fix`, `refactor`, `perf`, `style`, `test`, `docs`, `build`, `ci`, `chore`, `revert`
-- **scope** (optional): `web`, `pitch`, `brand`, `db`, `agent`, `api`, `shared`, `deps`, `config`
+- **scope** (optional): `web`, `pitch`, `brand`, `db`, `agent`, `eta`, `api`, `shared`, `deps`, `config`
 - **description**: imperative, lowercase, no period, ≤ 72 chars
 - Breaking change: add `!` after type/scope (`feat(api)!: ...`) and a `BREAKING CHANGE:` footer
 
