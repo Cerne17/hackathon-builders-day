@@ -204,6 +204,7 @@ incidente. As decisões ficam na tabela `decisoes` e no `decisoes.csv`.
 
 - [Previsões do caso principal](entregas/previsoes-caso-principal.csv) e [previsões do caso adicional](entregas/previsoes-caso-adicional.csv). Para gerar os CSVs, execute `pnpm entregas:previsoes`.
 - Para exportar `eventos.csv` e `decisoes.csv` com os registros da aplicação, execute `pnpm entregas:exportar`.
+- `entregas/acoes-operador.csv` (fora dos modelos do evento) lista as decisões em que o operador também notificou a operadora da linha (envio simulado). Fica separado para o `decisoes.csv` seguir o modelo oficial byte a byte.
 
 ## O que veio pronto
 
