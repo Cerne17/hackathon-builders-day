@@ -52,9 +52,10 @@ docs/
 
 Rules:
 - `apps/*` never import from other `apps/*`. Share code through `packages/*`.
-- Replay time is shared by operator and passenger. Resolve it once per request with
-  `apps/web/lib/relogio.ts::instanteDaConsulta`; pass the resulting T to domain functions.
-  Passenger clients never generate their own `t`. See ADR 0007.
+- Source and time are shared by operator and passenger. Resolve them once per request with
+  `apps/web/lib/relogio.ts::contextoDaConsulta` and pass the context (source + T) to domain
+  functions. Reads and writes of events, incidents, reports and alerts filter by its `fonte`.
+  Passenger clients never generate their own `t`. See ADR 0007 and ADR 0010.
 - Environment variables live in Vercel. Commit only `.env.example`, never `.env*` with real values.
 - Never commit the dataset. Large computation runs in code; the agent reads results through tools (ADR 0004).
 

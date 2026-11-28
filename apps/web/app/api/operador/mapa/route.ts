@@ -3,7 +3,7 @@ import { consultaChegadas } from "@repo/shared";
 import { z } from "zod";
 import { camadasDoMapa } from "@/lib/mapa-operador";
 import { erroConsulta } from "@/lib/passageiro";
-import { instanteDaConsulta } from "@/lib/relogio";
+import { contextoDaConsulta } from "@/lib/relogio";
 import { exigirOperador } from "@/lib/sessao";
 
 // Projects the whole fleet on its shapes; the first call also loads the network.
@@ -21,5 +21,5 @@ export async function GET(req: Request) {
   const q = consultaChegadas.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!q.success) return erroConsulta(z.treeifyError(q.error));
   const db = createDb();
-  return Response.json(await camadasDoMapa(db, await instanteDaConsulta(db, q.data.t)));
+  return Response.json(await camadasDoMapa(db, await contextoDaConsulta(db, q.data.t)));
 }
