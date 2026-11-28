@@ -54,6 +54,20 @@ export function AppPassageiro() {
   const [embarqueMs, setEmbarqueMs] = useState<number | null>(null);
   const [chegadaMs, setChegadaMs] = useState<number | null>(null);
 
+  // Deep link (#101): `?ponto=<stop_id>` or `?linha=<shape_id>` opens that screen,
+  // e.g. from the operator's "ver como passageiro" link on a decided incident.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const ponto = q.get("ponto");
+    const linha = q.get("linha");
+    const v: Vista | null = ponto ? { etapa: "ponto", stopId: ponto } : linha ? { etapa: "linha", shapeId: linha } : null;
+    if (!v) return;
+    void Promise.resolve().then(() => {
+      setPilha([{ etapa: "inicio" }, v]);
+      setEtapa(v.etapa);
+    });
+  }, []);
+
   // Origin from the phone's GPS when in Rio; otherwise an example so the flow works anywhere.
   useEffect(() => {
     if (!navigator.geolocation) {
