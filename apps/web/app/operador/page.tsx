@@ -94,7 +94,13 @@ async function Painel() {
             <dt className="text-text-muted">Operador</dt>
             <dd className="font-semibold">{acesso.usuario.name}</dd>
             <dd>
-              <Sair />
+              {acesso.modoDev ? (
+                <a href="/api/operador/modo-dev?sair=1" className="text-sm font-semibold text-verde underline">
+                  Sair do modo dev
+                </a>
+              ) : (
+                <Sair />
+              )}
             </dd>
           </div>
         </dl>
