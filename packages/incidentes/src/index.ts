@@ -26,3 +26,4 @@ export {
   linhaEvento,
   linhasDecisoes,
 } from "./exportar";
+export { type Concordancia, concordancia, publicaAviso } from "./concordancia";
