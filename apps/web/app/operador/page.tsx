@@ -66,6 +66,9 @@ async function Painel() {
         <div className="grid gap-2">
           <p className="kicker text-sm text-verde">SMTR / CCO</p>
           <h1 className="text-3xl font-extrabold">Fila de incidentes</h1>
+          <Link href="/operador/mapa" className="w-fit text-sm font-semibold text-verde underline">
+            Mapa da operação
+          </Link>
         </div>
         <dl className="flex gap-8 text-sm">
           <div>
