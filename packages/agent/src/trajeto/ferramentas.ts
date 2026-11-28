@@ -32,10 +32,16 @@ export function agruparPorRegiao(pontos: PontoEncontrado[]): GrupoLugar[] {
     }
   const porRaiz = new Map<number, PontoEncontrado[]>();
   pontos.forEach((p, i) => porRaiz.set(raiz(i), [...(porRaiz.get(raiz(i)) ?? []), p]));
-  return [...porRaiz.values()].map((ps) => {
+  const grupos = [...porRaiz.values()].map((ps) => {
     const nomes = [...new Set(ps.map((p) => p.nome))];
     return { usar: ps[0].stopId, nome: nomes.join(" / "), nomes, lat: ps[0].lat, lon: ps[0].lon };
   });
+  // A group whose names all appear in a bigger group is the same place seen
+  // from a farther stop ("Maracanã" vs "Maracanã / Acesso Sul / Acesso Leste"):
+  // drop it instead of asking the passenger to choose between them (#105).
+  return grupos.filter(
+    (g) => !grupos.some((o) => o !== g && o.nomes.length > g.nomes.length && g.nomes.every((n) => o.nomes.includes(n))),
+  );
 }
 
 const lugar = z.string().describe("'lat,lon' ou um stop_id retornado por buscarLugar");

@@ -167,6 +167,17 @@ describe("agruparPorRegiao", () => {
     ]);
     expect(g.map((x) => x.nomes.sort())).toEqual([["Maracanã"], ["Maracanã - Acesso Leste", "Maracanã - Acesso Sul"]]);
   });
+
+  it("não pergunta quando um grupo só repete nomes de outro maior", () => {
+    const g = agruparPorRegiao([
+      { stopId: "R1", nome: "Maracanã", lat: -22.92908, lon: -43.23908 },
+      { stopId: "M2", nome: "Maracanã", lat: -22.919985, lon: -43.233785 },
+      { stopId: "S1", nome: "Maracanã - Acesso Sul", lat: -22.919, lon: -43.233 },
+      { stopId: "L1", nome: "Maracanã - Acesso Leste", lat: -22.9195, lon: -43.2325 },
+    ]);
+    expect(g).toHaveLength(1);
+    expect(g[0].nomes.sort()).toEqual(["Maracanã", "Maracanã - Acesso Leste", "Maracanã - Acesso Sul"]);
+  });
 });
 
 describe("trava de destino ambíguo", () => {
