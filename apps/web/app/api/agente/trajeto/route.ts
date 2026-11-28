@@ -1,10 +1,7 @@
-import { type TrajetoDados, planejarTrajeto, rastroNoBanco } from "@repo/agent";
-import { createDb } from "@repo/db";
 import { lugar } from "@repo/shared";
 import { z } from "zod";
-import { buscarPontosPorNome, chegadasDoPonto, planejarRotas } from "@/lib/consultas-passageiro";
+import { consultarTrajeto } from "@/lib/assistente-trajeto";
 import { erroConsulta } from "@/lib/passageiro";
-import { instanteDaConsulta } from "@/lib/relogio";
 import { lerSessao } from "@/lib/sessao";
 
 // Several model calls plus routing; give the loop room.
@@ -44,34 +41,10 @@ export async function POST(req: Request) {
   if (!q.success) return erroConsulta(z.treeifyError(q.error));
   if (!lugar.safeParse(q.data.origem).success) return erroConsulta(null, "origem deve ser 'lat,lon' ou um stop_id");
 
-  const db = createDb();
-  const T = await instanteDaConsulta(db, q.data.t);
-  const dados: TrajetoDados = {
-    instante: () => T,
-    buscarLugar: (texto) => buscarPontosPorNome(db, texto),
-    async planejarRotas({ de, para, k }) {
-      const a = lugar.safeParse(de);
-      const b = lugar.safeParse(para);
-      if (!a.success || !b.success) return null;
-      return planejarRotas(db, { de: a.data, para: b.data, T, k });
-    },
-    async proximosOnibus(stopId) {
-      const r = await chegadasDoPonto(db, stopId, T);
-      return r && { ponto: r.ponto, chegadas: r.chegadas };
-    },
-  };
-
-  const r = await planejarTrajeto({
-    pergunta: q.data.pergunta,
-    origem: q.data.origem,
-    chegarAte: q.data.chegarAte,
-    destino: q.data.destino,
-    dados,
-    rastro: rastroNoBanco(db),
-  });
+  const { instante, resultado: r } = await consultarTrajeto(q.data);
 
   return Response.json({
-    instante: new Date(T).toISOString(),
+    instante,
     runId: r.runId,
     modelo: r.model,
     ...r.resposta,
