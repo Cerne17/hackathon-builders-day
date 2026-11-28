@@ -32,6 +32,27 @@ const CAMADAS_MAPA: Record<Camada, string[]> = {
   falta: ["falta"],
 };
 
+/** Color ramps (value → brand token): intensity is shown by color, not by size. */
+const RAMPA_LENTO: [number, string][] = [
+  [1.3, "mapa-lento-1"],
+  [2, "mapa-lento-2"],
+  [3, "mapa-lento-3"],
+];
+const RAMPA_FALTA: [number, string][] = [
+  [2, "mapa-falta-1"],
+  [4, "mapa-falta-2"],
+  [6, "mapa-falta-3"],
+];
+const LEGENDA: Partial<Record<Camada, { rampa: [number, string][]; rotulo: (v: number) => string }>> = {
+  lentos: { rampa: RAMPA_LENTO, rotulo: (v) => `${v.toLocaleString("pt-BR")}×` },
+  falta: { rampa: RAMPA_FALTA, rotulo: (v) => `${v} int.` },
+};
+const COR_CAMADA: Partial<Record<Camada, string>> = {
+  veiculos: "mapa-onibus",
+  lentos: "mapa-lento-3",
+  falta: "mapa-falta-2",
+};
+
 /** Brand tokens read at runtime, so the map follows `@repo/brand` (no raw hex here). */
 const cor = (token: string) => getComputedStyle(document.documentElement).getPropertyValue(`--${token}`).trim();
 const hora = (s: string) =>
@@ -81,27 +102,18 @@ export function MapaOperador() {
         minzoom: 13,
         paint: { "circle-radius": 2.5, "circle-color": cor("text-muted") },
       });
+      // Intensity is color, not size: fixed thin marks keep the map readable,
+      // and each layer has its own hue family so they never read as each other.
+      const porZoom = (z11: number, z15: number) => ["interpolate", ["linear"], ["zoom"], 11, z11, 15, z15];
       m.addLayer({
         id: "lentos",
         type: "line",
         source: "lentos",
         layout: { "line-cap": "round" },
         paint: {
-          "line-color": cor("alerta"),
-          "line-width": ["interpolate", ["linear"], ["get", "razao"], 1.3, 3, 3, 8],
-          "line-opacity": 0.85,
-        },
-      });
-      m.addLayer({
-        id: "falta",
-        type: "circle",
-        source: "falta",
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["get", "razao"], 2, 5, 6, 11],
-          "circle-color": cor("info"),
-          "circle-opacity": 0.35,
-          "circle-stroke-color": cor("info"),
-          "circle-stroke-width": 1.5,
+          "line-color": ["interpolate", ["linear"], ["get", "razao"], ...RAMPA_LENTO.flatMap(([v, t]) => [v, cor(t)])],
+          "line-width": porZoom(2.5, 5) as never,
+          "line-opacity": 0.9,
         },
       });
       m.addLayer({
@@ -109,9 +121,21 @@ export function MapaOperador() {
         type: "circle",
         source: "veiculos",
         paint: {
-          "circle-radius": 3.5,
-          "circle-color": ["case", ["get", "gpsMudo"], cor("surface"), cor("profundo")],
-          "circle-stroke-color": cor("profundo"),
+          "circle-radius": porZoom(1.8, 4) as never,
+          "circle-color": ["case", ["get", "gpsMudo"], cor("surface"), cor("mapa-onibus")],
+          "circle-stroke-color": cor("mapa-onibus"),
+          "circle-stroke-width": ["case", ["get", "gpsMudo"], 1, 0],
+          "circle-opacity": 0.8,
+        },
+      });
+      m.addLayer({
+        id: "falta",
+        type: "circle",
+        source: "falta",
+        paint: {
+          "circle-radius": porZoom(3.5, 6) as never,
+          "circle-color": ["interpolate", ["linear"], ["get", "razao"], ...RAMPA_FALTA.flatMap(([v, t]) => [v, cor(t)])],
+          "circle-stroke-color": cor("surface"),
           "circle-stroke-width": 1,
         },
       });
@@ -237,15 +261,34 @@ export function MapaOperador() {
 
         <section className="grid gap-2">
           <h2 className="text-sm font-bold">Camadas</h2>
-          {(Object.keys(NOMES) as Camada[]).map((c) => (
-            <label key={c} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={visiveis[c]} onChange={(e) => setVisiveis({ ...visiveis, [c]: e.target.checked })} />
-              {NOMES[c]}
-              {dados && c === "lentos" && <span className="text-text-muted">({dados.lentos.length})</span>}
-              {dados && c === "falta" && <span className="text-text-muted">({dados.faltaServico.length})</span>}
-              {dados && c === "veiculos" && <span className="text-text-muted">({dados.veiculos.length})</span>}
-            </label>
-          ))}
+          {(Object.keys(NOMES) as Camada[]).map((c) => {
+            const legenda = LEGENDA[c];
+            return (
+            <div key={c} className="grid gap-1">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={visiveis[c]} onChange={(e) => setVisiveis({ ...visiveis, [c]: e.target.checked })} />
+                {COR_CAMADA[c] && (
+                  <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: `var(--${COR_CAMADA[c]})` }} />
+                )}
+                {NOMES[c]}
+                {dados && c === "lentos" && <span className="text-text-muted">({dados.lentos.length})</span>}
+                {dados && c === "falta" && <span className="text-text-muted">({dados.faltaServico.length})</span>}
+                {dados && c === "veiculos" && <span className="text-text-muted">({dados.veiculos.length})</span>}
+              </label>
+              {legenda && visiveis[c] && (
+                <div className="ml-6 flex items-center gap-3 text-xs text-text-muted">
+                  {legenda.rampa.map(([v, t], i) => (
+                    <span key={t} className="flex items-center gap-1">
+                      <span aria-hidden className="h-2 w-5 rounded-sm" style={{ background: `var(--${t})` }} />
+                      {legenda.rotulo(v)}
+                      {i === legenda.rampa.length - 1 && "+"}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+            );
+          })}
           <p className="text-xs text-text-muted">
             Lentidão: tempo dos ônibus no trecho ÷ mediana do histórico, a partir de 1,3×. Falta de serviço: espera
             estimada de 2 intervalos planejados ou mais. Só dados de ônibus; não é trânsito geral nem demanda.
