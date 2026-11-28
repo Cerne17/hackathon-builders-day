@@ -11,7 +11,9 @@
     "test": "pnpm -r --if-present test",
     "test:live": "pnpm --filter @repo/agent test:live",
     "gtfs:load": "pnpm --filter @repo/db gtfs:load",
-    "gtfs:check": "pnpm --filter @repo/db gtfs:check"
+    "gtfs:check": "pnpm --filter @repo/db gtfs:check",
+    "trechos:build": "pnpm --filter @repo/db trechos:build",
+    "trechos:check": "pnpm --filter @repo/db trechos:check"
   },
   "packageManager": "pnpm@11.19.0"
 }
