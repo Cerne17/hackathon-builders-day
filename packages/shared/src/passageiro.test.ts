@@ -16,6 +16,7 @@ describe("passenger query schemas", () => {
 
   it("requires ponto or linha for alerts", () => {
     expect(consultaAlertas.safeParse({}).success).toBe(false);
-    expect(consultaAlertas.parse({ linha: "371" })).toEqual({ linha: "371" });
+    expect(consultaAlertas.parse({ linha: "371" })).toEqual({ linha: ["371"] });
+    expect(consultaAlertas.parse({ ponto: "a, b", linha: "371,SP759" })).toEqual({ ponto: ["a", "b"], linha: ["371", "SP759"] });
   });
 });
