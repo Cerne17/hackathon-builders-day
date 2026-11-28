@@ -114,8 +114,10 @@ function repoEmMemoria(eventos: EventoAgrupavel[], incidentes: Incidente[] = [],
     async incidentesAtivos() {
       return [...incs.values()].filter((i) => i.status === "aberto" || i.status === "triado");
     },
-    async eventosDoIncidente(id) {
-      return eventos.filter((e) => vinculos.get(e.idEvento) === id);
+    async eventosDosIncidentes(ids) {
+      return eventos
+        .filter((e) => ids.includes(vinculos.get(e.idEvento) ?? ""))
+        .map((e) => ({ ...e, idIncidente: vinculos.get(e.idEvento)! }));
     },
     async criarIncidente(dados) {
       const id = `inc-${++n}`;

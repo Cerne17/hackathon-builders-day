@@ -11,7 +11,8 @@ export interface RepositorioIncidentes {
   eventosSemIncidente(): Promise<EventoAgrupavel[]>;
   /** Incidents still in play (status `aberto` or `triado`), which new events may join. */
   incidentesAtivos(): Promise<Incidente[]>;
-  eventosDoIncidente(idIncidente: string): Promise<EventoAgrupavel[]>;
+  /** Events of these incidents, in one round trip (each tagged with its incident). */
+  eventosDosIncidentes(idsIncidentes: string[]): Promise<(EventoAgrupavel & { idIncidente: string })[]>;
   /** Stores a new incident and returns its id. */
   criarIncidente(dados: Omit<Incidente, "id">): Promise<string>;
   atualizarIncidente(idIncidente: string, dados: Partial<Omit<Incidente, "id">>): Promise<void>;
@@ -78,9 +79,12 @@ export async function coordenar(opts: OpcoesCoordenador): Promise<ResultadoCoord
   // Incidents this run may merge into, with their events, kept in memory so
   // several groups can land on the same incident.
   const ativos: { inc: Incidente; eventos: EventoAgrupavel[]; novo: boolean }[] = [];
-  for (const inc of await repo.incidentesAtivos()) {
-    ativos.push({ inc, eventos: await repo.eventosDoIncidente(inc.id), novo: false });
+  const incs = await repo.incidentesAtivos();
+  const porIncidente = new Map<string, EventoAgrupavel[]>();
+  for (const { idIncidente, ...e } of await repo.eventosDosIncidentes(incs.map((i) => i.id))) {
+    porIncidente.set(idIncidente, [...(porIncidente.get(idIncidente) ?? []), e]);
   }
+  for (const inc of incs) ativos.push({ inc, eventos: porIncidente.get(inc.id) ?? [], novo: false });
   ativos.sort((a, b) => a.inc.janelaInicio.getTime() - b.inc.janelaInicio.getTime());
 
   const criados = new Set<string>();
@@ -131,19 +135,23 @@ export async function coordenar(opts: OpcoesCoordenador): Promise<ResultadoCoord
     .sort((a, b) => b.inc.prioridade - a.inc.prioridade)
     .slice(0, opts.limiteTriagens ?? Number.POSITIVE_INFINITY);
 
-  for (const { inc, eventos } of paraTriar) {
-    const { idEvento } = eventoRepresentativo(eventos);
-    try {
-      await triar(idEvento);
+  // Triages run concurrently (each is several model calls), so a batch takes
+  // about as long as one; results are reported in priority order.
+  const desfechos = await Promise.allSettled(
+    paraTriar.map(async ({ inc, eventos }) => {
+      const { idEvento } = eventoRepresentativo(eventos);
+      try {
+        await triar(idEvento);
+      } catch (e) {
+        throw { idIncidente: inc.id, idEvento, erro: e instanceof Error ? e.message : String(e) };
+      }
       await repo.atualizarIncidente(inc.id, { status: "triado" });
-      resultado.triados.push({ idIncidente: inc.id, idEvento });
-    } catch (e) {
-      resultado.falhasTriagem.push({
-        idIncidente: inc.id,
-        idEvento,
-        erro: e instanceof Error ? e.message : String(e),
-      });
-    }
+      return { idIncidente: inc.id, idEvento };
+    }),
+  );
+  for (const d of desfechos) {
+    if (d.status === "fulfilled") resultado.triados.push(d.value);
+    else resultado.falhasTriagem.push(d.reason as ResultadoCoordenador["falhasTriagem"][number]);
   }
   return resultado;
 }
