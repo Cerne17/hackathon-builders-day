@@ -3,7 +3,9 @@ import {
   FAIXA_TODAS,
   MIN_N_FAIXA,
   type TempoTrecho,
+  asc,
   faixaDoMinuto,
+  gt,
   gtfsShapeStops,
   gtfsShapes,
   resolverTempos,
@@ -83,10 +85,27 @@ export function montarRede(dados: {
   return { tracado: (id) => tracados.get(id), velocidadeRedeMps: dados.velocidadeRedeMps };
 }
 
+/** Shapes are ~15 MB of polylines: page them so no single HTTP response is huge or slow. */
+async function carregarTracados(db: Db, porPagina = 150) {
+  const out: { shapeId: string; pontos: PontoTracado[] }[] = [];
+  let depois = "";
+  for (;;) {
+    const pagina = await db
+      .select({ shapeId: gtfsShapes.shapeId, pontos: gtfsShapes.pontos })
+      .from(gtfsShapes)
+      .where(gt(gtfsShapes.shapeId, depois))
+      .orderBy(asc(gtfsShapes.shapeId))
+      .limit(porPagina);
+    out.push(...pagina);
+    if (pagina.length < porPagina) return out;
+    depois = pagina[pagina.length - 1].shapeId;
+  }
+}
+
 /** Loads the whole network from Neon (a few seconds; do it once per process). */
 export async function carregarRede(db: Db): Promise<Rede> {
   const [shapes, paradas, tempos, velocidades, rede] = await Promise.all([
-    db.select({ shapeId: gtfsShapes.shapeId, pontos: gtfsShapes.pontos }).from(gtfsShapes),
+    carregarTracados(db),
     db
       .select({ shapeId: gtfsShapeStops.shapeId, seq: gtfsShapeStops.seq, stopId: gtfsShapeStops.stopId, distM: gtfsShapeStops.distM })
       .from(gtfsShapeStops),

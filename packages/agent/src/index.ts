@@ -7,3 +7,6 @@ export { INSTRUCOES_MONITOR, type ResultadoMonitor, investigarEvento } from "./m
 export { GPS_MUDO_S, criarFerramentasMonitor, distanciaM, mediana, resumirHistorico } from "./monitor/ferramentas";
 export { type ResultadoInvestigacao, contextoDoParecer, investigarETriar } from "./monitor/pipeline";
 export * from "./monitor/tipos";
+export { INSTRUCOES_TRAJETO, type ResultadoTrajeto, conferir, planejarTrajeto } from "./trajeto/agente";
+export { type GrupoLugar, agruparPorRegiao, criarFerramentasTrajeto } from "./trajeto/ferramentas";
+export * from "./trajeto/tipos";

@@ -32,10 +32,11 @@ time: US$ 5/mês, modelos testados em 28/11:
 | --- | --- | --- |
 | Detector (texto do evento) | `openai/gpt-oss-120b` | Groq, Cerebras, Bedrock… |
 | Triagem (nível 3) | `google/gemini-2.5-flash` | Google AI / Vertex |
+| Trajeto do passageiro (#23) | `google/gemini-2.5-flash` | Google AI / Vertex |
 | Reserva (failover do Gateway) | `meta/llama-4-scout` | Bedrock, DeepInfra |
 
 Definidos em `packages/agent/src/models.ts`, sobrescrevíveis por env
-(`AI_MODEL_DETECTOR`, `AI_MODEL_TRIAGEM`, `AI_MODEL_RESERVA`). Uma triagem real
+(`AI_MODEL_DETECTOR`, `AI_MODEL_TRIAGEM`, `AI_MODEL_TRAJETO`, `AI_MODEL_RESERVA`). Uma triagem real
 custou ~US$ 0,0045 (~1.100 triagens com o crédito grátis). Riscos: crédito zerado
 (402) e limite por modelo do free tier (429), mitigados por retry do SDK e modelo
 de reserva; comprar crédito antes da entrega remove o limite.
@@ -44,6 +45,17 @@ de reserva; comprar crédito antes da entrega remove o limite.
 - **Unitários (padrão, grátis):** `pnpm test`. Modelo roteirizado (`MockLanguageModelV4`)
   + dados em memória: testam ferramentas chamadas, validação da saída e rastro, sem rede.
 - **Fumaça com modelo real (opt-in):** `pnpm test:live`. Uma triagem pelo Gateway.
+
+## Agente de trajeto do passageiro (#23)
+`POST /api/agente/trajeto`, para passageiro ou anônimo (operador recebe 403).
+Ferramentas: `buscarLugar`, `planejarRotas` (rotas com baldeação + ETA real, as mesmas
+da API `/api/rotas`), `proximosOnibus`, `conferirChegada`. Duas defesas em código, além
+do prompt:
+- **Destino ambíguo:** `buscarLugar` agrupa pontos vizinhos (≤ 800 m); com mais de um
+  grupo, `planejarRotas` recusa até o passageiro escolher, e a API devolve `opcoes`
+  para a tela mostrar. Ex.: "Maracanã" = rua Maracanã ou o estádio.
+- **Conferência:** a rota devolvida vem da ferramenta, nunca do texto do modelo;
+  `conferencia.problemas` aponta rota inexistente ou horário-limite estourado sem aviso.
 
 ## Consequências
 - O agente nunca escreve no banco diretamente: só por ferramentas com schema e validação.

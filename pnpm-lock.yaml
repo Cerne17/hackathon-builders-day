@@ -132,6 +132,9 @@ importers:
       '@repo/db':
         specifier: workspace:*
         version: link:../db
+      '@repo/shared':
+        specifier: workspace:*
+        version: link:../shared
       ai:
         specifier: 7.0.183
         version: 7.0.183(zod@4.6.7)
