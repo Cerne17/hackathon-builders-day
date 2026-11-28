@@ -9,10 +9,13 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@repo/agent": "workspace:*",
     "@repo/brand": "workspace:*",
+    "@repo/db": "workspace:*",
     "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
