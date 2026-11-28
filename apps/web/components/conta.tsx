@@ -37,7 +37,8 @@ function carregar() {
   return pedido;
 }
 
-function useFavoritos() {
+/** The signed-in passenger's favorites, shared by every component on the page. */
+export function useFavoritos() {
   useEffect(() => void carregar(), []);
   return useSyncExternalStore(
     (o) => (ouvintes.add(o), () => ouvintes.delete(o)),
@@ -54,13 +55,21 @@ const alternar = (f: { tipo: TipoFavorito; ref: string; rotulo: string }, marcad
     .then(lerResposta)
     .catch(() => definir({ ...estado, status: "erro" }));
 
-const Entrar = ({ texto }: { texto: string }) => (
-  <Link href="/entrar" className="w-fit text-sm font-semibold text-verde underline">
-    {texto}
-  </Link>
-);
+/** Sign-in link that brings the passenger back to this page afterwards (#59). */
+export function Entrar({ texto }: { texto: string }) {
+  const volta = useSyncExternalStore(
+    () => () => {},
+    () => window.location.pathname,
+    () => "",
+  );
+  return (
+    <Link href={volta ? `/entrar?volta=${encodeURIComponent(volta)}` : "/entrar"} className="w-fit text-sm font-semibold text-verde underline">
+      {texto}
+    </Link>
+  );
+}
 
-/** Star a stop (`ref` = stop_id) or a line (`ref` = line number, e.g. "371"). */
+/** Star a stop (`ref` = stop_id) or a line (`ref` = shape_id of the direction; older favorites hold the line number). */
 export function BotaoFavoritar({ tipo, ref, rotulo }: { tipo: TipoFavorito; ref: string; rotulo: string }) {
   const { status, favoritos } = useFavoritos();
   if (status === "anonimo") return <Entrar texto="Entre para favoritar" />;

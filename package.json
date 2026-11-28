@@ -19,7 +19,8 @@
     "trechos:build": "pnpm --filter @repo/db trechos:build",
     "trechos:check": "pnpm --filter @repo/db trechos:check",
     "eta:avaliar": "pnpm --filter @repo/eta avaliar",
-    "entregas:previsoes": "pnpm --filter @repo/eta entregas:previsoes"
+    "entregas:previsoes": "pnpm --filter @repo/eta entregas:previsoes",
+    "recorrencia:carregar": "pnpm --filter @repo/detector recorrencia"
   },
   "packageManager": "pnpm@11.19.0"
 }

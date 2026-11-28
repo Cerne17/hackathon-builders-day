@@ -36,7 +36,6 @@ pnpm --filter pitch dev      # http://localhost:3001
   `avaliar_previsao.py` do evento nos 5 exemplos resolvidos. Quando o motor
   (#13) for medido no mesmo script, preencha a constante `NOSSO` com
   `{linha: {n: [...], ok: [...]}}`, e a barra do nosso motor aparece ao lado.
-- Integrantes 3 e 4: capa (slide 1) e fechamento (slide 14).
 
 ## Ensaio
 

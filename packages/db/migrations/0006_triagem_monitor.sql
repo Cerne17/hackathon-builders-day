@@ -1,0 +1,2 @@
+ALTER TABLE "triagens" ADD COLUMN "monitor_run_id" uuid;--> statement-breakpoint
+ALTER TABLE "triagens" ADD CONSTRAINT "triagens_monitor_run_id_agent_runs_id_fk" FOREIGN KEY ("monitor_run_id") REFERENCES "public"."agent_runs"("id") ON DELETE no action ON UPDATE no action;

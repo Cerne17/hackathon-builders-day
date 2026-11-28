@@ -66,6 +66,7 @@ const tri = (p: Partial<Triagem> & Pick<Triagem, "id" | "idEvento" | "avaliadoEm
   textoSugerido: null,
   justificativa: "x",
   runId: null,
+  monitorRunId: null,
   ...p,
 });
 

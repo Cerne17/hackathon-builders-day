@@ -4,7 +4,7 @@
  */
 import { type Db, eq, gtfsStops, intervaloPlanejado, linhasDoPonto } from "@repo/db";
 import { preverChegada } from "@repo/eta";
-import { type Coordenada, type GrafoPronto, rotear } from "@repo/routing";
+import { type Coordenada, type GrafoPronto, type Perna, type PrecoRota, precoDaRota, rotear } from "@repo/routing";
 import { carregarGrafo } from "@repo/routing/carregar";
 import type { AlertaApi, ChegadaApi, RotaApi, consultaRotas } from "@repo/shared";
 import type { z } from "zod";
@@ -84,7 +84,23 @@ export async function planejarRotas(
       }
   const alertas =
     servicos.size || stopIds.size ? await alertasPublicados(db, { servicos: [...servicos], stopIds: [...stopIds] }) : [];
-  return { maisRapida: r.maisRapida, menosBaldeacoes: r.menosBaldeacoes, alertas };
+  return { maisRapida: comPreco(r.maisRapida), menosBaldeacoes: comPreco(r.menosBaldeacoes), alertas };
+}
+
+/** Adds the GTFS fare to a route: each bus leg with its boarding time from the start (#64). */
+function comPreco<R extends { pernas: Perna[] }>(rota: R | null): (R & { preco: PrecoRota }) | null {
+  if (!rota) return null;
+  let t = 0;
+  const onibus: { linha: string; embarqueS: number }[] = [];
+  for (const p of rota.pernas) {
+    if (p.tipo === "pe") t += p.duracaoS;
+    else {
+      t += p.esperaS;
+      onibus.push({ linha: p.linha, embarqueS: t });
+      t += p.viagemS;
+    }
+  }
+  return { ...rota, preco: precoDaRota(onibus) };
 }
 
 /** Next buses at a stop at instant T, plus the lines that serve it. Null if the stop does not exist. */

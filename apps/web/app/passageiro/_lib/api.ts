@@ -1,5 +1,5 @@
 import { parametroT } from "./relogio-pessoal";
-import type { RespostaChegadas, RespostaLinha, RespostaRotas, ResultadoBuscaApi } from "@repo/shared";
+import type { PontoApi, RespostaChegadas, RespostaLinha, RespostaRotas, ResultadoBuscaApi } from "@repo/shared";
 
 export type Lugar = { nome: string; lat: number; lon: number; stopId?: string };
 
@@ -24,3 +24,7 @@ export const buscarLinha = (shapeId: string) => get<RespostaLinha>(`/api/linhas/
 
 export type Relogio = { instante: string; agoraReal: string; velocidade: number; pausado: boolean };
 export const buscarRelogio = () => get<Relogio>("/api/replay/relogio");
+
+/** Stops near a place, nearest first (#58). */
+export const buscarPontosProximos = (l: { lat: number; lon: number }, raio = 600) =>
+  get<{ pontos: PontoApi[] }>(`/api/pontos?lat=${l.lat}&lon=${l.lon}&raio=${raio}`).then((r) => r.pontos);

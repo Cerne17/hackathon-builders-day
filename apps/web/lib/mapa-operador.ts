@@ -72,7 +72,8 @@ export async function camadasDoMapa(db: Db, T: number) {
         status: incidentes.status,
       })
       .from(incidentes)
-      .where(inArray(incidentes.status, ["aberto", "triado"])),
+      // Availability rule (#56): only incidents that had started by T.
+      .where(and(inArray(incidentes.status, ["aberto", "triado"]), lte(incidentes.janelaInicio, new Date(T)))),
   ]);
   const faixa = faixaLocal(T);
 

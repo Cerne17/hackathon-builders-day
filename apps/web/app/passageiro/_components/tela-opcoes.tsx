@@ -1,9 +1,12 @@
 "use client";
 
 import type { AlertaApi, RespostaRotas, RotaApi } from "@repo/shared";
-import type { Lugar } from "../_lib/api";
+import { useEffect, useState } from "react";
+import { Avisos } from "@/components/avisos";
+import { BotaoFavoritar } from "@/components/conta";
+import { type Lugar, buscarPontosProximos } from "../_lib/api";
 import { useLinhas } from "../_lib/use-linhas";
-import { hora, minutos, preco, reais } from "../_lib/util";
+import { hora, minutos, precoDaRota, reais } from "../_lib/util";
 import { IcAPe, IcAviso, IcVoltar } from "./icones";
 import { Linha } from "./linha";
 import { Ouvir } from "./ouvir";
@@ -35,12 +38,13 @@ export function TelaOpcoes({
   const shapeIds = opcoes.flatMap((o) => o.rota.pernas.flatMap((p) => (p.tipo === "onibus" ? [p.shapeId] : [])));
   const linhas = useLinhas(shapeIds);
   const base = rotas ? Date.parse(rotas.instante) : agoraMs;
+  const pertoDoDestino = usePontosPerto(destino);
 
   const melhor = opcoes[0]?.rota;
   const primeiro = melhor?.pernas.find((p) => p.tipo === "onibus");
   const fala = melhor && primeiro?.tipo === "onibus"
     ? `Melhor opção: ônibus ${melhor.pernas.filter((p) => p.tipo === "onibus").map((p) => (p.tipo === "onibus" ? p.linha : "")).join(" e depois ")}. ` +
-      `Chega às ${hora(base + melhor.totalS * 1000)}. Custa ${preco(melhor.embarques)} reais.`
+      `Chega às ${hora(base + melhor.totalS * 1000)}. Custa ${reais(precoDaRota(melhor))}.`
     : "Procurando opções de ônibus.";
 
   return (
@@ -64,11 +68,26 @@ export function TelaOpcoes({
             Não achamos ônibus entre esses dois lugares agora. Tente um destino perto de um ponto de ônibus.
           </p>
         )}
+        {pertoDoDestino.length > 0 && (
+          <div className="grid gap-1">
+            <Avisos pontos={pertoDoDestino} />
+          </div>
+        )}
         {opcoes.map((o) => (
-          <Cartao key={o.rotulo} opcao={o} base={base} linhas={linhas} alertas={rotas?.alertas ?? []} onClick={() => onEscolher(o.rota)} />
+          <div key={o.rotulo} className="grid gap-1.5">
+            <Cartao opcao={o} base={base} linhas={linhas} alertas={rotas?.alertas ?? []} onClick={() => onEscolher(o.rota)} />
+            <div className="flex flex-wrap items-center gap-2 px-1 text-xs text-text-muted">
+              {[...new Map(o.rota.pernas.flatMap((p) => (p.tipo === "onibus" ? [[p.shapeId, p] as const] : []))).values()].map((p) => (
+                <span key={p.shapeId} className="flex items-center gap-1.5">
+                  <Linha numero={p.linha} cor={linhas.get(p.shapeId)?.cor} pequeno />
+                  <BotaoFavoritar tipo="linha" ref={p.shapeId} rotulo={`Linha ${p.linha}${p.destino ? ` para ${p.destino}` : ""}`} />
+                </span>
+              ))}
+            </div>
+          </div>
         ))}
-        {opcoes.length > 0 && (
-          <p className="text-[12.5px] text-text-muted">Bilhete Único: a segunda passagem em até 3 h sai grátis.</p>
+        {opcoes.some((o) => o.rota.preco?.soBilheteUnico ?? true) && (
+          <p className="text-[12.5px] text-text-muted">Bilhete Único: a segunda passagem em até 3 h sai grátis. Não vale para linhas executivas.</p>
         )}
       </div>
     </div>
@@ -142,7 +161,10 @@ function Cartao({
       ))}
       <div className="flex flex-wrap justify-between gap-2 text-[13px] font-semibold text-text-muted">
         <span>{rota.baldeacoes === 0 ? "Direto, sem baldeação" : `${rota.baldeacoes} baldeação${rota.baldeacoes > 1 ? "ões" : ""}`}</span>
-        <b className="text-text">{reais(preco(rota.embarques))}</b>
+        <b className="text-text">
+          {rota.preco && !rota.preco.soBilheteUnico && <span className="mr-1.5 font-semibold text-text-muted">executivo</span>}
+          {reais(precoDaRota(rota))}
+        </b>
       </div>
     </button>
   );
@@ -157,4 +179,19 @@ function Esqueleto() {
       <p className="text-center text-[12.5px] text-text-muted">Calculando rotas com os ônibus de agora…</p>
     </>
   );
+}
+
+/** Stops within 400 m of the destination: their alerts show before the options (#59). */
+function usePontosPerto(destino: Lugar) {
+  const [ids, setIds] = useState<string[]>([]);
+  useEffect(() => {
+    let vivo = true;
+    buscarPontosProximos(destino, 400)
+      .then((ps) => vivo && setIds(ps.slice(0, 15).map((p) => p.stopId)))
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [destino]);
+  return ids;
 }
