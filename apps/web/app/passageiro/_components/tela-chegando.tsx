@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Lugar, buscarChegadas, buscarLinha } from "../_lib/api";
 import { Avisos } from "@/components/avisos";
 import { useCaminhada, usePolling } from "../_lib/use-linhas";
-import { dentroDoRio, distanciaM, hora, minutosAPe, nomeCurto } from "../_lib/util";
+import { dentroDoRio, distanciaM, hora, minutosAPe, nomeCurto, trechoDaLinha } from "../_lib/util";
 import { IcCheck, IcSinal, IcVoltar } from "./icones";
 import { Linha } from "./linha";
 import { Mapa } from "./mapa";
@@ -121,17 +121,27 @@ export function TelaChegando({
     () => (linha?.veiculos ?? []).map((v) => ({ id: v.idVeiculo, lat: v.lat, lon: v.lon, destaque: v.idVeiculo === alvoId, mudo: v.gpsMudo })),
     [linha, alvoId],
   );
+  // Strong line only for the stretch the bus still has to ride to the stop; the
+  // rest of the line (a whole loop on circular lines) stays muted.
+  const alvo = linha?.veiculos.find((v) => v.idVeiculo === alvoId);
+  const trecho = useMemo(
+    () => (linha && alvo ? (trechoDaLinha(linha.tracado, alvo, ponto) ?? undefined) : undefined),
+    [linha, alvo, ponto],
+  );
+  // The person is basically at the stop: one marker, no walking line.
+  const noPonto = distanciaM(origemPe, ponto) < 40;
   const enquadrar = useMemo(() => [usuarioMapa, ponto, ...(veiculo ? [veiculo] : [])], [usuarioMapa, ponto, veiculo]);
   return (
     <div className="relative min-h-0 flex-1">
       <Mapa
-        tracado={linha?.tracado}
+        tracado={trecho ?? linha?.tracado}
+        percorrido={trecho ? linha?.tracado : undefined}
         cor={linha?.cor}
         numeroLinha={perna.linha}
         onibus={onibus}
         embarque={embarque}
-        usuario={usuarioMapa}
-        aPe={aPe}
+        usuario={noPonto ? undefined : usuarioMapa}
+        aPe={noPonto ? undefined : aPe}
         enquadrar={enquadrar}
         tresD={tresD}
         margemInferior={330}
@@ -164,8 +174,8 @@ export function TelaChegando({
         </div>
         <div className="flex items-end justify-between gap-3">
           <span className="text-[60px] font-extrabold leading-[0.9] tracking-[-0.03em] tabular-nums">
-            {eta === null ? "--" : eta <= 0 ? "Agora" : eta}
-            {eta !== null && eta > 0 && <small className="ml-1 text-xl tracking-normal">min</small>}
+            {eta !== null ? (eta <= 0 ? "Agora" : eta) : intervalo ? `~${intervalo}` : "--"}
+            {(eta !== null ? eta > 0 : !!intervalo) && <small className="ml-1 text-xl tracking-normal">min</small>}
           </span>
           <span className="text-right text-[13px] font-semibold leading-snug text-text-muted">
             <b className="flex items-center justify-end gap-1.5 text-[15px] text-text">
@@ -208,7 +218,7 @@ export function TelaChegando({
           onClick={() => onEmbarcou(proximo?.idVeiculo ?? null)}
           className="flex items-center justify-center gap-1.5 self-end py-1 text-[13px] font-bold text-verde disabled:opacity-40"
         >
-          <IcCheck className="size-4" /> Já embarquei
+          <IcCheck className="size-4" /> Entrei no ônibus
         </button>
       </div>
     </div>

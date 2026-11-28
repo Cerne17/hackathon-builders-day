@@ -31,12 +31,15 @@ export function TelaBusca({
   onTrocarOrigem,
   onDestino,
   onRotaDoAgente,
+  onVerMapa,
 }: {
   origem: Lugar;
   origemDoGps: boolean;
   aviso: string | null;
   onTrocarOrigem: (l: Lugar) => void;
   onDestino: (l: Lugar) => void;
+  /** Opens the map with the stops near the person. */
+  onVerMapa?: () => void;
   /** Route planned by the trip agent from a natural-language request (#60). */
   onRotaDoAgente?: Parameters<typeof Assistente>[0]["onRota"];
 }) {
@@ -157,6 +160,23 @@ export function TelaBusca({
             <ItemLista key={l.nome} titulo={l.nome} sub={l.sub} onClick={() => onDestino(l)} />
           ))}
         </Lista>
+      )}
+
+      {onVerMapa && !trocando && texto.trim().length < 2 && (
+        <button
+          type="button"
+          onClick={onVerMapa}
+          className="grid grid-cols-[40px_1fr_auto] items-center gap-3 rounded-lg border border-surface-2 bg-surface px-3 py-3 text-left"
+        >
+          <span className="grid size-10 place-items-center rounded-full bg-ink">
+            <IcPin className="size-[18px]" />
+          </span>
+          <span className="min-w-0">
+            <b className="block text-[15px] font-bold">Ver pontos perto de você</b>
+            <span className="block text-[12.5px] text-text-muted">Mapa com os próximos ônibus de cada ponto</span>
+          </span>
+          <span className="text-text-muted">›</span>
+        </button>
       )}
 
       {aviso && (

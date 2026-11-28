@@ -3,7 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import maplibregl, { type GeoJSONSource, type Map as MapaML, type Marker } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import { corDaLinha } from "../_lib/util";
+import { corNoMapa } from "../_lib/util";
 
 /** Free vector tiles, no key (openfreemap.org). Liberty has 3D buildings. */
 const ESTILO = "https://tiles.openfreemap.org/styles/liberty";
@@ -108,7 +108,8 @@ export function Mapa(p: PropsMapa) {
   const enquadrado = useRef(false);
   const [pronto, setPronto] = useState(false);
   const aoTocar = useRef(p.onPonto);
-  const cor = corDaLinha(p.cor);
+  // Fallback for light GTFS colors: dark brand green, the same in both themes (the basemap is always light).
+  const cor = corNoMapa(p.cor) ?? cssVar("--apoio", "darkgreen");
 
   useEffect(() => {
     aoTocar.current = p.onPonto;
@@ -123,12 +124,23 @@ export function Mapa(p: PropsMapa) {
       zoom: 15,
       pitch: p.tresD ? 55 : 0,
       attributionControl: { compact: true },
+      // Keep the map on Rio: zooming far out showed a tilted view of half the state.
+      minZoom: 10,
+      maxBounds: [
+        [-44.1, -23.25],
+        [-42.9, -22.6],
+      ],
     });
     mapa.current = m;
     const ro = new ResizeObserver(() => m.resize());
     ro.observe(caixa.current);
     m.on("load", () => {
-      const texto = cssVar("--text", "black");
+      // 3D buildings half transparent: the line and the walking path stay visible behind them.
+      for (const l of m.getStyle().layers ?? []) {
+        if (l.type === "fill-extrusion") m.setPaintProperty(l.id, "fill-extrusion-opacity", 0.45);
+      }
+      // The basemap is always light: use the dark brand green in both themes.
+      const texto = cssVar("--apoio", "darkgreen");
       m.addSource("percorrido", { type: "geojson", data: linhaGeo(undefined) });
       m.addSource("tracado", { type: "geojson", data: linhaGeo(undefined) });
       m.addSource("ape", { type: "geojson", data: linhaGeo(undefined) });
@@ -251,10 +263,19 @@ export function Mapa(p: PropsMapa) {
     }
   }, [pronto, p.enquadrar, p.seguir, p.margemInferior, p.tresD]);
 
+  // 3D tilt fades out as the person zooms out, so a city-wide view stays flat and readable.
   useEffect(() => {
     const m = mapa.current;
     if (!m || !pronto) return;
-    m.easeTo({ pitch: p.tresD ? 55 : 0, duration: 700 });
+    const inclinacao = () => (p.tresD ? Math.max(0, Math.min(55, (m.getZoom() - 12.5) * 22)) : 0);
+    m.easeTo({ pitch: inclinacao(), duration: 700 });
+    const aoZoom = () => {
+      if (Math.abs(m.getPitch() - inclinacao()) > 1) m.easeTo({ pitch: inclinacao(), duration: 300 });
+    };
+    m.on("zoomend", aoZoom);
+    return () => {
+      m.off("zoomend", aoZoom);
+    };
   }, [pronto, p.tresD]);
 
   // MapLibre sets `position: relative` on its container, so the container fills

@@ -37,6 +37,57 @@ export const dentroDoRio = (p: { lat: number; lon: number }) => p.lat > -23.1 &&
 /** GTFS colors come without '#'; null falls back to the line blue used in the prototype. */
 export const corDaLinha = (c: string | null | undefined) => (c ? `#${c.replace(/^#/, "")}` : "#1B47B9");
 
+/** Relative luminance 0..1 of a #RRGGBB color. */
+function luminancia(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+}
+
+/**
+ * Line color for drawing on the map: the GTFS color, unless it is too light to
+ * see on the street map (e.g. gray "Circular" lines), then null so the map uses
+ * the brand's info blue.
+ */
+export const corNoMapa = (c: string | null | undefined) => {
+  const hex = corDaLinha(c);
+  return luminancia(hex) > 0.6 ? null : hex;
+};
+
+/** Index of the polyline vertex closest to a point (planar is fine at city scale). */
+export function indiceMaisProximo(linha: [number, number][], p: { lat: number; lon: number }) {
+  let melhor = 0;
+  let d = Infinity;
+  linha.forEach(([lon, lat], i) => {
+    const x = (lon - p.lon) * Math.cos((p.lat * Math.PI) / 180);
+    const y = lat - p.lat;
+    if (x * x + y * y < d) {
+      d = x * x + y * y;
+      melhor = i;
+    }
+  });
+  return melhor;
+}
+
+/** A bus farther than this from its line is off the route (or the GPS is wrong): no stretch. */
+const FORA_DA_LINHA_M = 150;
+
+/**
+ * Stretch of a line from `de` to `ate` in travel order; wraps around for
+ * circular lines. Null when `de` is not on the line.
+ */
+export function trechoDaLinha(linha: [number, number][], de: { lat: number; lon: number }, ate: { lat: number; lon: number }) {
+  if (linha.length < 2) return null;
+  const i = indiceMaisProximo(linha, de);
+  const j = indiceMaisProximo(linha, ate);
+  if (distanciaM(de, { lon: linha[i][0], lat: linha[i][1] }) > FORA_DA_LINHA_M) return null;
+  if (i <= j) return linha.slice(i, j + 1);
+  // Past the stop on this shape: only a closed loop (circular line) comes back around.
+  const [lon0, lat0] = linha[0];
+  const [lon1, lat1] = linha[linha.length - 1];
+  const circular = distanciaM({ lat: lat0, lon: lon0 }, { lat: lat1, lon: lon1 }) < 300;
+  return circular ? [...linha.slice(i), ...linha.slice(0, j + 1)] : null;
+}
+
 /** Black or white text on a line color, by luminance. */
 export function textoSobre(hex: string) {
   const n = parseInt(hex.slice(1), 16);

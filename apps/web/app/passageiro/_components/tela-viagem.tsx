@@ -17,6 +17,8 @@ type PernaOnibus = Extract<RotaApi["pernas"][number], { tipo: "onibus" }>;
 const POLL_MS = 15_000;
 /** Vibrate this many stops before getting off. */
 const AVISO_PARADAS = 2;
+/** Pause on "Desça agora" before moving on by itself. */
+const AVANCO_AUTOMATICO_MS = 6000;
 
 export function TelaViagem({
   perna,
@@ -59,6 +61,20 @@ export function TelaViagem({
   const min = minha?.minutos ?? Math.round(perna.viagemS / 60);
   const chegou = restantes <= 0 || (veiculo ? distanciaM(veiculo, destino) < 80 : false);
   const base = chegadas ? Date.parse(chegadas.instante) : null;
+
+  // The bus reached the alighting stop: move on by itself, no tap needed.
+  // The parent re-renders every second (clock), so keep the callback in a ref
+  // instead of restarting the timer each time.
+  const aoDescer = useRef(onDesceu);
+  useEffect(() => {
+    aoDescer.current = onDesceu;
+  }, [onDesceu]);
+  const pronto = !!chegadas && chegou;
+  useEffect(() => {
+    if (!pronto) return;
+    const id = setTimeout(() => aoDescer.current(), AVANCO_AUTOMATICO_MS);
+    return () => clearTimeout(id);
+  }, [pronto]);
 
   useEffect(() => {
     if (restantes <= AVISO_PARADAS && !vibrou.current) {
@@ -177,7 +193,7 @@ export function TelaViagem({
           </button>
           <button type="button" onClick={onDesceu} className={`flex items-center gap-1.5 rounded-md px-3.5 py-2.5 text-sm font-extrabold ${chegou ? "bg-esmeralda text-on-esmeralda" : "text-verde"}`}>
             <IcCheck className="size-4" />
-            {chegou ? (temBaldeacao ? "Desci, próxima linha" : "Desci") : "Já desci"}
+            {temBaldeacao ? "Desci para a baldeação" : "Cheguei"}
           </button>
         </div>
       </div>
