@@ -9,7 +9,6 @@ import { BarraRelogio, useRelogio } from "./relogio";
 import { ORIGENS_EXEMPLO, TelaBusca } from "./tela-busca";
 import { TelaChegando } from "./tela-chegando";
 import { TelaFim } from "./tela-fim";
-import { IcVoltar } from "./icones";
 import { TelaInicio } from "./tela-inicio";
 import { TelaLinha } from "./tela-linha";
 import { TelaPonto } from "./tela-ponto";
@@ -29,7 +28,8 @@ type PernaOnibus = Extract<RotaApi["pernas"][number], { tipo: "onibus" }>;
  */
 export function AppPassageiro() {
   const relogio = useRelogio();
-  const [etapa, setEtapa] = useState<Etapa>("inicio");
+  // The destination search is the first screen; the nearby-stops map is one tap away.
+  const [etapa, setEtapa] = useState<Etapa>("busca");
   const [pilha, setPilha] = useState<Vista[]>([{ etapa: "inicio" }]);
   const vista = pilha[pilha.length - 1];
   const abrir = (v: Vista) => {
@@ -113,7 +113,7 @@ export function AppPassageiro() {
 
   function recomecar() {
     setPilha([{ etapa: "inicio" }]);
-    setEtapa("inicio");
+    setEtapa("busca");
     setDestino(null);
     setRota(null);
     setPerna(0);
@@ -150,17 +150,8 @@ export function AppPassageiro() {
         <TelaLinha key={vista.shapeId} shapeId={vista.shapeId} onVoltar={voltar} onPonto={(stopId) => abrir({ etapa: "ponto", stopId })} />
       )}
       {etapa === "busca" && (
-        <button
-          type="button"
-          aria-label="Voltar ao mapa"
-          onClick={() => setEtapa(vista.etapa)}
-          className="absolute left-3 top-[max(6px,env(safe-area-inset-top))] z-40 grid size-[34px] place-items-center rounded-full border border-surface-2 bg-surface"
-        >
-          <IcVoltar className="size-[17px]" />
-        </button>
-      )}
-      {etapa === "busca" && (
         <TelaBusca
+          onVerMapa={() => setEtapa(vista.etapa)}
           origem={origem}
           origemDoGps={origemDoGps}
           aviso={aviso}
