@@ -163,7 +163,8 @@ export function Mapa(p: PropsMapa) {
         pitch: p.tresD ? 55 : 0,
         attributionControl: { compact: true },
         // Keep the map on Rio: zooming far out showed a tilted view of half the state.
-        minZoom: 10,
+        // 9 so the trip overview (#164) fits a cross-city trip on a phone; maxBounds still keeps Rio.
+      minZoom: 9,
         maxBounds: [
           [-44.1, -23.25],
           [-42.9, -22.6],
@@ -399,7 +400,7 @@ export function Mapa(p: PropsMapa) {
     // The bottom sheet is often taller than the declared margin: keep the whole trip
     // in the upper part of the map, at least 45% of its height clear at the bottom.
     const alturaMapa = m.getContainer().clientHeight;
-    const pad = { ...padding(), top: 150, bottom: Math.max((p.margemInferior ?? 0) + 40, Math.round(alturaMapa * 0.45)) };
+    const pad = { ...padding(), left: 40, right: 60, top: 150, bottom: Math.max((p.margemInferior ?? 0) + 40, Math.round(alturaMapa * 0.45)) };
     m.fitBounds(b, { padding: pad, maxZoom: 16, pitch: 0, bearing: 0, duration: 900 });
   }
 
