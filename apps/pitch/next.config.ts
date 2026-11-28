@@ -1,8 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
+  // The pitch is the team's interactive deck: one self-contained HTML file
+  // (engine, fonts and logos inline) served at the root.
+  async rewrites() {
+    return { beforeFiles: [{ source: "/", destination: "/deck/index.html" }] };
+  },
   partialPrefetching: true,
   turbopack: {
     rules: {
