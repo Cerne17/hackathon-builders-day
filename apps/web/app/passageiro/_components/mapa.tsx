@@ -153,7 +153,7 @@ export function Mapa(p: PropsMapa) {
       m.addLayer({ id: "tracado", type: "line", source: "tracado", paint: { "line-color": cor, "line-width": 6 }, layout: { "line-cap": "round", "line-join": "round" } });
       // The ride itself: strong red over a white casing, so the useful stretch stands out from the rest of the line.
       m.addLayer({ id: "trajeto-borda", type: "line", source: "trajeto", paint: { "line-color": "white", "line-width": 12 }, layout: { "line-cap": "round", "line-join": "round" } });
-      m.addLayer({ id: "trajeto", type: "line", source: "trajeto", paint: { "line-color": cssVar("--alerta", "red"), "line-width": 7 }, layout: { "line-cap": "round", "line-join": "round" } });
+      m.addLayer({ id: "trajeto", type: "line", source: "trajeto", paint: { "line-color": cssVar("--mapa-trajeto", "red"), "line-width": 7 }, layout: { "line-cap": "round", "line-join": "round" } });
       // Walking: the basemap is always light, so a dark dotted line over a white casing
       // (--on-esmeralda is dark in both themes; --text is off-white in the dark theme).
       m.addLayer({ id: "ape-borda", type: "line", source: "ape", paint: { "line-color": "white", "line-width": 9, "line-opacity": 0.95 }, layout: { "line-cap": "round", "line-join": "round" } });
