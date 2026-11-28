@@ -23,7 +23,7 @@ export default function Home() {
         </Link>
       </div>
       <Link href="/conta" className="relative z-10 w-fit font-semibold text-verde underline">Minha conta</Link>
-      {/* Corner curves from the brand kit (10_elemento_curvas), drawn with tokens so they follow the palette and theme. */}
+      {/* Corner curves drawn with tokens so they follow the palette and theme. */}
       <svg
         viewBox="0 0 820 620"
         aria-hidden
