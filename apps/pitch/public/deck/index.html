@@ -203,6 +203,9 @@ table.cmp td:first-child{font-weight:600}
   .print-page .slide{display:flex!important;position:absolute;inset:0}
   .print-tag{position:absolute!important;top:18px;right:72px}
 }
+.pessoa img{width:150px;height:150px;border-radius:50%;object-fit:cover;display:block;margin-bottom:12px;border:4px solid var(--esmeralda)}
+.pessoa h3{margin:0 0 4px}.pessoa p{margin:0 0 4px}
+.video-bot{height:560px;width:auto;border-radius:24px;border:6px solid var(--profundo);background:var(--profundo);flex:none}
 </style>
 </head>
 <body data-event="1565 X TAICOR · Builder's Day Rio" data-topic="Monitor Inteligente da Mobilidade">
@@ -217,12 +220,21 @@ Gancho: 'E é exatamente nos dias ruins que isso mais pesa.'">
   <p class="eb" style="margin-top:28px"><b>Trilha</b> / Prefeitura do Rio</p>
   <h1 class="big">Monitor Inteligente da Mobilidade</h1>
   <p class="lead" style="margin-top:12px">Feito para os dias em que o ônibus <b class="ac">não</b> chega no horário.</p>
-  <div class="meta" style="line-height:1.55">
-    <b>Bernardo Pozzato</b> · Eng. de Computação, 8º período, UFRJ · estagiário de equity na JGP<br>
-    <b>Enzo Sampaio</b> · Eng. de Computação, 8º período, UFRJ · GRIS UFRJ<br>
-    <b>Fernando Bruzzi</b> · Eng. de Computação, 8º período, UFRJ · Laboratório LIRA<br>
-    <b>Miguel Cerne</b> · Eng. Eletrônica e de Computação, 8º período, UFRJ · estagiário de equity na JGP<br>
-    1565 X TAICOR · Builder's Day Rio · 28/11/2026
+  <div class="meta"><b>Bernardo Pozzato · Enzo Sampaio · Fernando Bruzzi · Miguel Cerne</b><br>1565 X TAICOR · Builder's Day Rio · 28/11/2026</div>
+</section>
+
+<!-- QUEM SOMOS -->
+<section class="slide" data-min="0.25" data-title="Quem somos"
+  data-notes="Fala: 'Somos quatro alunos do 8º período de Engenharia de Computação e Eletrônica da UFRJ.'
+'Dois de nós trabalham com dados de mercado na JGP; o Enzo vem do GRIS, de segurança; o Fernando, do laboratório LIRA.'
+Gancho: 'E a gente pega ônibus no Rio.'">
+  <p class="eb"><b>00</b> / Quem somos</p>
+  <h2 class="t">Quatro engenheiros da UFRJ que andam de ônibus no Rio</h2>
+  <div class="g4 fill" style="margin-top:12px;align-items:start">
+    <div class="card pessoa"><img src="/deck/midia/bernardo.jpg" alt="Bernardo Pozzato" width="150" height="150"><h3>Bernardo Pozzato</h3><p>Eng. de Computação · 8º período · UFRJ</p><p class="ro">Estagiário de equity na JGP</p></div>
+    <div class="card pessoa"><img src="/deck/midia/enzo.jpg" alt="Enzo Sampaio" width="150" height="150"><h3>Enzo Sampaio</h3><p>Eng. de Computação · 8º período · UFRJ</p><p class="ro">GRIS UFRJ</p></div>
+    <div class="card pessoa"><img src="/deck/midia/fernando.jpg" alt="Fernando Bruzzi" width="150" height="150"><h3>Fernando Bruzzi</h3><p>Eng. de Computação · 8º período · UFRJ</p><p class="ro">Laboratório LIRA</p></div>
+    <div class="card pessoa"><img src="/deck/midia/miguel.jpg" alt="Miguel Cerne" width="150" height="150"><h3>Miguel Cerne</h3><p>Eng. Eletrônica e de Computação · 8º período · UFRJ</p><p class="ro">Estagiário de equity na JGP</p></div>
   </div>
 </section>
 
@@ -392,7 +404,7 @@ Gancho: 'E o caminho para chegar lá.'">
   <table class="cmp" style="margin-top:8px">
     <tr><th>Na solução proposta</th><th>Na POC de hoje</th><th>Por que ficou para depois</th></tr>
     <tr><td>Tempo real direto da frota</td><td>Replay de sábado real, relógio simulado</td><td>Avaliação reproduzível</td></tr>
-    <tr><td>Trajetos com baldeação</td><td>Linhas diretas da origem ao destino</td><td>Prazo de 6h30</td></tr>
+    <tr><td>Trajetos multimodais (BRT, metrô, VLT)</td><td>Baldeação entre ônibus, até 3 trocas</td><td>GTFS do evento só tem ônibus</td></tr>
     <tr><td>Trânsito geral</td><td>Lentidão dos ônibus por trecho</td><td>Sem fonte de tráfego no evento</td></tr>
     <tr><td>Onde estão as pessoas</td><td>Falta de serviço por ponto</td><td>Sem bilhetagem no evento</td></tr>
     <tr class="us"><td>Aviso decidido por pessoa</td><td class="ac">Pronto, com rastro</td><td>É o núcleo do produto</td></tr>
@@ -400,6 +412,26 @@ Gancho: 'E o caminho para chegar lá.'">
 </section>
 
 <!-- 12 · PRÓXIMOS PASSOS -->
+<!-- TELEGRAM -->
+<section class="slide" data-min="0.4" data-title="Também no Telegram"
+  data-notes="Deixar o vídeo rodar. Fala: 'O mesmo assistente funciona no Telegram, sem instalar nada.'
+'A pessoa manda a localização e o destino. Se o nome é ambíguo, como Ilha do Governador, o bot pergunta qual. E devolve a rota com um mapa: A é a partida, B a chegada, linha cheia é ônibus, pontilhada é caminhada.'
+Gancho: 'E o próximo passo desse canal é o WhatsApp.'">
+  <p class="eb"><b>03</b> / Fluxo agêntico no chat</p>
+  <div class="row fill" style="align-items:center;gap:48px">
+    <video class="video-bot" src="/deck/midia/telegram-bot.mp4" autoplay muted loop playsinline controls aria-label="Demonstração do bot do Telegram planejando uma rota até a Ilha do Governador"></video>
+    <div class="col" style="flex:1;gap:16px">
+      <h2 class="t">O mesmo assistente, no Telegram</h2>
+      <ul class="pts">
+        <li>Manda a localização e o destino, em texto ou voz.</li>
+        <li>Nome ambíguo? O bot <b class="ac">pergunta</b> qual destino, com botões.</li>
+        <li>Responde com a rota passo a passo e um <b>mapa</b>: A partida, B chegada.</li>
+        <li>Sem instalar app. Próximo canal: <b>WhatsApp</b>, que a maioria dos planos não desconta da franquia.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
 <section class="slide" data-min="0.45" data-title="Próximos passos"
   data-notes="Fala: 'Para demonstrar o assistente em um chat, escolhemos o Telegram. O próximo canal é o WhatsApp. Alguns planos incluem WhatsApp sem descontar da franquia, o que pode levar rotas e avisos a mais passageiros. A plataforma da Meta cobra em determinados tipos de mensagem, então vamos validar o custo da operação antes de expandir. Também queremos ligar a frota ao vivo, publicar em GTFS-realtime e usar bilhetagem para orientar o reforço de frota.'
 Fonte sobre custos: https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing
