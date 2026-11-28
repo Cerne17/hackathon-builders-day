@@ -1,0 +1,4 @@
+id_evento,detectado_em,tipo,servico,id_veiculo,stop_id,descricao,evidencia,confianca,modelo_detector
+ev-0001,2026-01-03T14:08:40Z,buraco,371,,4124O00003C0,"Intervalo de 31 min no ponto Albano, sentido Praça Seca. A mediana da última hora é 9 min.","gps.jsonl.gz: passagens de SA-00412 às 13:37:10Z e de SA-01877 às 14:08:22Z neste ponto",0.72,regra-intervalo-v1
+ev-0002,2026-01-03T14:05:12Z,comboio,371,SA-00933,4124O00003C0,"Dois veículos da mesma linha com 50 s de diferença no mesmo ponto.","gps.jsonl.gz: SA-00933 às 14:04:22Z e SA-01204 às 14:05:12Z",0.81,regra-intervalo-v1
+ev-0003,2026-01-03T14:02:00Z,desvio,371,SA-00087,,"Veículo a mais de 300 m do traçado n2a4 por 4 minutos seguidos.","gps.jsonl.gz: 16 registros de SA-00087 entre 13:58:01Z e 14:02:00Z",0.55,distancia-ao-shape-v2

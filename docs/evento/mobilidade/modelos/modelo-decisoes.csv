@@ -1,0 +1,4 @@
+id_evento,avaliado_em,modelo_triagem,confianca_triagem,recomendacao,texto_sugerido,justificativa,decisao_humana,operador,decidido_em,texto_final
+ev-0001,2026-01-03T14:08:55Z,modelo-b,0.80,avisar,"Linha 371 sentido Praça Seca com intervalo acima do normal. Próximo ônibus previsto em 6 min no ponto Albano.","Intervalo é mais de 3 vezes a mediana e há veículo a caminho com posição recente.",ajustou,Ana (time),2026-01-03T14:09:40Z,"Linha 371 para Praça Seca com atraso. Próximo ônibus em cerca de 6 min no ponto Albano."
+ev-0002,2026-01-03T14:05:30Z,modelo-b,0.65,nao_avisar,,"Comboio isolado, sem buraco atrás. Não muda a espera do passageiro.",aceitou,Ana (time),2026-01-03T14:06:02Z,
+ev-0003,2026-01-03T14:02:20Z,modelo-b,0.40,nao_avisar,,"Pode ser desvio real ou erro de GPS. Um veículo só e sem confirmação de outro.",rejeitou,Ana (time),2026-01-03T14:03:15Z,"Linha 371 com desvio na região de São Cristóvão. Alguns pontos podem não ser atendidos."
