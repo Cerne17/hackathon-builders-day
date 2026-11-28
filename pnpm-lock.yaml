@@ -62,12 +62,21 @@ importers:
       '@repo/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@repo/eta':
+        specifier: workspace:*
+        version: link:../../packages/eta
       '@repo/gps':
         specifier: workspace:*
         version: link:../../packages/gps
       '@repo/incidentes':
         specifier: workspace:*
         version: link:../../packages/incidentes
+      '@repo/routing':
+        specifier: workspace:*
+        version: link:../../packages/routing
+      '@repo/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       better-auth:
         specifier: 1.7.28
         version: 1.7.28(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.2)(kysely@0.29.9))(next@16.4.6(@babel/core@7.29.13(supports-color@7.2.0))(@types/node@20.19.43)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.2(@types/node@20.19.43)(vite@8.4.0(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))
@@ -141,6 +150,9 @@ importers:
       '@neondatabase/serverless':
         specifier: 1.2.2
         version: 1.2.2
+      csv-parse:
+        specifier: ^7.0.3
+        version: 7.0.3
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@neondatabase/serverless@1.2.2)(kysely@0.29.9)
@@ -148,9 +160,6 @@ importers:
       '@types/node':
         specifier: ^20.19.43
         version: 20.19.43
-      csv-parse:
-        specifier: ^7.0.3
-        version: 7.0.3
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
@@ -163,6 +172,53 @@ importers:
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
+
+  packages/detector:
+    dependencies:
+      '@repo/db':
+        specifier: workspace:*
+        version: link:../db
+      '@repo/gps':
+        specifier: workspace:*
+        version: link:../gps
+    devDependencies:
+      '@types/node':
+        specifier: ^20.19.43
+        version: 20.19.43
+      tsx:
+        specifier: ^4.20.6
+        version: 4.23.15
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@20.19.43)(vite@8.4.0(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/eta:
+    dependencies:
+      '@repo/db':
+        specifier: workspace:*
+        version: link:../db
+      '@repo/gps':
+        specifier: workspace:*
+        version: link:../gps
+    devDependencies:
+      '@types/node':
+        specifier: ^20.19.43
+        version: 20.19.43
+      csv-parse:
+        specifier: ^7.0.3
+        version: 7.0.3
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@20.19.43)(vite@8.4.0(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
   packages/gps:
     dependencies:
@@ -214,6 +270,22 @@ importers:
       tsx:
         specifier: ^4.20.6
         version: 4.23.15
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@20.19.43)(vite@8.4.0(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/shared:
+    dependencies:
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^20.19.43
+        version: 20.19.43
       typescript:
         specifier: ^5.9.3
         version: 5.9.3

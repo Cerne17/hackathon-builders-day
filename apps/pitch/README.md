@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Pitch
 
-## Getting Started
+Deck de 6 minutos (#29) servido em https://1565.pitch.cerne.pro.
 
-First, run the development server:
+O deck é o template interativo do time (identidade "Ascensão"): um único
+`public/deck/index.html` com motor, fontes e logos embutidos, para funcionar
+offline no evento. O `next.config.ts` reescreve `/` para esse arquivo. Por ser
+um template autocontido, ele carrega os tokens de cor em CSS próprio em vez de
+importar `@repo/brand/tokens.css`. Os valores são os mesmos.
+
+## Rodar
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm --filter pitch dev      # http://localhost:3001
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Apresentar
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Tecla | Ação |
+| --- | --- |
+| ← → Espaço | navegar |
+| T | iniciar ou pausar o cronômetro (orçamento total 5:33) |
+| R R | zerar o cronômetro |
+| N | notas do apresentador: fala, ação, gancho, respostas prováveis |
+| D | tema claro ou escuro |
+| F | tela cheia |
+| P | exportar PDF, com uma página por estado da demo |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`/#8` abre direto no slide 8.
 
-## Learn More
+## Editar
 
-To learn more about Next.js, take a look at the following resources:
+- Slides: `<section class="slide" data-min data-title data-notes>` em
+  `public/deck/index.html`. A soma de `data-min` precisa ficar abaixo de 6.
+- Resultados do ETA (slide 10): os números da linha de base vêm do
+  `avaliar_previsao.py` do evento nos 5 exemplos resolvidos. Quando o motor
+  (#13) for medido no mesmo script, preencha a constante `NOSSO` com
+  `{linha: {n: [...], ok: [...]}}`, e a barra do nosso motor aparece ao lado.
+- Integrantes 3 e 4: capa (slide 1) e fechamento (slide 14).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Ensaio
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [ ] Ensaio completo cronometrado com `T`, em até 6 min
+- [ ] Demo ao vivo A e B no deploy de produção, seguindo as notas do slide 8
+- [ ] Plano B: se o deploy cair, seguir pelos slides 8 e 10

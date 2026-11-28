@@ -1,6 +1,6 @@
 import { dadosDoBanco, dadosMonitorDoBanco, investigarETriar, rastroNoBanco } from "@repo/agent";
 import { createDb, triagens } from "@repo/db";
-import { exigirOperador } from "@/lib/auth";
+import { exigirOperador } from "@/lib/sessao";
 
 // Two agent loops (Monitor, then Triagem), each with several model calls.
 export const maxDuration = 60;
@@ -14,6 +14,7 @@ export const maxDuration = 60;
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const negado = await exigirOperador(req);
   if (negado) return negado;
+
   const { id: idEvento } = await ctx.params;
 
   const db = createDb();
