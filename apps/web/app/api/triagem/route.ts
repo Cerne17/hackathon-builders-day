@@ -1,6 +1,7 @@
 import { dadosDoBanco, rastroNoBanco, triarEvento } from "@repo/agent";
 import { createDb, triagens } from "@repo/db";
 import { z } from "zod";
+import { exigirPapel } from "@/lib/sessao";
 
 // The agent loop makes several model calls; give it room.
 export const maxDuration = 60;
@@ -14,6 +15,9 @@ const corpo = z.object({ idEvento: z.string().min(1) });
  * operator to accept, reject or adjust.
  */
 export async function POST(req: Request) {
+  const acesso = await exigirPapel("operador", req.headers);
+  if (!acesso.autorizado) return Response.json({ erro: acesso.erro }, { status: acesso.status });
+
   const parsed = corpo.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return Response.json({ erro: "Envie { idEvento: string }" }, { status: 400 });
