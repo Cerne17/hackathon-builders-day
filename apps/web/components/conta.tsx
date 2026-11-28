@@ -3,6 +3,7 @@
 import type { FavoritoApi, TipoFavorito, TrajetoApi } from "@repo/shared";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { authClient } from "@/lib/auth-client";
 import { Avisos } from "./avisos";
 
 /**
@@ -31,8 +32,11 @@ async function lerResposta(r: Response) {
 }
 
 function carregar() {
-  pedido ??= fetch("/api/favoritos")
-    .then(lerResposta)
+  // Ask for the session first (200 with null when signed out), so anonymous
+  // visitors never hit /api/favoritos and get a 401 in the console (#105).
+  pedido ??= authClient
+    .getSession()
+    .then(({ data }) => (data ? fetch("/api/favoritos").then(lerResposta) : definir({ status: "anonimo", favoritos: [] })))
     .catch(() => definir({ ...estado, status: "erro" }));
   return pedido;
 }
