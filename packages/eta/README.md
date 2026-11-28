@@ -55,3 +55,27 @@ No app: `carregarRede(db)` uma vez por instância e `preverChegada(rede, registr
 Rede completa dos 3 sábados do histórico (as regras liberam o histórico de outros
 dias). Todas as linhas preenchidas, com as chaves dos pedidos e nenhuma previsão antes
 de `feita_em`.
+## Validação de ETA ao vivo
+
+`preverChegadaAoVivo` reutiliza o motor de ETA. A fonte precisa estar atual e o
+último GPS deve ter até 120 s. A versão do catálogo, o vínculo geométrico, o
+sentido e a vigência do serviço precisam conferir. A lista de liberação por
+modal e linha começa vazia. Traçados com pontos repetidos ficam indisponíveis
+sem confirmação de volta.
+
+O planejador, a API de chegadas e o assistente resolvem um contexto por
+requisição e compartilham essa política. Configure `SMTR_ETA_LINHAS` com
+pares `modal:route_id` separados por vírgula e libere cada par após
+avaliá-lo. A estimativa ao vivo exige o catálogo do coletor e a frequência
+GTFS planejada no tipo de dia e faixa consultados. Fora dessas condições,
+o planejador pode oferecer uma espera pelo intervalo, identificada como
+tal. O motor usa uma observação validada e tempos dos trechos com os
+fallbacks descritos acima. Isso ainda exige medição para BRT, feriados e
+serviços com amostras escassas.
+
+`avaliarEtaAoVivo` compara previsões registradas com a primeira passagem
+posterior do mesmo veículo, traçado, ponto e versão de GTFS. O relatório inclui
+período, horizonte, cobertura, erro absoluto médio e cobertura da faixa por
+modal e linha. Previsões perto do fim da janela ficam censuradas. Ausência de
+passagem ou amostra produz erro desconhecido. O relatório do replay do
+evento continua separado.

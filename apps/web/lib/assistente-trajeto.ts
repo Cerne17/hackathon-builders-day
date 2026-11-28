@@ -14,7 +14,8 @@ type PedidoTrajeto = {
 
 export async function consultarTrajeto({ t, ...pedido }: PedidoTrajeto) {
   const db = createDb();
-  const { instante: T, fonte, gtfsVersao } = await contextoDaConsulta(db, t);
+  const contexto = await contextoDaConsulta(db, t);
+  const T = contexto.instante;
   const dados: TrajetoDados = {
     instante: () => T,
     buscarLugar: (texto) => buscarPontosPorNome(db, texto),
@@ -22,10 +23,10 @@ export async function consultarTrajeto({ t, ...pedido }: PedidoTrajeto) {
       const a = lugar.safeParse(de);
       const b = lugar.safeParse(para);
       if (!a.success || !b.success) return null;
-      return planejarRotas(db, { de: a.data, para: b.data, T, fonte, gtfsVersao, k });
+      return planejarRotas(db, { de: a.data, para: b.data, contexto, k });
     },
     async proximosOnibus(stopId) {
-      const r = await chegadasDoPonto(db, stopId, T);
+      const r = await chegadasDoPonto(db, stopId, contexto);
       return r && { ponto: r.ponto, chegadas: r.chegadas };
     },
   };

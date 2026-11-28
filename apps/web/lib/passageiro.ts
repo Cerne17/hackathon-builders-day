@@ -25,7 +25,8 @@ import {
 import { type Rede, type RegistroGps, carregarRede, montarRede, preverChegada } from "@repo/eta";
 import { avisosAoVivoPublicos, publicaAviso, VIGENCIA_AVISO_AO_VIVO_MS } from "@repo/incidentes";
 import { minutoDoInstante } from "@repo/gps";
-import { type AlertaApi, type ChegadaApi, type Fonte, GPS_MUDO_S } from "@repo/shared";
+import { type AlertaApi, type ChegadaApi, type ContextoOperacao, type Fonte, GPS_MUDO_S } from "@repo/shared";
+import { prepararEtaSmtr } from "./eta-smtr";
 
 /** How far back the replay is read to rebuild each vehicle's recent track. */
 const JANELA_TRILHA_MS = 10 * 60_000;
@@ -169,9 +170,24 @@ export async function infoTracados(db: Db, shapeIds: string[]): Promise<Map<stri
  * silent (> GPS_MUDO_S) is listed with its last-seen age and no forecast,
  * so the screen can say "última posição há X min" instead of inventing an ETA.
  */
-export async function chegadasNoPonto(db: Db, stopId: string, shapeIds: string[], T: number, uso: "embarque" | "desembarque" = "embarque"): Promise<ChegadaApi[]> {
-  const [r, trilhas, info] = await Promise.all([redeEta(db, shapeIds), trilhasRecentes(db, shapeIds, T), infoTracados(db, shapeIds)]);
+export async function chegadasNoPonto(db: Db, stopId: string, shapeIds: string[], contexto: ContextoOperacao, uso: "embarque" | "desembarque" = "embarque"): Promise<ChegadaApi[]> {
+  const { instante: T } = contexto;
   const iso = (ms: number) => new Date(ms).toISOString();
+  if (contexto.fonte === "ao_vivo") {
+    const eta = await prepararEtaSmtr(db, contexto, shapeIds, horaLocal(T)).catch(() => null);
+    if (!eta) return [];
+    const [rede, info] = await Promise.all([redeEta(db, shapeIds), infoTracados(db, shapeIds)]);
+    return eta.prever(rede, stopId, uso).flatMap((p) => {
+      const m = info.get(p.shapeId);
+      if (!m) return [];
+      return [{
+        ...m, idVeiculo: p.idVeiculo, idadeGpsS: p.idadeGpsS, gpsMudo: false, chegada: iso(p.chegada),
+        min: iso(p.min), max: iso(p.max), minutos: Math.max(0, Math.round((p.chegada - T) / 60_000)),
+        paradasRestantes: p.paradasRestantes,
+      }];
+    }).sort((a, b) => a.minutos - b.minutos);
+  }
+  const [r, trilhas, info] = await Promise.all([redeEta(db, shapeIds), trilhasRecentes(db, shapeIds, T), infoTracados(db, shapeIds)]);
   const out: ChegadaApi[] = [];
   for (const [idVeiculo, trilha] of trilhas) {
     const ultimo = trilha.at(-1);
