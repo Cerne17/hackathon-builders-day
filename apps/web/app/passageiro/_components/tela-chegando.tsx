@@ -92,10 +92,10 @@ export function TelaChegando({
   else instrucao = `Saia em ${eta - aPeMin - 1} min para o ponto`;
 
   const base = chegadas ? Date.parse(chegadas.instante) : null;
-  const banda =
-    proximo?.min && proximo.max && base
-      ? `entre ${Math.max(0, Math.round((Date.parse(proximo.min) - base) / 60_000))} e ${Math.round((Date.parse(proximo.max) - base) / 60_000)} min`
-      : null;
+  const bandaMin = proximo?.min && base ? Math.max(0, Math.round((Date.parse(proximo.min) - base) / 60_000)) : null;
+  const bandaMax = proximo?.max && base ? Math.round((Date.parse(proximo.max) - base) / 60_000) : null;
+  // Only worth showing when the band is wider than a minute.
+  const banda = bandaMin !== null && bandaMax !== null && bandaMax > bandaMin ? `entre ${bandaMin} e ${bandaMax} min` : null;
   const fala =
     eta === null
       ? `${instrucao}. A linha ${perna.linha} passa a cada ${intervalo ?? "alguns"} minutos no ponto ${ponto.nome}.`
