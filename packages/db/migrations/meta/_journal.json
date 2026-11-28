@@ -22,6 +22,13 @@
       "when": 1795879740511,
       "tag": "0002_trecho_tempos",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795880135663,
+      "tag": "0003_replay_incidentes",
+      "breakpoints": true
     }
   ]
 }

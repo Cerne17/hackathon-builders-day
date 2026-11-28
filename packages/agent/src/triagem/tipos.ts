@@ -4,7 +4,7 @@ import { z } from "zod";
 export const eventoSchema = z.object({
   idEvento: z.string(),
   detectadoEm: z.string().describe("ISO 8601, UTC"),
-  tipo: z.enum(["atraso", "viagem_nao_saiu", "desvio", "comboio", "buraco"]),
+  tipo: z.enum(["atraso", "viagem_nao_saiu", "desvio", "comboio", "buraco", "gps_mudo"]),
   servico: z.string().describe("Linha, ex.: 371"),
   idVeiculo: z.string().nullable(),
   stopId: z.string().nullable(),
