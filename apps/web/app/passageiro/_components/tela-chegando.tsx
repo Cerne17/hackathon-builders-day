@@ -47,11 +47,13 @@ export function TelaChegando({
         .sort((a, b) => (a.chegada ?? "~").localeCompare(b.chegada ?? "~")),
     [chegadas, perna.shapeId],
   );
-  const proximo: ChegadaApi | undefined = daLinha.find((c) => !c.gpsMudo && c.minutos !== null);
-  const seguinte = daLinha.filter((c) => c !== proximo && !c.gpsMudo && c.minutos !== null)[0];
+  const aPeMin = minutosAPe(distanciaM(de, ponto));
+  const comGps = daLinha.filter((c) => !c.gpsMudo && c.minutos !== null);
+  // Follow the first bus the person can still catch on foot (1 min of slack).
+  const proximo: ChegadaApi | undefined = comGps.find((c) => c.minutos! >= aPeMin - 1) ?? comGps[0];
+  const seguinte = comGps.filter((c) => c !== proximo && c.minutos! >= (proximo?.minutos ?? 0))[0];
   const intervalo = chegadas?.linhas.find((l) => l.shapeId === perna.shapeId)?.intervaloMin ?? null;
   const veiculo = linha?.veiculos.find((v) => v.idVeiculo === proximo?.idVeiculo);
-  const aPeMin = minutosAPe(distanciaM(de, ponto));
   const eta = proximo?.minutos ?? null;
 
   useEffect(() => {
