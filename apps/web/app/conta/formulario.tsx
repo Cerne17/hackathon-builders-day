@@ -1,10 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { FormEvent } from "react";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+
+/** `?motivo=operador`: the proxy sent a signed-in non-operator here from /operador. */
+function AvisoMotivo() {
+  if (useSearchParams().get("motivo") !== "operador") return null;
+  return (
+    <p role="status" className="rounded-md border border-surface-2 bg-surface p-3 text-sm">
+      O painel é só para operadores da SMTR. Você está com outra conta: entre com a conta de operador.
+    </p>
+  );
+}
 
 const campo = "w-full rounded-sm border border-surface-2 bg-ink px-3 py-2 text-base text-text";
 
@@ -48,6 +58,11 @@ export function FormularioConta({ cadastro = false }: { cadastro?: boolean }) {
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-6 py-12">
       <Link href="/" className="self-start text-sm font-semibold text-verde underline">Início</Link>
       <h1 className="text-3xl font-extrabold">{cadastro ? "Criar conta" : "Entrar"}</h1>
+      {!cadastro && (
+        <Suspense>
+          <AvisoMotivo />
+        </Suspense>
+      )}
       <form onSubmit={enviar} className="grid gap-5 rounded-md border border-surface-2 bg-surface p-5">
         {cadastro && (
           <label className="grid gap-1.5 text-sm font-semibold">
