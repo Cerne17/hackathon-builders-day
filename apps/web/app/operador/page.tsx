@@ -8,9 +8,11 @@ import { Suspense } from "react";
 import { RelogioOperador } from "@/components/relogio-operador";
 import { painelDoOperador } from "@/lib/operador";
 import { instanteDaConsulta } from "@/lib/passageiro";
+import { relatosParaOperador } from "@/lib/relatos-operador";
 import { exigirPapel } from "@/lib/sessao";
 import { Sair } from "../conta/sair";
 import { Fila, type IncidenteFila } from "./fila";
+import { RelatosPassageiros } from "./relatos";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
@@ -23,7 +25,11 @@ async function Painel() {
   }
 
   const db = createDb();
-  const { cartoes, concordancia } = await painelDoOperador(db, await instanteDaConsulta(db));
+  const T = await instanteDaConsulta(db);
+  const [{ cartoes, concordancia }, relatosAgrupados] = await Promise.all([
+    painelDoOperador(db, T),
+    relatosParaOperador(db, T),
+  ]);
   // Plain JSON for the client component: dates as ISO strings.
   const incidentes: IncidenteFila[] = cartoes.map((c) => ({
     id: c.id,
@@ -112,6 +118,7 @@ async function Painel() {
           })),
         )}
       />
+      <RelatosPassageiros grupos={relatosAgrupados} />
       <Fila incidentes={incidentes} />
     </>
   );
