@@ -14,3 +14,8 @@ export async function exigirPapel(papel: Papel, headers: Headers) {
   }
   return { autorizado: true, usuario: sessao.user } as const;
 }
+
+export async function exigirOperador(req: Request): Promise<Response | null> {
+  const acesso = await exigirPapel("operador", req.headers);
+  return acesso.autorizado ? null : Response.json({ erro: acesso.erro }, { status: acesso.status });
+}

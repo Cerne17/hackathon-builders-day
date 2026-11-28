@@ -1,7 +1,7 @@
 import { createDb } from "@repo/db";
 import { filaDeIncidentes } from "@repo/incidentes/db";
 import { connection } from "next/server";
-import { exigirOperador } from "@/lib/auth";
+import { exigirOperador } from "@/lib/sessao";
 
 /**
  * GET /api/operador/incidentes

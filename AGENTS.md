@@ -39,6 +39,8 @@ packages/
   eta/        # Arrival forecast engine, level 1 (see packages/eta/README.md)
   incidentes/ # Incident coordinator (code, ADR 0006) + delivery CSV export
   routing/    # Transfer routing: bounded Bellman-Ford over the GTFS (ADR 0007)
+  gps/        # GPS cleaning, per-minute replay snapshots, simulated clock
+  detector/   # Rule-based event detector (level 2) over the replay
   shared/     # Shared types, schemas, utils used by web + api
 data/         # Event dataset, gitignored; `pnpm data:fetch` (ADR 0004)
 docs/
@@ -79,6 +81,8 @@ pnpm lint && pnpm build      # must pass before opening a PR
 pnpm test                    # unit tests; agents run on a scripted mock model, free
 pnpm test:live               # one real triage through AI Gateway (costs ~US$ 0.005)
 pnpm data:fetch              # download + verify the event dataset into data/
+pnpm replay:carregar         # clean Saturday A GPS into posicoes_replay (needs data:fetch)
+pnpm eventos:detectar        # run the detector, write entregas/eventos.csv (+ Neon if set)
 pnpm entregas:exportar       # write entregas/eventos.csv + decisoes.csv from Neon
 pnpm db:generate             # after editing packages/db/src/schema.ts
 pnpm db:migrate              # apply migrations to Neon
@@ -88,6 +92,7 @@ pnpm rotas:check             # real route Central → Maracanã and its latency 
 pnpm trechos:build           # typical segment times from history arrivals (after gtfs:load)
 pnpm trechos:check           # coverage and sample segments
 pnpm eta:avaliar             # ETA score on the 5 solved examples (official script, no leakage)
+pnpm entregas:previsoes      # write + check entregas/previsoes-caso-{principal,adicional}.csv
 ```
 
 Local env: `cd apps/web && vercel env pull .env.local` (Neon credentials).

@@ -6,6 +6,8 @@
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
     "data:fetch": "./scripts/fetch-event-data.sh",
+    "replay:carregar": "pnpm --filter @repo/gps replay:carregar",
+    "eventos:detectar": "pnpm --filter @repo/detector detectar",
     "entregas:exportar": "pnpm --filter @repo/incidentes exportar",
     "db:generate": "pnpm --filter @repo/db db:generate",
     "db:migrate": "pnpm --filter @repo/db db:migrate",
@@ -16,7 +18,8 @@
     "rotas:check": "pnpm --filter @repo/routing rotas:check",
     "trechos:build": "pnpm --filter @repo/db trechos:build",
     "trechos:check": "pnpm --filter @repo/db trechos:check",
-    "eta:avaliar": "pnpm --filter @repo/eta avaliar"
+    "eta:avaliar": "pnpm --filter @repo/eta avaliar",
+    "entregas:previsoes": "pnpm --filter @repo/eta entregas:previsoes"
   },
   "packageManager": "pnpm@11.19.0"
 }

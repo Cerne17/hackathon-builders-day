@@ -23,13 +23,3 @@ let auth: ReturnType<typeof configurarAuth> | undefined;
 export function getAuth() {
   return (auth ??= configurarAuth());
 }
-
-/**
- * Guard for operator-only API routes: a `Response` to send back when the
- * caller is not an operator (401 / 403), or `null` to go on.
- */
-export async function exigirOperador(req: Request): Promise<Response | null> {
-  const { exigirPapel } = await import("./sessao");
-  const acesso = await exigirPapel("operador", req.headers);
-  return acesso.autorizado ? null : Response.json({ erro: acesso.erro }, { status: acesso.status });
-}
