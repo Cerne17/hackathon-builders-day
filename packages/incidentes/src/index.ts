@@ -27,3 +27,4 @@ export {
   linhasDecisoes,
 } from "./exportar";
 export { type Concordancia, concordancia, publicaAviso } from "./concordancia";
+export { filaNoInstante, repositorioNoInstante } from "./instante";

@@ -5,7 +5,9 @@ import Link from "next/link";
 import { forbidden, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { RelogioOperador } from "@/components/relogio-operador";
 import { painelDoOperador } from "@/lib/operador";
+import { instanteDaConsulta } from "@/lib/passageiro";
 import { exigirPapel } from "@/lib/sessao";
 import { Sair } from "../conta/sair";
 import { Fila, type IncidenteFila } from "./fila";
@@ -20,7 +22,8 @@ async function Painel() {
     forbidden();
   }
 
-  const { cartoes, concordancia } = await painelDoOperador(createDb());
+  const db = createDb();
+  const { cartoes, concordancia } = await painelDoOperador(db, await instanteDaConsulta(db));
   // Plain JSON for the client component: dates as ISO strings.
   const incidentes: IncidenteFila[] = cartoes.map((c) => ({
     id: c.id,
@@ -90,6 +93,7 @@ async function Painel() {
           </div>
         </dl>
       </header>
+      <RelogioOperador atualizarPagina />
       <Fila incidentes={incidentes} />
     </>
   );
