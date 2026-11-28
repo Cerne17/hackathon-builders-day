@@ -21,6 +21,8 @@
   --apoio: #43206e;
   --on-profundo: #f5f3ed;
   --alerta: #b3261e;
+  /* Overlays drawn on the map basemap, which is always light: same in both themes. */
+  --mapa-trajeto: #b3261e;
   --info: #1d5fa6;
 
   --font-display: var(--font-montserrat), system-ui, sans-serif;
