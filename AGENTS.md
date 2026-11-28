@@ -17,7 +17,8 @@ This file is the single source of truth. Tool-specific files (e.g. `CLAUDE.md`) 
 
 ```
 apps/
-  web/        # Next.js frontend (UI)
+  web/        # Next.js frontend (UI) → 1565.cerne.pro
+  pitch/      # Next.js pitch site → 1565.pitch.cerne.pro
   api/        # Next.js backend (Route Handlers under app/api/*)
 packages/
   shared/     # Shared types, schemas, utils used by web + api
@@ -34,7 +35,7 @@ Run from repo root:
 ```bash
 pnpm install                 # install all workspaces
 pnpm dev                     # run all apps
-pnpm --filter web dev        # run one app
+pnpm --filter web dev        # run one app (web :3000, pitch :3001)
 pnpm lint && pnpm build      # must pass before opening a PR
 ```
 
@@ -61,7 +62,7 @@ Follow [Conventional Commits](https://www.conventionalcommits.org/):
 ```
 
 - **type**: `feat`, `fix`, `refactor`, `perf`, `style`, `test`, `docs`, `build`, `ci`, `chore`, `revert`
-- **scope** (optional): `web`, `api`, `shared`, `deps`, `config`
+- **scope** (optional): `web`, `pitch`, `api`, `shared`, `deps`, `config`
 - **description**: imperative, lowercase, no period, ≤ 72 chars
 - Breaking change: add `!` after type/scope (`feat(api)!: ...`) and a `BREAKING CHANGE:` footer
 
