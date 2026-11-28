@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 export type IncidenteFila = {
   id: string;
@@ -265,6 +265,7 @@ function Cartao({ incidente: i, onConcluido }: { incidente: IncidenteFila; onCon
   const [motivo, setMotivo] = useState("");
   const [notificar, setNotificar] = useState(false);
   const [pendente, setPendente] = useState<string>();
+  const enviando = useRef(false);
   const [erro, setErro] = useState<string>();
   const [aviso, setAviso] = useState<string>();
   const e = etapa(i);
@@ -281,7 +282,10 @@ function Cartao({ incidente: i, onConcluido }: { incidente: IncidenteFila; onCon
   }
 
   async function decidir(decisao: "aceitou" | "ajustou" | "rejeitou") {
-    if (!t) return;
+    // `pendente` only disables the buttons after a re-render; a double click
+    // fires both handlers before that, so lock synchronously too.
+    if (!t || enviando.current) return;
+    enviando.current = true;
     setPendente(decisao);
     setErro(undefined);
     const r = await fetch(`/api/operador/incidentes/${i.id}/decisao`, {
@@ -295,6 +299,7 @@ function Cartao({ incidente: i, onConcluido }: { incidente: IncidenteFila; onCon
         notificarOperadora: notificar,
       }),
     }).catch(() => null);
+    enviando.current = false;
     setPendente(undefined);
     if (!r?.ok) {
       const corpo = (await r?.json().catch(() => null)) as { erro?: string } | null;
