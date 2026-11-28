@@ -4,19 +4,15 @@
  */
 import {
   type Db,
-  and,
   decisoes,
   desc,
   eq,
   eventos,
   FAIXA_TODAS,
-  gte,
   gtfsRoutes,
   gtfsShapeStops,
   gtfsShapes,
   inArray,
-  lte,
-  posicoesReplay,
   sql,
   tracadoVelocidades,
   trechoTempos,
@@ -24,7 +20,8 @@ import {
 } from "@repo/db";
 import { type Rede, type RegistroGps, carregarRede, montarRede, preverChegada } from "@repo/eta";
 import { publicaAviso } from "@repo/incidentes";
-import { minutoDoInstante } from "@repo/gps";
+import type { ContextoOperacao } from "@repo/shared";
+import { leituraPosicoes } from "./posicoes";
 import { type AlertaApi, type ChegadaApi, type Fonte, GPS_MUDO_S } from "@repo/shared";
 
 /** How far back the replay is read to rebuild each vehicle's recent track. */
@@ -117,27 +114,13 @@ export function redeEta(db: Db, shapeIds?: string[]) {
  * the per-minute replay. The replay already applies the availability rule;
  * each distinct reading becomes one record.
  */
-export async function trilhasRecentes(db: Db, shapeIds: string[] | "todos", T: number) {
+export async function trilhasRecentes(db: Db, shapeIds: string[] | "todos", contexto: ContextoOperacao) {
   if (shapeIds !== "todos" && shapeIds.length === 0) return new Map<string, RegistroGps[]>();
-  const ate = minutoDoInstante(T);
-  const rows = await db
-    .select({
-      instante: posicoesReplay.instante,
-      idVeiculo: posicoesReplay.idVeiculo,
-      servico: posicoesReplay.servico,
-      shapeId: posicoesReplay.shapeId,
-      lat: posicoesReplay.latitude,
-      lon: posicoesReplay.longitude,
-      registradoEm: posicoesReplay.registradoEm,
-    })
-    .from(posicoesReplay)
-    .where(
-      and(
-        gte(posicoesReplay.instante, new Date(ate - JANELA_TRILHA_MS)),
-        lte(posicoesReplay.instante, new Date(ate)),
-        shapeIds === "todos" ? undefined : inArray(posicoesReplay.shapeId, shapeIds),
-      ),
-    );
+  const T = contexto.instante;
+  const rows = (await leituraPosicoes(db).trilhas(contexto, T - JANELA_TRILHA_MS, shapeIds)).map(p => ({
+    instante: p.instante, idVeiculo: p.idVeiculo, servico: p.servico, shapeId: p.shapeId,
+    lat: p.latitude, lon: p.longitude, registradoEm: p.registradoEm,
+  }));
 
   const trilhas = new Map<string, RegistroGps[]>();
   for (const r of rows) {
@@ -169,15 +152,16 @@ export async function infoTracados(db: Db, shapeIds: string[]): Promise<Map<stri
  * silent (> GPS_MUDO_S) is listed with its last-seen age and no forecast,
  * so the screen can say "última posição há X min" instead of inventing an ETA.
  */
-export async function chegadasNoPonto(db: Db, stopId: string, shapeIds: string[], T: number, uso: "embarque" | "desembarque" = "embarque"): Promise<ChegadaApi[]> {
-  const [r, trilhas, info] = await Promise.all([redeEta(db, shapeIds), trilhasRecentes(db, shapeIds, T), infoTracados(db, shapeIds)]);
+export async function chegadasNoPonto(db: Db, stopId: string, shapeIds: string[], contexto: ContextoOperacao, uso: "embarque" | "desembarque" = "embarque"): Promise<ChegadaApi[]> {
+  const T = contexto.instante;
+  const [r, trilhas, info] = await Promise.all([redeEta(db, shapeIds), trilhasRecentes(db, shapeIds, contexto), infoTracados(db, shapeIds)]);
   const iso = (ms: number) => new Date(ms).toISOString();
   const out: ChegadaApi[] = [];
   for (const [idVeiculo, trilha] of trilhas) {
     const ultimo = trilha.at(-1);
     if (!ultimo?.shapeId) continue;
     const meta = info.get(ultimo.shapeId);
-    if (!meta) continue;
+    if (!meta || (contexto.fonte === "ao_vivo" && !etaAoVivoHabilitado(meta.linha))) continue;
     const idadeGpsS = Math.round((T - ultimo.t) / 1000);
     const base = { idVeiculo, shapeId: meta.shapeId, linha: meta.linha, destino: meta.destino, idadeGpsS };
     if (idadeGpsS > GPS_MUDO_S) {
@@ -261,4 +245,9 @@ export async function alertasPublicados(
 /** Uniform 400 for invalid queries. */
 export function erroConsulta(detalhes: unknown, mensagem = "Consulta inválida") {
   return Response.json({ erro: mensagem, detalhes }, { status: 400 });
+}
+
+/** Live ETA is released by measured line coverage (#132), never by map availability. */
+export function etaAoVivoHabilitado(linha: string) {
+  return (process.env.SMTR_ETA_LINHAS ?? "").split(",").map(s => s.trim()).filter(Boolean).includes(linha);
 }

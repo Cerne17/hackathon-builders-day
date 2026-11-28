@@ -1,4 +1,5 @@
 import { createDb, gtfsStops, inArray } from "@repo/db";
+import { chaveContexto } from "@repo/shared";
 import { type EstadoAgente, agentesPorLinha, eventoRepresentativo } from "@repo/incidentes";
 import { headers } from "next/headers";
 import { forbidden, redirect } from "next/navigation";
@@ -110,6 +111,7 @@ async function Painel() {
         <RelogioOperador atualizarPagina compacto />
       </header>
       <Fila
+        key={chaveContexto(contexto)} contextoId={chaveContexto(contexto)}
         incidentes={incidentes}
         concordancia={concordancia}
         lateral={

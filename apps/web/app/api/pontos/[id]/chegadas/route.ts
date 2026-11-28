@@ -16,8 +16,9 @@ export async function GET(req: Request, ctx: RouteContext<"/api/pontos/[id]/cheg
   if (!q.success) return erroConsulta(z.treeifyError(q.error));
 
   const db = createDb();
-  const T = (await contextoDaConsulta(db, q.data.t)).instante;
-  const r = await chegadasDoPonto(db, id, T, q.data.uso);
+  const contexto = await contextoDaConsulta(db, q.data.t);
+  const T = contexto.instante;
+  const r = await chegadasDoPonto(db, id, contexto, q.data.uso);
   if (!r) return Response.json({ erro: "Ponto não encontrado" }, { status: 404 });
 
   return Response.json({ instante: new Date(T).toISOString(), ...r });

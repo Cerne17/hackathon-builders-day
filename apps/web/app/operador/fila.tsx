@@ -1,5 +1,6 @@
 "use client";
 
+
 import { useRouter } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
 
@@ -117,10 +118,12 @@ const rotuloSecao = "text-xs font-bold uppercase tracking-wide text-text-muted";
 type Concordancia = { taxa: number | null; total: number; aceitou: number; ajustou: number; rejeitou: number };
 
 export function Fila({
+  contextoId,
   incidentes,
   concordancia,
   lateral,
 }: {
+  contextoId: string;
   incidentes: IncidenteFila[];
   concordancia: Concordancia;
   lateral?: ReactNode;
@@ -153,7 +156,7 @@ export function Fila({
   async function coordenar() {
     setCoordenando(true);
     setErroFila(undefined);
-    const r = await fetch("/api/operador/incidentes/coordenar", { method: "POST" }).catch(() => null);
+    const r = await fetch("/api/operador/incidentes/coordenar", { method: "POST", headers: { "x-contexto-operacao": contextoId } }).catch(() => null);
     if (!r?.ok) setErroFila("Não foi possível buscar novos eventos. Tente novamente.");
     setCoordenando(false);
     router.refresh();
@@ -256,7 +259,7 @@ export function Fila({
 
       <div className="lg:min-h-0 lg:overflow-y-auto">
         {atual ? (
-          <Cartao key={atual.id} incidente={atual} onConcluido={proximo} />
+          <Cartao contextoId={contextoId} key={atual.id} incidente={atual} onConcluido={proximo} />
         ) : (
           <p className="rounded-md border border-surface-2 bg-surface p-6 text-sm text-text-muted">
             Selecione um incidente na fila.
@@ -267,7 +270,7 @@ export function Fila({
   );
 }
 
-function Cartao({ incidente: i, onConcluido }: { incidente: IncidenteFila; onConcluido: () => void }) {
+function Cartao({ incidente: i, onConcluido, contextoId }: { contextoId: string; incidente: IncidenteFila; onConcluido: () => void }) {
   const router = useRouter();
   const t = i.triagem;
   const [texto, setTexto] = useState(t?.textoSugerido ?? "");
@@ -286,7 +289,7 @@ function Cartao({ incidente: i, onConcluido }: { incidente: IncidenteFila; onCon
     if (!i.idEventoRepresentativo) return;
     setPendente("investigar");
     setErro(undefined);
-    const r = await fetch(`/api/eventos/${encodeURIComponent(i.idEventoRepresentativo)}/investigar`, { method: "POST" }).catch(() => null);
+    const r = await fetch(`/api/eventos/${encodeURIComponent(i.idEventoRepresentativo)}/investigar`, { method: "POST", headers: { "x-contexto-operacao": contextoId } }).catch(() => null);
     setPendente(undefined);
     if (!r?.ok) return setErro("Os agentes não concluíram a investigação. Tente novamente.");
     router.refresh();
@@ -301,7 +304,7 @@ function Cartao({ incidente: i, onConcluido }: { incidente: IncidenteFila; onCon
     setErro(undefined);
     const r = await fetch(`/api/operador/incidentes/${i.id}/decisao`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...{ "x-contexto-operacao": contextoId } },
       body: JSON.stringify({
         triagemId: t.id,
         decisao,

@@ -1,7 +1,7 @@
 import { agentSteps, and, createDb, decisoes, desc, eq, eventos, incidentes, sql, triagens } from "@repo/db";
 import { headers } from "next/headers";
 import { z } from "zod";
-import { contextoDaConsulta } from "@/lib/relogio";
+import { contextoDaConsulta, validarContexto } from "@/lib/relogio";
 import { exigirPapel } from "@/lib/sessao";
 
 const corpo = z
@@ -35,7 +35,10 @@ export async function POST(req: Request, ctx: RouteContext<"/api/operador/incide
 
   const db = createDb();
   // Decide only within the current source (ADR 0010): a demo incident cannot be approved live.
-  const { fonte } = await contextoDaConsulta(db);
+  const contexto = await contextoDaConsulta(db);
+  const conflito = validarContexto(req, contexto);
+  if (conflito) return conflito;
+  const { fonte } = contexto;
   const [triagem] = await db
     .select({ id: triagens.id, runId: triagens.runId, textoSugerido: triagens.textoSugerido, recomendacao: triagens.recomendacao })
     .from(triagens)

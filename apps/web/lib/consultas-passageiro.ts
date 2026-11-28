@@ -6,9 +6,9 @@ import { type Db, eq, gtfsStops, intervaloPlanejado, linhasDoPonto } from "@repo
 import { preverChegada } from "@repo/eta";
 import { type Coordenada, type GrafoPronto, type Perna, type PrecoRota, precoDaRota, rotear } from "@repo/routing";
 import { carregarGrafo } from "@repo/routing/carregar";
-import type { AlertaApi, ChegadaApi, Fonte, RotaApi, consultaRotas } from "@repo/shared";
+import type { AlertaApi, ChegadaApi, ContextoOperacao, RotaApi, consultaRotas } from "@repo/shared";
 import type { z } from "zod";
-import { alertasPublicados, chegadasNoPonto, horaLocal, redeEta, trilhasRecentes } from "./passageiro";
+import { alertasPublicados, chegadasNoPonto, horaLocal, redeEta, trilhasRecentes, etaAoVivoHabilitado } from "./passageiro";
 
 /** Walk radius from the origin / to the destination (m). */
 const RAIO_ACESSO_M = 600;
@@ -36,8 +36,9 @@ export type ResultadoRotas = {
  */
 export async function planejarRotas(
   db: Db,
-  { de, para, T, fonte, k }: { de: Lugar; para: Lugar; T: number; fonte: Fonte; k?: number },
+  { de, para, contexto, k }: { de: Lugar; para: Lugar; contexto: ContextoOperacao; k?: number },
 ): Promise<ResultadoRotas | null> {
+  const { instante: T, fonte } = contexto;
   const g = await carregarGrafo(db, horaLocal(T));
   const origem = coordenada(g, de);
   const destino = coordenada(g, para);
@@ -47,11 +48,11 @@ export async function planejarRotas(
   const acesso = g.grade.proximos(origem.lat, origem.lon, RAIO_ACESSO_M).slice(0, MAX_PONTOS_ETA);
   const shapes = new Set<string>();
   for (const a of acesso) for (const { t } of g.passagens.get(a.stopId) ?? []) shapes.add(g.tracados[t].shapeId);
-  const [rede, trilhas] = await Promise.all([redeEta(db, [...shapes]), trilhasRecentes(db, [...shapes], T)]);
+  const [rede, trilhas] = await Promise.all([redeEta(db, [...shapes]), trilhasRecentes(db, [...shapes], contexto)]);
   const etaS = new Map<string, number>();
   for (const trilha of trilhas.values()) {
     const shapeId = trilha.at(-1)?.shapeId;
-    if (!shapeId) continue;
+    if (!shapeId || (fonte === "ao_vivo" && !etaAoVivoHabilitado(trilha.at(-1)?.servico ?? ""))) continue;
     for (const a of acesso) {
       const p = preverChegada(rede, trilha, a.stopId, T);
       if (!p) continue;
@@ -104,7 +105,8 @@ function comPreco<R extends { pernas: Perna[] }>(rota: R | null): (R & { preco: 
 }
 
 /** Next buses at a stop at instant T, plus the lines that serve it. Null if the stop does not exist. */
-export async function chegadasDoPonto(db: Db, stopId: string, T: number, uso: "embarque" | "desembarque" = "embarque") {
+export async function chegadasDoPonto(db: Db, stopId: string, contexto: ContextoOperacao, uso: "embarque" | "desembarque" = "embarque") {
+  const T = contexto.instante;
   const [ponto] = await db
     .select({ stopId: gtfsStops.stopId, nome: gtfsStops.stopName, lat: gtfsStops.lat, lon: gtfsStops.lon })
     .from(gtfsStops)
@@ -116,10 +118,11 @@ export async function chegadasDoPonto(db: Db, stopId: string, T: number, uso: "e
   const linhas = await linhasDoPonto(db, stopId);
   const unicas = [...new Map(linhas.map((l) => [l.shapeId, l])).values()];
   const [chegadas, intervalos] = await Promise.all([
-    chegadasNoPonto(db, stopId, unicas.map((l) => l.shapeId), T, uso),
+    chegadasNoPonto(db, stopId, unicas.map((l) => l.shapeId), contexto, uso),
     Promise.all(unicas.map((l) => intervaloPlanejado(db, { shapeId: l.shapeId, dia, segundosDoDia: minutosDoDia * 60 }))),
   ]);
   return {
+    fonte: contexto.fonte,
     ponto,
     linhas: unicas.map((l, i) => ({
       shapeId: l.shapeId,

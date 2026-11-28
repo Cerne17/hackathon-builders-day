@@ -1,0 +1,1 @@
+ALTER TABLE "relogio_simulado" ADD COLUMN "revisao" integer DEFAULT 1 NOT NULL;

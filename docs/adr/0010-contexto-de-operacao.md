@@ -40,12 +40,17 @@ sem ninguém perceber.
   modo não apaga dados de nenhuma fonte, e reiniciar a demonstração não toca no ao vivo.
 
 ## Consequências
-Hoje o modo ao vivo resolve contexto e isolamento, mas ainda não tem posições:
-as consultas de posição leem `posicoes_replay` no instante atual e voltam vazias,
-como manda a regra de não cair no replay. Os contratos de leitura de posições e
-trilhas com implementação ao vivo chegam com a coleta (#130). As telas mostrando
-a fonte e limpando o estado ao trocar de modo chegam em #131. Até lá, o
-operador só deve ativar o modo ao vivo para testes.
+As leituras de frota e trilhas passam pelo contrato `LeituraPosicoes`, com
+implementações de replay e persistência SMTR, selecionadas pelo contexto.
+A versão do catálogo é capturada na fronteira e limita posições ao vivo.
+Telas seguem a fonte e reiniciam a jornada/seleção ao mudar seu identificador.
 
-Para uma tabela nova que guarde fatos de uma fonte, use a coluna `fonte()` do
-schema e filtre por ela. Se a tabela só existir em função de outra, herde a fonte por FK.
+A revisão persistida em `relogio_simulado` muda a cada troca de fonte. O cabeçalho
+`x-contexto-operacao` vincula mutações à revisão da tela; comandos concorrentes
+usam compare-and-swap no banco. Uma tela antiga recebe 409, inclusive após voltar
+à mesma fonte. Isso não apaga decisões, relatos ou posições.
+
+O cron da Vercel Pro coleta a cada minuto; o leitor não dispara coleta.
+Previsões ao vivo exigem liberação por linha (`SMTR_ETA_LINHAS`), vazia por padrão,
+até a validação da #132. Camadas de falta de serviço/lentidão não são calculadas
+ao vivo antes da validação de cobertura. O replay mantém a janela dos dados carregados.
