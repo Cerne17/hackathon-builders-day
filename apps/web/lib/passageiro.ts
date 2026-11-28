@@ -1,0 +1,189 @@
+/**
+ * Server-side helpers behind the passenger APIs (#19): simulated instant,
+ * cached ETA network, replay → GPS tracks, forecasts per stop and alerts.
+ */
+import {
+  type Db,
+  and,
+  decisoes,
+  desc,
+  eq,
+  eventos,
+  gte,
+  gtfsRoutes,
+  gtfsShapes,
+  inArray,
+  lte,
+  posicoesReplay,
+  triagens,
+} from "@repo/db";
+import { type Rede, type RegistroGps, carregarRede, preverChegada } from "@repo/eta";
+import { JANELA_SABADO_A, instanteSimulado, minutoDoInstante } from "@repo/gps";
+import { type AlertaApi, type ChegadaApi, GPS_MUDO_S } from "@repo/shared";
+import { lerRelogio } from "./relogio";
+
+/** How far back the replay is read to rebuild each vehicle's recent track. */
+const JANELA_TRILHA_MS = 10 * 60_000;
+
+const limitar = (t: number) => Math.min(JANELA_SABADO_A.fim, Math.max(JANELA_SABADO_A.inicio + 60_000, t));
+
+/** The query instant: `t` when given, else the shared simulated clock; clamped to the replay window. */
+export async function instanteDaConsulta(db: Db, t?: string) {
+  return limitar(t ? Date.parse(t) : instanteSimulado(await lerRelogio(db)));
+}
+
+/** Rio local time (UTC−3, no DST): day type and minutes since midnight. */
+export function horaLocal(ms: number) {
+  const d = new Date(ms - 3 * 3_600_000);
+  const semana = d.getUTCDay();
+  const dia = semana === 0 ? ("domingo" as const) : semana === 6 ? ("sabado" as const) : ("util" as const);
+  return { dia, minutosDoDia: d.getUTCHours() * 60 + d.getUTCMinutes() };
+}
+
+let rede: Promise<Rede> | undefined;
+/** Whole ETA network (shapes, stops, segment times), loaded once per function instance. */
+export function redeEta(db: Db) {
+  rede ??= carregarRede(db).catch((e) => {
+    rede = undefined;
+    throw e;
+  });
+  return rede;
+}
+
+/**
+ * Recent GPS track of every vehicle on the given shapes, as known at T, from
+ * the per-minute replay. The replay already applies the availability rule;
+ * each distinct reading becomes one record.
+ */
+export async function trilhasRecentes(db: Db, shapeIds: string[], T: number) {
+  if (shapeIds.length === 0) return new Map<string, RegistroGps[]>();
+  const ate = minutoDoInstante(T);
+  const rows = await db
+    .select({
+      instante: posicoesReplay.instante,
+      idVeiculo: posicoesReplay.idVeiculo,
+      servico: posicoesReplay.servico,
+      shapeId: posicoesReplay.shapeId,
+      lat: posicoesReplay.latitude,
+      lon: posicoesReplay.longitude,
+      registradoEm: posicoesReplay.registradoEm,
+    })
+    .from(posicoesReplay)
+    .where(
+      and(
+        gte(posicoesReplay.instante, new Date(ate - JANELA_TRILHA_MS)),
+        lte(posicoesReplay.instante, new Date(ate)),
+        inArray(posicoesReplay.shapeId, shapeIds),
+      ),
+    );
+
+  const trilhas = new Map<string, RegistroGps[]>();
+  for (const r of rows) {
+    const lista = trilhas.get(r.idVeiculo) ?? [];
+    const t = r.registradoEm.getTime();
+    if (!lista.some((x) => x.t === t))
+      lista.push({ t, minuto: r.instante.getTime() - 1, lat: r.lat, lon: r.lon, shapeId: r.shapeId, servico: r.servico });
+    trilhas.set(r.idVeiculo, lista);
+  }
+  for (const l of trilhas.values()) l.sort((a, b) => a.t - b.t);
+  return trilhas;
+}
+
+type InfoTracado = { shapeId: string; linha: string; destino: string | null };
+
+/** Line number and headsign of each shape. */
+export async function infoTracados(db: Db, shapeIds: string[]): Promise<Map<string, InfoTracado>> {
+  if (shapeIds.length === 0) return new Map();
+  const rows = await db
+    .select({ shapeId: gtfsShapes.shapeId, linha: gtfsRoutes.shortName, destino: gtfsShapes.headsign })
+    .from(gtfsShapes)
+    .innerJoin(gtfsRoutes, eq(gtfsShapes.routeId, gtfsRoutes.routeId))
+    .where(inArray(gtfsShapes.shapeId, shapeIds));
+  return new Map(rows.map((r) => [r.shapeId, r]));
+}
+
+/**
+ * Next buses at a stop at instant T, soonest first. A vehicle whose GPS went
+ * silent (> GPS_MUDO_S) is listed with its last-seen age and no forecast,
+ * so the screen can say "última posição há X min" instead of inventing an ETA.
+ */
+export async function chegadasNoPonto(db: Db, stopId: string, shapeIds: string[], T: number): Promise<ChegadaApi[]> {
+  const [r, trilhas, info] = await Promise.all([redeEta(db), trilhasRecentes(db, shapeIds, T), infoTracados(db, shapeIds)]);
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const out: ChegadaApi[] = [];
+  for (const [idVeiculo, trilha] of trilhas) {
+    const ultimo = trilha.at(-1);
+    if (!ultimo?.shapeId) continue;
+    const meta = info.get(ultimo.shapeId);
+    if (!meta) continue;
+    const idadeGpsS = Math.round((T - ultimo.t) / 1000);
+    const base = { idVeiculo, shapeId: meta.shapeId, linha: meta.linha, destino: meta.destino, idadeGpsS };
+    if (idadeGpsS > GPS_MUDO_S) {
+      // Only worth showing when the stop is still ahead of the last known position.
+      const semIdade = preverChegada(r, trilha, stopId, ultimo.t + 1000);
+      if (semIdade)
+        out.push({ ...base, chegada: null, min: null, max: null, minutos: null, paradasRestantes: semIdade.paradasRestantes, gpsMudo: true });
+      continue;
+    }
+    const p = preverChegada(r, trilha, stopId, T);
+    if (!p) continue;
+    out.push({
+      ...base,
+      chegada: iso(p.chegada),
+      min: iso(p.min),
+      max: iso(p.max),
+      minutos: Math.max(0, Math.round((p.chegada - T) / 60_000)),
+      paradasRestantes: p.paradasRestantes,
+      gpsMudo: false,
+    });
+  }
+  return out.sort((a, b) => (a.minutos ?? Infinity) - (b.minutos ?? Infinity));
+}
+
+/**
+ * Alerts the operator approved (decision "aceitou" or "ajustou"), newest first:
+ * the final text when adjusted, else the triage's suggested text. Filter by
+ * stop and/or lines (line numbers, i.e. the event's `servico`).
+ */
+export async function alertasPublicados(
+  db: Db,
+  filtro: { stopIds?: string[]; servicos?: string[]; limite?: number } = {},
+): Promise<AlertaApi[]> {
+  const rows = await db
+    .select({
+      id: decisoes.id,
+      tipo: eventos.tipo,
+      servico: eventos.servico,
+      stopId: eventos.stopId,
+      textoFinal: decisoes.textoFinal,
+      textoSugerido: triagens.textoSugerido,
+      descricao: eventos.descricao,
+      decididoEm: decisoes.decididoEm,
+    })
+    .from(decisoes)
+    .innerJoin(triagens, eq(decisoes.triagemId, triagens.id))
+    .innerJoin(eventos, eq(triagens.idEvento, eventos.idEvento))
+    .where(inArray(decisoes.decisaoHumana, ["aceitou", "ajustou"]))
+    .orderBy(desc(decisoes.decididoEm))
+    .limit(200);
+
+  const stops = filtro.stopIds && new Set(filtro.stopIds);
+  const servicos = filtro.servicos && new Set(filtro.servicos);
+  const semFiltro = !stops && !servicos;
+  return rows
+    .filter((r) => semFiltro || (stops && r.stopId && stops.has(r.stopId)) || (servicos && servicos.has(r.servico)))
+    .slice(0, filtro.limite ?? 50)
+    .map((r) => ({
+      id: r.id,
+      tipo: r.tipo,
+      servico: r.servico,
+      stopId: r.stopId,
+      texto: r.textoFinal ?? r.textoSugerido ?? r.descricao,
+      publicadoEm: r.decididoEm.toISOString(),
+    }));
+}
+
+/** Uniform 400 for invalid queries. */
+export function erroConsulta(detalhes: unknown, mensagem = "Consulta inválida") {
+  return Response.json({ erro: mensagem, detalhes }, { status: 400 });
+}
