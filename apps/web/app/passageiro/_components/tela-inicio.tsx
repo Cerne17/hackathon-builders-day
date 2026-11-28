@@ -2,6 +2,8 @@
 
 import type { PontoApi } from "@repo/shared";
 import { useEffect, useMemo, useState } from "react";
+import { Avisos } from "@/components/avisos";
+import { Entrar, useFavoritos } from "@/components/conta";
 import { type Lugar, buscarPontosProximos } from "../_lib/api";
 import { minutosAPe } from "../_lib/util";
 import { IcPin, IcSeta } from "./icones";
@@ -17,12 +19,14 @@ export function TelaInicio({
   origemDoGps,
   onTrocarOrigem,
   onPonto,
+  onLinha,
   onBuscar,
 }: {
   origem: Lugar;
   origemDoGps: boolean;
   onTrocarOrigem: (l: Lugar) => void;
   onPonto: (stopId: string) => void;
+  onLinha: (shapeId: string) => void;
   onBuscar: () => void;
 }) {
   const [pontos, setPontos] = useState<PontoApi[] | null>(null);
@@ -51,6 +55,7 @@ export function TelaInicio({
           Para onde vamos?
           <IcSeta className="size-5" />
         </button>
+        <Favoritos onPonto={onPonto} onLinha={onLinha} />
         <div className="flex items-baseline justify-between gap-2">
           <h1 className="text-[13px] font-extrabold uppercase tracking-[0.06em] text-verde">Pontos perto de você</h1>
           <span className="truncate text-xs text-text-muted">
@@ -97,5 +102,32 @@ export function TelaInicio({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * Signed-in passenger: favorites with the SMTR alerts on any of them first
+ * (#59). Anonymous: a sign-in link that comes back here.
+ */
+function Favoritos({ onPonto, onLinha }: { onPonto: (stopId: string) => void; onLinha: (shapeId: string) => void }) {
+  const { status, favoritos } = useFavoritos();
+  if (status === "anonimo") return <Entrar texto="Entre para favoritar pontos e linhas e ver os avisos deles aqui" />;
+  if (status !== "pronto" || favoritos.length === 0) return null;
+  return (
+    <section aria-label="Seus favoritos" className="grid gap-2">
+      <Avisos pontos={favoritos.filter((f) => f.tipo === "ponto").map((f) => f.ref)} linhas={favoritos.filter((f) => f.tipo === "linha").map((f) => f.ref)} />
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {favoritos.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            onClick={() => (f.tipo === "ponto" ? onPonto(f.ref) : onLinha(f.ref))}
+            className="shrink-0 rounded-pill border border-surface-2 bg-ink px-3 py-1.5 text-xs font-bold"
+          >
+            {f.rotulo}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }

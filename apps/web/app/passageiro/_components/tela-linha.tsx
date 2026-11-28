@@ -3,6 +3,7 @@
 import { useCallback, useMemo } from "react";
 import { buscarLinha } from "../_lib/api";
 import { Avisos } from "@/components/avisos";
+import { BotaoFavoritar } from "@/components/conta";
 import { usePolling } from "../_lib/use-linhas";
 import { IcVoltar } from "./icones";
 import { Linha } from "./linha";
@@ -55,7 +56,12 @@ export function TelaLinha({
         <button type="button" aria-label="Voltar" onClick={onVoltar} className="grid size-[42px] place-items-center rounded-full border border-surface-2 bg-surface">
           <IcVoltar className="size-[18px]" />
         </button>
-        {acoes}
+        <div className="flex items-center gap-2 rounded-pill border border-surface-2 bg-surface px-2 py-1">
+          {linha && (
+            <BotaoFavoritar tipo="linha" ref={shapeId} rotulo={`Linha ${linha.linha}${linha.destino ? ` para ${linha.destino}` : ""}`} />
+          )}
+          {acoes}
+        </div>
       </div>
 
       <div className="absolute inset-x-0 bottom-0 z-10 flex max-h-[55%] flex-col gap-3 rounded-t-[28px] border-t border-surface-2 bg-surface px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-2.5">

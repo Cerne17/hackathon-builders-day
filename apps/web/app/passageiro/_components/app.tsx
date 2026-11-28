@@ -132,6 +132,7 @@ export function AppPassageiro() {
             setOrigemDoGps(false);
           }}
           onPonto={(stopId) => abrir({ etapa: "ponto", stopId })}
+          onLinha={(shapeId) => abrir({ etapa: "linha", shapeId })}
           onBuscar={() => setEtapa("busca")}
         />
       )}
