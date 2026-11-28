@@ -1,8 +1,9 @@
 "use client";
 
 import type { RespostaLinha } from "@repo/shared";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { type Caminhada, buscarCaminhada, buscarLinha } from "./api";
+import { trechoDaLinha } from "./util";
 
 const cache = new Map<string, Promise<RespostaLinha>>();
 
@@ -69,4 +70,26 @@ export function useCaminhada(de: { lat: number; lon: number }, para: { lat: numb
   }, [chave]);
   // A path for other ends is stale: better the straight line than a wrong street.
   return estado?.chave === chave ? estado.c : null;
+}
+
+type PernaComParadas = { shapeId: string; paradas: { lat: number; lon: number }[] };
+
+/**
+ * Ridden stretch of each next bus leg of the trip (transfers), for the dashed
+ * red preview on the map: the line's own shape between its boarding and
+ * alighting stops, or straight between the leg's stops until the shape loads.
+ */
+export function useProximasPernas(pernas: PernaComParadas[] | undefined) {
+  const ids = useMemo(() => (pernas ?? []).map((p) => p.shapeId), [pernas]);
+  const linhas = useLinhas(ids);
+  return useMemo(
+    () =>
+      (pernas ?? []).map((p) => {
+        const l = linhas.get(p.shapeId);
+        const ini = p.paradas[0];
+        const fim = p.paradas[p.paradas.length - 1];
+        return (l && trechoDaLinha(l.tracado, ini, fim)) ?? p.paradas.map((x): [number, number] => [x.lon, x.lat]);
+      }),
+    [pernas, linhas],
+  );
 }

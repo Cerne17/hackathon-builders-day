@@ -4,7 +4,7 @@ import type { RotaApi } from "@repo/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buscarChegadas, buscarLinha } from "../_lib/api";
 import { Avisos } from "@/components/avisos";
-import { usePolling } from "../_lib/use-linhas";
+import { usePolling, useProximasPernas } from "../_lib/use-linhas";
 import { distanciaM, hora, nomeCurto, trechoDaLinha } from "../_lib/util";
 import { IcAviso, IcCheck, IcSino } from "./icones";
 import { Linha } from "./linha";
@@ -26,11 +26,14 @@ export function TelaViagem({
   perna,
   idVeiculo,
   temBaldeacao,
+  seguintes,
   onDesceu,
 }: {
   perna: PernaOnibus;
   idVeiculo: string | null;
   temBaldeacao: boolean;
+  /** Bus legs after this one (transfers), previewed dashed red on the map. */
+  seguintes?: PernaOnibus[];
   onDesceu: () => void;
 }) {
   const destino = perna.paradas.at(-1)!;
@@ -117,17 +120,23 @@ export function TelaViagem({
     [veiculo],
   );
   const seguir = useMemo(() => (veiculo ? { lat: veiculo.lat, lon: veiculo.lon } : undefined), [veiculo]);
-  // Only what is left of the ride in strong red (bus → alighting stop); the rest of the line muted.
+  // The ride fills in as the bus moves: boarding → bus in green (already ridden),
+  // bus → alighting in strong red (still to ride); the rest of the line dark gray.
   const trajeto = useMemo(
     () => (linha ? (trechoDaLinha(linha.tracado, veiculo ?? perna.paradas[0], destino) ?? undefined) : undefined),
     [linha, veiculo, perna.paradas, destino],
   );
+  const passado = useMemo(
+    () => (linha && veiculo ? (trechoDaLinha(linha.tracado, perna.paradas[0], veiculo) ?? undefined) : undefined),
+    [linha, veiculo, perna.paradas],
+  );
+  const proximos = useProximasPernas(seguintes);
   const enquadrar = useMemo(() => [perna.paradas[0], destino], [perna.paradas, destino]);
 
   return (
     <div className="relative min-h-0 flex-1">
       <div className="absolute inset-x-0 top-0 bottom-[44%]">
-        <Mapa percorrido={linha?.tracado} trajeto={trajeto} cor={linha?.cor} numeroLinha={perna.linha} onibus={onibus} paradas={paradas} desembarque={desembarque} seguir={seguir} enquadrar={enquadrar} tresD={false} />
+        <Mapa percorrido={linha?.tracado} trajeto={trajeto} passado={passado} proximos={proximos} cor={linha?.cor} numeroLinha={perna.linha} onibus={onibus} paradas={paradas} desembarque={desembarque} seguir={seguir} enquadrar={enquadrar} tresD={false} />
       </div>
 
       <div className="absolute inset-x-3.5 top-14 z-10 grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 rounded-[20px] bg-profundo px-4 py-3.5 text-on-profundo">
