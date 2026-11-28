@@ -15,3 +15,14 @@ export {
   coordenar,
   eventoRepresentativo,
 } from "./coordenador";
+export {
+  COLUNAS_DECISOES,
+  COLUNAS_EVENTOS,
+  escaparCsv,
+  gerarCsv,
+  gerarEntregas,
+  isoUtc,
+  linhaDecisao,
+  linhaEvento,
+  linhasDecisoes,
+} from "./exportar";
