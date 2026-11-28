@@ -32,8 +32,8 @@ export function TelaLinha({
   const paradas = useMemo(() => (linha?.pontos ?? []).map((p) => ({ lat: p.lat, lon: p.lon })), [linha?.pontos]);
   const paradasIds = useMemo(() => (linha?.pontos ?? []).map((p) => p.stopId), [linha?.pontos]);
   const onibus = useMemo(
-    () => (linha?.veiculos ?? []).map((v) => ({ id: v.idVeiculo, lat: v.lat, lon: v.lon, destaque: !v.gpsMudo, mudo: v.gpsMudo })),
-    [linha?.veiculos],
+    () => (linha?.veiculos ?? []).map((v) => ({ id: v.idVeiculo, lat: v.lat, lon: v.lon, destaque: !v.gpsMudo, mudo: v.gpsMudo, rotulo: `${v.modal === "brt" ? "BRT" : "Ônibus"} · Linha ${linha?.linha} · ${v.idVeiculo} · GPS ${v.registradoEm ? new Date(v.registradoEm).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—"} (há ${Math.round(v.idadeS)} s)${v.gpsMudo ? " · posição antiga" : ""}` })),
+    [linha?.veiculos, linha?.linha],
   );
   const enquadrar = useMemo(() => paradas.filter((_, i, a) => i === 0 || i === a.length - 1 || i % 8 === 0), [paradas]);
   const ativos = (linha?.veiculos ?? []).filter((v) => !v.gpsMudo).length;
@@ -48,6 +48,7 @@ export function TelaLinha({
         paradasIds={paradasIds}
         onPonto={onPonto}
         onibus={onibus}
+        semAnimacao={linha?.fonte === "ao_vivo"}
         enquadrar={enquadrar}
         margemInferior={300}
       />
