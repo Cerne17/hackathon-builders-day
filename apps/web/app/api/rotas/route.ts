@@ -3,8 +3,11 @@ import { preverChegada } from "@repo/eta";
 import { type Coordenada, type GrafoPronto, rotear } from "@repo/routing";
 import { carregarGrafo } from "@repo/routing/carregar";
 import { consultaRotas } from "@repo/shared";
+import { after } from "next/server";
 import { z } from "zod";
+import { registrarTrajeto } from "@/lib/conta";
 import { alertasPublicados, erroConsulta, horaLocal, instanteDaConsulta, redeEta, trilhasRecentes } from "@/lib/passageiro";
+import { lerSessao } from "@/lib/sessao";
 
 /** Walk radius from the origin / to the destination (m). */
 const RAIO_ACESSO_M = 600;
@@ -23,12 +26,25 @@ function coordenada(g: GrafoPronto, l: Lugar): Coordenada | null {
  * GET /api/rotas?de=<lat,lon|stop_id>&para=<lat,lon|stop_id>&t=<ISO>&k=<1..5>
  * Fastest route and fewest-transfers route (ADR 0007), with alerts on the
  * lines and stops they use. First boarding waits come from the real ETA.
+ * Signed-in users also get the lookup saved in their history (/api/historico).
  */
 export async function GET(req: Request) {
   const q = consultaRotas.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!q.success) return erroConsulta(z.treeifyError(q.error));
 
   const db = createDb();
+  // Signed-in users get the lookup in their history (#22). Runs after the
+  // response, and a failure there never breaks the route itself.
+  const params = new URL(req.url).searchParams;
+  after(async () => {
+    try {
+      const sessao = await lerSessao(req.headers);
+      if (sessao) await registrarTrajeto(db, sessao.user.id, params.get("de")!.trim(), params.get("para")!.trim());
+    } catch (e) {
+      console.error("historico: falha ao registrar trajeto", e);
+    }
+  });
+
   const T = await instanteDaConsulta(db, q.data.t);
   const g = await carregarGrafo(db, horaLocal(T));
   const origem = coordenada(g, q.data.de);
