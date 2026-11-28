@@ -6,7 +6,10 @@ import { type Lugar, buscarChegadas, buscarLinha } from "../_lib/api";
 import { Avisos } from "@/components/avisos";
 import { useCaminhada, usePolling } from "../_lib/use-linhas";
 import { dentroDoRio, distanciaM, hora, minutosAPe, nomeCurto, trechoDaLinha } from "../_lib/util";
-import { IcCheck, IcSinal, IcVoltar } from "./icones";
+import ratoAtento from "@repo/brand/rato-de-onibus/roxo/atento.png";
+import ratoCorrendo from "@repo/brand/rato-de-onibus/roxo/correndo.png";
+import Image from "next/image";
+import { IcCheck, IcVoltar } from "./icones";
 import { Linha } from "./linha";
 import { Mapa } from "./mapa";
 import { Ouvir } from "./ouvir";
@@ -204,9 +207,12 @@ export function TelaChegando({
           ))}
         </div>
         <div className="flex items-center gap-3 rounded-md bg-ink px-3.5 py-3 text-[13px] leading-snug">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface text-verde">
-            <IcSinal className="size-[18px]" />
-          </span>
+          <Image
+            src={eta !== null && aPeMin >= eta ? ratoCorrendo : ratoAtento}
+            alt=""
+            aria-hidden
+            className="h-14 w-auto shrink-0"
+          />
           <span>
             <b className="block text-sm">Vamos perceber quando você embarcar</b>
             Seu celular passa a andar junto com o GPS do ônibus.

@@ -1,5 +1,7 @@
 "use client";
 
+import ratoAtento from "@repo/brand/rato-de-onibus/roxo/atento.png";
+import Image from "next/image";
 import type { AlertaApi, RespostaRotas, RotaApi } from "@repo/shared";
 import { useEffect, useState } from "react";
 import { Avisos } from "@/components/avisos";
@@ -176,7 +178,10 @@ function Esqueleto() {
       {[0, 1].map((i) => (
         <div key={i} className="h-36 animate-pulse rounded-lg bg-surface" />
       ))}
-      <p className="text-center text-[12.5px] text-text-muted">Calculando rotas com os ônibus de agora…</p>
+      <div className="flex flex-col items-center gap-2">
+        <Image src={ratoAtento} alt="" aria-hidden className="h-24 w-auto" />
+        <p className="text-center text-[12.5px] text-text-muted">Calculando rotas com os ônibus de agora…</p>
+      </div>
     </>
   );
 }

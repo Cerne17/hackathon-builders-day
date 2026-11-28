@@ -9,6 +9,8 @@ import { distanciaM, hora, nomeCurto } from "../_lib/util";
 import { IcAviso, IcCheck, IcSino } from "./icones";
 import { Linha } from "./linha";
 import { Mapa } from "./mapa";
+import ratoEmbarcado from "@repo/brand/rato-de-onibus/roxo/embarcado.png";
+import Image from "next/image";
 import { Ouvir } from "./ouvir";
 import { GavetaRelato } from "./relato";
 
@@ -169,10 +171,16 @@ export function TelaViagem({
             <time className="font-mono text-[12.5px] text-text-muted">{base ? hora(base + min * 60_000) : ""}</time>
           </div>
         </div>
+        <Image
+          src={ratoEmbarcado}
+          alt=""
+          aria-hidden
+          className="mx-auto mt-auto h-auto max-h-28 w-auto rounded-lg"
+        />
         <button
           type="button"
           onClick={() => setRelatando(true)}
-          className="mt-auto flex min-h-12 items-center justify-center gap-2 rounded-md border border-surface-2 bg-ink text-sm font-extrabold"
+          className="flex min-h-12 items-center justify-center gap-2 rounded-md border border-surface-2 bg-ink text-sm font-extrabold"
         >
           <IcAviso className="size-[17px] text-alerta" /> Reportar problema
         </button>

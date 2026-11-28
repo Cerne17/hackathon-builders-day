@@ -3,6 +3,8 @@
 import type { CorpoRelato, RespostaRelato, TipoRelato } from "@repo/shared";
 import { useState } from "react";
 import { IcCheck, IcRelato } from "./icones";
+import ratoAlerta from "@repo/brand/rato-de-onibus/roxo/alerta.png";
+import Image from "next/image";
 import { Ouvir } from "./ouvir";
 
 export type ContextoRelato = Omit<CorpoRelato, "tipo" | "texto">;
@@ -113,6 +115,7 @@ export function GavetaRelato({ contexto, onFechar }: { contexto: ContextoRelato;
             {erro && <p className="text-sm text-alerta">{erro}</p>}
             {resultado && (
               <div className="flex flex-col gap-2 text-sm font-semibold">
+                <Image src={ratoAlerta} alt="" aria-hidden className="h-20 w-auto self-start" />
                 <span className="flex items-center gap-2">
                   <IcCheck className="size-4 text-verde" /> Relato registrado
                 </span>

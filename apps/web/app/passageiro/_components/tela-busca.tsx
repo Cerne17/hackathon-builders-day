@@ -2,7 +2,7 @@
 
 import type { ResultadoBuscaApi } from "@repo/shared";
 import Image from "next/image";
-import simbolo from "@repo/brand/rato-de-onibus/simbolo-opcao-1.png";
+import simbolo from "@repo/brand/rato-de-onibus/roxo/cabeca.png";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type Lugar, buscarPontos } from "../_lib/api";
 import { criarReconhecimento } from "../_lib/voz";
@@ -86,7 +86,7 @@ export function TelaBusca({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pb-8 pt-16">
       <div className="flex items-center gap-3">
-        <Image src={simbolo} alt="" width={64} className="rounded-md" priority />
+        <Image src={simbolo} alt="" width={56} priority />
         <span className="kicker text-[11px] text-text-muted">Rato de Ônibus</span>
       </div>
       <div className="flex items-start justify-between gap-3">
