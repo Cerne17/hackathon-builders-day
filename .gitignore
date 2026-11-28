@@ -4,3 +4,5 @@ node_modules/
 .DS_Store
 .vercel
 data/
+# misnamed env files (no leading dot) must never be committed either
+*env.local
