@@ -1,6 +1,6 @@
 import { and, asc, createDb, eq, posicoesReplay } from "@repo/db";
 import { minutoDoInstante } from "@repo/gps";
-import { instanteDaConsulta, janelaDoReplay } from "@/lib/relogio";
+import { contextoDaConsulta, janelaDoReplay } from "@/lib/relogio";
 import { tracadosDosVeiculos, vincular } from "@/lib/vinculo";
 
 /**
@@ -37,7 +37,7 @@ export async function GET(req: Request) {
       },
     }, { status: 400 });
   }
-  const t = await instanteDaConsulta(db, tParam || undefined);
+  const t = (await contextoDaConsulta(db, tParam || undefined)).instante;
 
   const instante = new Date(minutoDoInstante(t));
   const servico = url.searchParams.get("servico");

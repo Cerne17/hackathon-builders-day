@@ -1,6 +1,7 @@
 import { agentSteps, and, createDb, decisoes, desc, eq, eventos, incidentes, sql, triagens } from "@repo/db";
 import { headers } from "next/headers";
 import { z } from "zod";
+import { contextoDaConsulta } from "@/lib/relogio";
 import { exigirPapel } from "@/lib/sessao";
 
 const corpo = z
@@ -33,11 +34,13 @@ export async function POST(req: Request, ctx: RouteContext<"/api/operador/incide
   const c = parsed.data;
 
   const db = createDb();
+  // Decide only within the current source (ADR 0010): a demo incident cannot be approved live.
+  const { fonte } = await contextoDaConsulta(db);
   const [triagem] = await db
     .select({ id: triagens.id, runId: triagens.runId, textoSugerido: triagens.textoSugerido, recomendacao: triagens.recomendacao })
     .from(triagens)
     .innerJoin(eventos, eq(triagens.idEvento, eventos.idEvento))
-    .where(and(eq(triagens.id, c.triagemId), eq(eventos.idIncidente, id)))
+    .where(and(eq(triagens.id, c.triagemId), eq(eventos.idIncidente, id), eq(eventos.fonte, fonte)))
     .limit(1);
   if (!triagem) return Response.json({ erro: "Triagem não pertence a este incidente" }, { status: 404 });
 

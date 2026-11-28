@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { NavOperador } from "@/components/nav-operador";
 import { RelogioOperador } from "@/components/relogio-operador";
 import { painelDoOperador } from "@/lib/operador";
-import { instanteDaConsulta } from "@/lib/relogio";
+import { contextoDaConsulta } from "@/lib/relogio";
 import { relatosParaOperador } from "@/lib/relatos-operador";
 import { exigirPapel } from "@/lib/sessao";
 import { Sair } from "../conta/sair";
@@ -25,10 +25,10 @@ async function Painel() {
   }
 
   const db = createDb();
-  const T = await instanteDaConsulta(db);
+  const contexto = await contextoDaConsulta(db);
   const [{ cartoes, concordancia }, relatosAgrupados] = await Promise.all([
-    painelDoOperador(db, T),
-    relatosParaOperador(db, T),
+    painelDoOperador(db, contexto),
+    relatosParaOperador(db, contexto),
   ]);
   // `trecho` is a stop_id (or a shape_id when the event has no stop): show the stop's name.
   const trechos = [...new Set(cartoes.map((c) => c.trecho))];

@@ -1,5 +1,5 @@
 import { type Db, and, desc, eq, gtfsStops, lte, relatos, sql } from "@repo/db";
-import type { TipoRelato } from "@repo/shared";
+import type { ContextoOperacao, TipoRelato } from "@repo/shared";
 
 /** Report kinds that put people at risk: shown first and highlighted. */
 export const RISCO: TipoRelato[] = ["tiroteio", "fogo", "assedio", "acidente"];
@@ -36,7 +36,7 @@ export type GrupoRelatos = {
  * weighs. Risky kinds first, then by how many reports. Reports are candidates,
  * never facts: nothing here reaches passengers without an operator decision.
  */
-export async function relatosParaOperador(db: Db, T: number, limite = 200): Promise<GrupoRelatos[]> {
+export async function relatosParaOperador(db: Db, { fonte, instante: T }: ContextoOperacao, limite = 200): Promise<GrupoRelatos[]> {
   const linhas = await db
     .select({
       tipo: relatos.tipo,
@@ -49,7 +49,9 @@ export async function relatosParaOperador(db: Db, T: number, limite = 200): Prom
     .from(relatos)
     .leftJoin(gtfsStops, eq(relatos.stopId, gtfsStops.stopId))
     // Automated connection checks are marked TESTE-*: keep them off the operator's screen.
-    .where(and(lte(relatos.instante, new Date(T)), sql`coalesce(${relatos.servico}, '') not like 'TESTE%'`))
+    .where(
+      and(eq(relatos.fonte, fonte), lte(relatos.instante, new Date(T)), sql`coalesce(${relatos.servico}, '') not like 'TESTE%'`),
+    )
     .orderBy(desc(relatos.instante))
     .limit(limite);
 

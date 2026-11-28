@@ -19,7 +19,7 @@ import {
 } from "@repo/db";
 import { type PontoTracado, faixaLocal, projetar } from "@repo/eta";
 import { minutoDoInstante } from "@repo/gps";
-import { GPS_MUDO_S } from "@repo/shared";
+import { type ContextoOperacao, GPS_MUDO_S } from "@repo/shared";
 import { horaLocal, redeEta, trilhasRecentes } from "./passageiro";
 import { tracadosDosVeiculos, vincular } from "./vinculo";
 
@@ -47,7 +47,7 @@ async function intervalos(db: Db, T: number) {
   return m;
 }
 
-export async function camadasDoMapa(db: Db, T: number) {
+export async function camadasDoMapa(db: Db, { fonte, instante: T }: ContextoOperacao) {
   const [rede, trilhas, headways, frota, incs] = await Promise.all([
     redeEta(db),
     trilhasRecentes(db, "todos", T),
@@ -74,7 +74,9 @@ export async function camadasDoMapa(db: Db, T: number) {
       })
       .from(incidentes)
       // Availability rule (#56): only incidents that had started by T.
-      .where(and(inArray(incidentes.status, ["aberto", "triado"]), lte(incidentes.janelaInicio, new Date(T)))),
+      .where(
+        and(eq(incidentes.fonte, fonte), inArray(incidentes.status, ["aberto", "triado"]), lte(incidentes.janelaInicio, new Date(T))),
+      ),
   ]);
   const faixa = faixaLocal(T);
   // The map animates each bus along its shape: a wrong link draws it on another line (#142).
