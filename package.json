@@ -20,7 +20,8 @@
     "trechos:check": "pnpm --filter @repo/db trechos:check",
     "eta:avaliar": "pnpm --filter @repo/eta avaliar",
     "entregas:previsoes": "pnpm --filter @repo/eta entregas:previsoes",
-    "recorrencia:carregar": "pnpm --filter @repo/detector recorrencia"
+    "recorrencia:carregar": "pnpm --filter @repo/detector recorrencia",
+    "realtime:amostra": "pnpm --filter @repo/gps realtime:amostra"
   },
   "packageManager": "pnpm@11.19.0"
 }

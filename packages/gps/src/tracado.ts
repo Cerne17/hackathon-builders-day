@@ -4,7 +4,8 @@ import type { Posicao } from "./tipos";
 export type TracadoGps = { linha: string; pontos: PontoTracado[] };
 export type MotivoVinculoInvalido = "fora_do_gtfs" | "servico_incompativel" | "longe_do_tracado";
 
-const DESVIO_MAX_M = 150;
+/** A position farther than this from its shape is not on that shape. */
+export const DESVIO_MAX_M = 150;
 
 /** Validate the reported shape without inventing a direction from nearby parallel lines. */
 export function motivoVinculoInvalido(

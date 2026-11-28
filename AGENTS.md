@@ -40,7 +40,7 @@ packages/
   eta/        # Arrival forecast engine, level 1 (see packages/eta/README.md)
   incidentes/ # Incident coordinator (code, ADR 0006) + delivery CSV export
   routing/    # Transfer routing: bounded Bellman-Ford over the GTFS (ADR 0007)
-  gps/        # GPS cleaning, per-minute replay snapshots, simulated clock
+  gps/        # GPS cleaning, replay snapshots, simulated clock, GTFS-Realtime adapter
   detector/   # Rule-based event detector (level 2) over the replay
   shared/     # Shared types, schemas, utils used by web + api
 data/         # Event dataset, gitignored; `pnpm data:fetch` (ADR 0004)
@@ -98,6 +98,7 @@ pnpm trechos:build           # typical segment times from history arrivals (afte
 pnpm trechos:check           # coverage and sample segments
 pnpm eta:avaliar             # ETA score on the 5 solved examples (official script, no leakage)
 pnpm entregas:previsoes      # write + check entregas/previsoes-caso-{principal,adicional}.csv
+pnpm realtime:amostra        # opt-in: read the live SMTR bus/BRT feeds once, link to GTFS (internet)
 ```
 
 Local env: `cd apps/web && vercel env pull .env.local` (Neon credentials).
