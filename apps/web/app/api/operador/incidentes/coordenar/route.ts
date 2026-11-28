@@ -31,7 +31,7 @@ export async function POST(req: Request) {
     repo: repositorioNoInstante(repositorioDoBanco(db), await instanteDaConsulta(db)),
     limiteTriagens: TRIAGENS_POR_EXECUCAO,
     async triar(idEvento) {
-      const { triagem: r } = await investigarETriar({ idEvento, dados, rastro });
+      const { monitor, triagem: r } = await investigarETriar({ idEvento, dados, rastro });
       await db.insert(triagens).values({
         idEvento,
         modeloTriagem: r.model,
@@ -40,6 +40,7 @@ export async function POST(req: Request) {
         textoSugerido: r.triagem.textoSugerido,
         justificativa: r.triagem.justificativa,
         runId: r.runId,
+        monitorRunId: monitor.runId,
       });
     },
   });

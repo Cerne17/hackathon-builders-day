@@ -61,6 +61,7 @@ async function Painel() {
       },
     },
     passos: c.passos,
+    monitor: c.monitor,
   }));
 
   return (

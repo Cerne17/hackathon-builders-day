@@ -35,6 +35,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       textoSugerido: r.triagem.triagem.textoSugerido,
       justificativa: r.triagem.triagem.justificativa,
       runId: r.triagem.runId,
+      monitorRunId: r.monitor.runId,
     })
     .returning();
 
