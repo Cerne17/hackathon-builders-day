@@ -182,7 +182,9 @@ com um relógio simulado. Assim o resultado é reproduzível e nada vem do futur
 
 **2. Como operador da SMTR (desktop)**
 
-1. Abra a [área do operador](https://1565.cerne.pro/operador) e entre com a conta de demonstração fornecida ao júri por canal privado.
+1. Abra o [modo de demonstração do operador](https://1565.cerne.pro/modo-dev) e use a senha **`1234`**.
+   Ele abre o painel sem precisar de conta. A [conta de operador](https://1565.cerne.pro/entrar)
+   também funciona, com o acesso enviado ao júri por canal privado.
 2. Abra a fila de incidentes. Ela vem ordenada por prioridade.
 3. Abra o primeiro incidente e clique em **Investigar com agentes**. O Agente Monitor da
    Linha consulta trajeto, vizinhos, histórico do trecho e qualidade do GPS. Em
