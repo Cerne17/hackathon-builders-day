@@ -2,7 +2,7 @@ import { dadosDoBanco, rastroNoBanco, triarEvento } from "@repo/agent";
 import { createDb, triagens } from "@repo/db";
 import { coordenar } from "@repo/incidentes";
 import { repositorioDoBanco } from "@repo/incidentes/db";
-import { exigirOperador } from "@/lib/auth";
+import { exigirOperador } from "@/lib/sessao";
 
 // Each triage is several model calls; keep the batch inside the time limit.
 export const maxDuration = 60;

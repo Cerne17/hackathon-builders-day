@@ -3,6 +3,7 @@ import { comandar } from "@repo/gps";
 import { connection } from "next/server";
 import { z } from "zod";
 import { gravarRelogio, lerRelogio, relogioParaJson } from "@/lib/relogio";
+import { exigirOperador } from "@/lib/sessao";
 
 /**
  * GET /api/replay/relogio
@@ -28,7 +29,9 @@ const comando = z.discriminatedUnion("acao", [
  * Controls the shared clock. Operator only.
  */
 export async function POST(req: Request) {
-  // TODO(#12): restrict to the operador role once Better Auth lands.
+  const negado = await exigirOperador(req);
+  if (negado) return negado;
+
   const parsed = comando.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return Response.json({ erro: "Comando inválido", detalhes: z.treeifyError(parsed.error) }, { status: 400 });

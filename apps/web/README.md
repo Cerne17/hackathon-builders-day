@@ -20,6 +20,14 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Login e contas de demonstração
+
+Configure `BETTER_AUTH_SECRET` com um segredo aleatório de pelo menos 32 caracteres e `BETTER_AUTH_URL` com a origem do app. No Vercel, a URL de preview pode vir de `VERCEL_URL` quando `BETTER_AUTH_URL` não estiver definida. Use a origem pública do produto em produção.
+
+Depois de configurar o Neon em `apps/web/.env.local`, rode `pnpm db:migrate` na raiz. Preencha as quatro variáveis `DEMO_*` de `.env.example` em `apps/web/.env.local` ou no ambiente do comando e execute `pnpm --filter web auth:seed`. Envie as credenciais de demonstração aos jurados por canal privado.
+
+Em `/criar-conta`, o cadastro público cria uma conta de passageiro. Em `/entrar`, as contas de operador seguem para `/operador`. Um passageiro que abre `/operador` recebe HTTP 403.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
