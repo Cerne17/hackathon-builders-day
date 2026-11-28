@@ -28,5 +28,17 @@ export {
 } from "./exportar";
 export { type Concordancia, concordancia, publicaAviso } from "./concordancia";
 export { filaNoInstante, repositorioNoInstante } from "./instante";
-export { FRACAO_RECORRENTE, type EventoDoDia, type Recorrencia, horaDaFaixa, recorrencias } from "./recorrencia";
+export {
+  FRACAO_CRONICA,
+  FRACAO_RECORRENTE,
+  type Destinatario,
+  type EventoDoDia,
+  type LinhaCronica,
+  type Panorama,
+  type PontoCritico,
+  type Recorrencia,
+  horaDaFaixa,
+  panoramaDeRecorrencia,
+  recorrencias,
+} from "./recorrencia";
 export { type AgenteDeLinha, type EstadoAgente, type IncidenteDeLinha, agentesPorLinha, estadoDoAgente } from "./agentes-ativos";
