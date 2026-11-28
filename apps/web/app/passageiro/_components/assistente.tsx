@@ -105,7 +105,6 @@ export function Assistente({
     onRota({ rota: r.rota, destino, alertas: r.alertas, instante: r.instante });
   };
 
-  const ferramentas = r ? [...new Set(r.passos.filter((p) => p.kind === "tool_call" && p.toolName).map((p) => p.toolName!))] : [];
 
   return (
     <section aria-label="Assistente de trajeto" className="grid gap-2.5 rounded-lg border border-surface-2 bg-surface p-3">
@@ -198,9 +197,6 @@ export function Assistente({
             </button>
           )}
 
-          <p className="font-mono text-[11px] text-text-muted">
-            Resposta de um agente de IA ({r.modelo}){ferramentas.length ? ` · ferramentas: ${ferramentas.join(", ")}` : ""}
-          </p>
         </div>
       )}
     </section>
