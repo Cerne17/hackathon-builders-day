@@ -40,6 +40,7 @@ packages/
   eta/        # Arrival forecast engine, level 1 (see packages/eta/README.md)
   incidentes/ # Incident coordinator (code, ADR 0006) + delivery CSV export
   routing/    # Transfer routing: bounded Bellman-Ford over the GTFS (ADR 0007)
+  smtr/       # Persistent SMTR collection, bounded HTTP and quality (#130)
   gps/        # GPS cleaning, replay snapshots, simulated clock, GTFS-Realtime adapter
   detector/   # Rule-based event detector (level 2) over the replay
   shared/     # Shared types, schemas, utils used by web + api

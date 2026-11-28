@@ -104,7 +104,7 @@ export async function contextoDaConsulta(db: Db, t?: string, agora = Date.now())
   if (pedido !== undefined && !Number.isFinite(pedido)) throw new Error("Instante de consulta inválido");
   const janela = () => janelaDoReplay(db, agora);
   const e = await lerRelogio(db, janela);
-  if (e.fonte === "ao_vivo") return { fonte: "ao_vivo", instante: Math.min(pedido ?? agora, agora), gtfsVersao: null };
+  if (e.fonte === "ao_vivo") return { fonte: "ao_vivo", instante: Math.min(pedido ?? agora, agora), gtfsVersao: process.env.SMTR_GTFS_VERSION ?? null };
   const j = await janela();
   const instante = pedido !== undefined ? limitarNaJanela(j, pedido) : instanteSimulado(e, j, agora);
   return { fonte: "demonstracao", instante, gtfsVersao: null };
