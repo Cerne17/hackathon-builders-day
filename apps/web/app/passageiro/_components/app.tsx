@@ -4,7 +4,6 @@ import type { RespostaRotas, RotaApi } from "@repo/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Lugar, buscarRotas } from "../_lib/api";
 import { dentroDoRio } from "../_lib/util";
-import { iniciarRelogioPessoal } from "../_lib/relogio-pessoal";
 import { BarraRelogio, useRelogio } from "./relogio";
 import { ORIGENS_EXEMPLO, TelaBusca } from "./tela-busca";
 import { TelaChegando } from "./tela-chegando";
@@ -139,13 +138,7 @@ export function AppPassageiro() {
 
   return (
     <main className="relative mx-auto flex h-dvh w-full max-w-[480px] flex-col overflow-hidden bg-ink">
-      <BarraRelogio
-        relogio={relogio}
-        onRecomecar={() => {
-          iniciarRelogioPessoal();
-          recomecar();
-        }}
-      />
+      <BarraRelogio relogio={relogio} />
       {etapa === "inicio" && (
         <TelaInicio
           origem={origem}

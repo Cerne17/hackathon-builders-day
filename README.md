@@ -193,9 +193,11 @@ com um relógio simulado. Assim o resultado é reproduzível e nada vem do futur
    tela do passageiro abre no ponto afetado, no mesmo horário simulado do
    operador, com o aviso aprovado.
 
-> O passageiro tem um relógio próprio que começa às 10:15, para cada teste ver os
-> ônibus andando. Um aviso só aparece depois do horário em que o problema foi
-> detectado. Por isso o link acima usa `?relogio=compartilhado`, o relógio do operador.
+> Operador e passageiros usam o mesmo horário de demonstração, sem configuração
+> na URL. Use os controles de simulação no operador para retomar, pausar ou mudar
+> o horário. O relógio do passageiro sincroniza a cada 15 segundos; os avisos, a
+> cada 30 segundos. Voltar às 10:00 preserva as decisões e os avisos registrados.
+> Um aviso só aparece depois do horário em que o problema foi detectado.
 
 **Onde conferir o resultado:** o rastro de cada agente fica no próprio cartão do
 incidente. As decisões ficam na tabela `decisoes` e no `decisoes.csv`.

@@ -24,19 +24,11 @@ import {
 } from "@repo/db";
 import { type Rede, type RegistroGps, carregarRede, montarRede, preverChegada } from "@repo/eta";
 import { publicaAviso } from "@repo/incidentes";
-import { JANELA_SABADO_A, instanteSimulado, minutoDoInstante } from "@repo/gps";
+import { minutoDoInstante } from "@repo/gps";
 import { type AlertaApi, type ChegadaApi, GPS_MUDO_S } from "@repo/shared";
-import { lerRelogio } from "./relogio";
 
 /** How far back the replay is read to rebuild each vehicle's recent track. */
 const JANELA_TRILHA_MS = 10 * 60_000;
-
-const limitar = (t: number) => Math.min(JANELA_SABADO_A.fim, Math.max(JANELA_SABADO_A.inicio + 60_000, t));
-
-/** The query instant: `t` when given, else the shared simulated clock; clamped to the replay window. */
-export async function instanteDaConsulta(db: Db, t?: string) {
-  return limitar(t ? Date.parse(t) : instanteSimulado(await lerRelogio(db)));
-}
 
 /** Rio local time (UTC−3, no DST): day type and minutes since midnight. */
 export function horaLocal(ms: number) {

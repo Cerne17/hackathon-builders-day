@@ -3,7 +3,8 @@ import { createDb } from "@repo/db";
 import { lugar } from "@repo/shared";
 import { z } from "zod";
 import { buscarPontosPorNome, chegadasDoPonto, planejarRotas } from "@/lib/consultas-passageiro";
-import { erroConsulta, instanteDaConsulta } from "@/lib/passageiro";
+import { erroConsulta } from "@/lib/passageiro";
+import { instanteDaConsulta } from "@/lib/relogio";
 import { lerSessao } from "@/lib/sessao";
 
 // Several model calls plus routing; give the loop room.

@@ -2,7 +2,8 @@ import { createDb } from "@repo/db";
 import { consultaChegadas } from "@repo/shared";
 import { z } from "zod";
 import { chegadasDoPonto } from "@/lib/consultas-passageiro";
-import { erroConsulta, instanteDaConsulta } from "@/lib/passageiro";
+import { erroConsulta } from "@/lib/passageiro";
+import { instanteDaConsulta } from "@/lib/relogio";
 
 /**
  * GET /api/pontos/:id/chegadas?t=<ISO>

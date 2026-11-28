@@ -2,7 +2,8 @@ import { createDb } from "@repo/db";
 import { consultaChegadas } from "@repo/shared";
 import { z } from "zod";
 import { camadasDoMapa } from "@/lib/mapa-operador";
-import { erroConsulta, instanteDaConsulta } from "@/lib/passageiro";
+import { erroConsulta } from "@/lib/passageiro";
+import { instanteDaConsulta } from "@/lib/relogio";
 import { exigirOperador } from "@/lib/sessao";
 
 // Projects the whole fleet on its shapes; the first call also loads the network.

@@ -1,7 +1,8 @@
 import { createDb, eq, gtfsRoutes, gtfsShapes, inArray } from "@repo/db";
 import { consultaAlertas } from "@repo/shared";
 import { z } from "zod";
-import { alertasPublicados, erroConsulta, instanteDaConsulta } from "@/lib/passageiro";
+import { alertasPublicados, erroConsulta } from "@/lib/passageiro";
+import { instanteDaConsulta } from "@/lib/relogio";
 
 /**
  * GET /api/alertas?ponto=<stop_id,...>&linha=<número ou shape_id,...>&t=<ISO>

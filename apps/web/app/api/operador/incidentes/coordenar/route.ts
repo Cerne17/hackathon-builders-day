@@ -2,7 +2,7 @@ import { dadosDoBanco, dadosMonitorDoBanco, investigarETriar, rastroNoBanco } fr
 import { createDb, triagens } from "@repo/db";
 import { coordenar, repositorioNoInstante } from "@repo/incidentes";
 import { repositorioDoBanco } from "@repo/incidentes/db";
-import { instanteDaConsulta } from "@/lib/passageiro";
+import { instanteDaConsulta } from "@/lib/relogio";
 import { exigirOperador } from "@/lib/sessao";
 
 // Each incident runs two agent loops (~20 s measured). The coordinator runs

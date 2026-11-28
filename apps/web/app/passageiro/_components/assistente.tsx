@@ -3,7 +3,6 @@
 import type { AlertaApi, RotaApi } from "@repo/shared";
 import { useState, useSyncExternalStore } from "react";
 import type { Lugar } from "../_lib/api";
-import { instantePessoal } from "../_lib/relogio-pessoal";
 import { criarReconhecimento } from "../_lib/voz";
 import { IcMic, IcSeta } from "./icones";
 import { Ouvir } from "./ouvir";
@@ -74,11 +73,6 @@ export function Assistente({
         origem: origem.stopId ?? `${origem.lat},${origem.lon}`,
         chegarAte: prazoDoTexto(pergunta),
         destino,
-        // Same instant the screen shows (#83); undefined in shared-clock mode.
-        t: (() => {
-          const t = instantePessoal();
-          return t === null ? undefined : new Date(t).toISOString();
-        })(),
       }),
     }).catch(() => null);
     const corpo = (await resp?.json().catch(() => null)) as (RespostaAgente & { erro?: string }) | null;

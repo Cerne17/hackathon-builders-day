@@ -100,16 +100,14 @@ const janela = (i: IncidenteFila) => {
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const decimal = (x: number) => x.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /**
- * Passenger screen where this incident's alert shows (#101): on the shared
- * clock, so the passenger sees the same instant as the operator (the alert is
- * hidden from a passenger clock still before the detection), opened on the
- * affected stop when the incident has one.
+ * Passenger screen for this incident (#101), opened on the affected stop.
+ * Both screens use the shared clock without a URL setting.
  */
 function linkPassageiro(i: IncidenteFila) {
-  const q = new URLSearchParams({ relogio: "compartilhado" });
+  const q = new URLSearchParams();
   const stopId = i.eventos.find((e) => e.stopId)?.stopId;
   if (stopId) q.set("ponto", stopId);
-  return `/passageiro?${q}`;
+  return `/passageiro${q.size ? `?${q}` : ""}`;
 }
 
 const linhas = (i: IncidenteFila) =>`${i.servicos.length > 1 ? "Linhas" : "Linha"} ${i.servicos.join(", ")}`;
