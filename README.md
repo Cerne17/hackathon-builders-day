@@ -77,13 +77,21 @@ júri por canal privado. Passo a passo detalhado em
 
 ## Telas
 
-| Passageiro: início | Assistente de trajeto | Chegando ao ponto |
-| --- | --- | --- |
-| ![Tela inicial do passageiro com busca de destino e assistente](docs/screenshots/01-passageiro-inicio.png) | ![Assistente avisando que a rota não chega até 11h30, com conferência em código](docs/screenshots/02-passageiro-assistente.png) | ![Mapa com partida, caminho a pé, ponto de embarque e previsão com faixa](docs/screenshots/03-passageiro-chegando.png) |
+| Passageiro: início | Rotas com baldeação | Assistente de trajeto | Chegando ao ponto |
+| --- | --- | --- | --- |
+| ![Tela inicial do passageiro com busca de destino e assistente](docs/screenshots/01-passageiro-inicio.png) | ![Opções de rota: mais rápida com baldeação 010 → 100 e direta pela 100, com o ônibus real a 8 min](docs/screenshots/07-passageiro-opcoes-baldeacao.png) | ![Assistente avisando que a rota não chega até 11h30, com conferência em código](docs/screenshots/02-passageiro-assistente.png) | ![Mapa com partida, caminho a pé, ponto de embarque e previsão com faixa](docs/screenshots/03-passageiro-chegando.png) |
 
 **Operador da SMTR:** fila priorizada, evidência do detector e investigação do Agente Monitor da Linha.
 
 ![Painel do operador com fila de incidentes e investigação do agente](docs/screenshots/04-operador-fila.jpg)
+
+**Também no Telegram:** o mesmo assistente de trajeto no chat, sem instalar nada. Ele
+pergunta qual destino quando o nome é ambíguo e devolve a rota com um mapa
+(A = partida, B = chegada, linha cheia = ônibus, pontilhada = caminhada).
+
+| Mapa da rota no chat | Destino ambíguo: o bot pergunta |
+| --- | --- |
+| ![Bot do Telegram enviando o mapa da rota com partida, chegada e linhas 161 e 328](docs/screenshots/05-telegram-mapa-da-rota.jpg) | ![Bot do Telegram perguntando qual Ilha do Governador, com botões de destino](docs/screenshots/06-telegram-qual-destino.jpg) |
 
 ## Problema
 
