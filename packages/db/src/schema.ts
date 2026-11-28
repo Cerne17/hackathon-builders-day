@@ -77,6 +77,8 @@ export const triagens = pgTable("triagens", {
   textoSugerido: text("texto_sugerido"),
   justificativa: text("justificativa").notNull(),
   runId: uuid("run_id").references(() => agentRuns.id),
+  /** The Line Monitor run whose parecer this triage read (model A, #57). */
+  monitorRunId: uuid("monitor_run_id").references(() => agentRuns.id),
 });
 
 /** Level 3: the human operator's decision on a triage, kept as the audit record. */

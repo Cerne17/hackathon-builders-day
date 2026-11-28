@@ -43,6 +43,13 @@
       "when": 1795881940308,
       "tag": "0005_historico_favoritos",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795883408397,
+      "tag": "0006_triagem_monitor",
+      "breakpoints": true
     }
   ]
 }
