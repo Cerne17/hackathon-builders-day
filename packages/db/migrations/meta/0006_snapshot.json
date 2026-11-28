@@ -1,5 +1,5 @@
 {
-  "id": "921b731e-f6f7-4bfa-8502-6deb6185f490",
+  "id": "7813fbea-9eff-462e-9166-b0cb5dd80fc0",
   "prevId": "9b3ad0ae-c00a-405c-9744-9bdb7118e94f",
   "version": "7",
   "dialect": "postgresql",
@@ -1397,131 +1397,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.relatos": {
-      "name": "relatos",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "instante": {
-          "name": "instante",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tipo": {
-          "name": "tipo",
-          "type": "tipo_relato",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "servico": {
-          "name": "servico",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "shape_id": {
-          "name": "shape_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "stop_id": {
-          "name": "stop_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "id_veiculo": {
-          "name": "id_veiculo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lat": {
-          "name": "lat",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lon": {
-          "name": "lon",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "texto": {
-          "name": "texto",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "relatos_servico_idx": {
-          "name": "relatos_servico_idx",
-          "columns": [
-            {
-              "expression": "servico",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "instante",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "relatos_tipo_idx": {
-          "name": "relatos_tipo_idx",
-          "columns": [
-            {
-              "expression": "tipo",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "instante",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.relogio_simulado": {
       "name": "relogio_simulado",
       "schema": "",
@@ -1846,6 +1721,12 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "monitor_run_id": {
+          "name": "monitor_run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -1869,6 +1750,19 @@
           "tableTo": "agent_runs",
           "columnsFrom": [
             "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "triagens_monitor_run_id_agent_runs_id_fk": {
+          "name": "triagens_monitor_run_id_agent_runs_id_fk",
+          "tableFrom": "triagens",
+          "tableTo": "agent_runs",
+          "columnsFrom": [
+            "monitor_run_id"
           ],
           "columnsTo": [
             "id"
@@ -1957,23 +1851,6 @@
       "values": [
         "ponto",
         "linha"
-      ]
-    },
-    "public.tipo_relato": {
-      "name": "tipo_relato",
-      "schema": "public",
-      "values": [
-        "tiroteio",
-        "fogo",
-        "acidente",
-        "quebrou",
-        "desvio",
-        "assedio",
-        "atraso",
-        "nao_passou",
-        "lotado",
-        "nao_parou",
-        "outro"
       ]
     }
   },

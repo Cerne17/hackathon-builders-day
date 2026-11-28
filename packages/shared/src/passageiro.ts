@@ -120,7 +120,8 @@ export const respostaLinha = z.object({
   cor: z.string().nullable(),
   /** [lon, lat] polyline, simplified for drawing. */
   tracado: z.array(z.tuple([z.number(), z.number()])),
-  pontos: z.array(ponto.extend({ seq: z.number() })),
+  /** `proximoMin`: minutes until the next bus with a recent GPS reaches the stop; null = none coming. */
+  pontos: z.array(ponto.extend({ seq: z.number(), proximoMin: z.number().nullable() })),
   veiculos: z.array(veiculo),
   intervaloMin: z.number().nullable(),
 });
@@ -142,12 +143,21 @@ export const perna = z.discriminatedUnion("tipo", [
   }),
 ]);
 
+/** Fare from the GTFS (issue #64): per bus leg, Bilhete Único integration applied. */
+export const precoRota = z.object({
+  reais: z.number(),
+  pernas: z.array(z.object({ linha: z.string(), fareId: z.string(), reais: z.number(), integrada: z.boolean() })),
+  /** Every leg on an integrated fare: the "segunda passagem grátis" note applies. */
+  soBilheteUnico: z.boolean(),
+});
+
 export const rota = z.object({
   totalS: z.number(),
   embarques: z.number(),
   baldeacoes: z.number(),
   aPeM: z.number(),
   pernas: z.array(perna),
+  preco: precoRota.optional(),
 });
 export type RotaApi = z.infer<typeof rota>;
 

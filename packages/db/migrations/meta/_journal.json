@@ -47,8 +47,22 @@
     {
       "idx": 6,
       "version": "7",
-      "when": 1795883500223,
-      "tag": "0006_relatos",
+      "when": 1795883408397,
+      "tag": "0006_triagem_monitor",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795883568899,
+      "tag": "0007_recorrencia",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795884974225,
+      "tag": "0008_relatos",
       "breakpoints": true
     }
   ]

@@ -8,20 +8,38 @@ import { BarraRelogio, useRelogio } from "./relogio";
 import { ORIGENS_EXEMPLO, TelaBusca } from "./tela-busca";
 import { TelaChegando } from "./tela-chegando";
 import { TelaFim } from "./tela-fim";
+import { IcVoltar } from "./icones";
+import { TelaInicio } from "./tela-inicio";
+import { TelaLinha } from "./tela-linha";
+import { TelaPonto } from "./tela-ponto";
 import { TelaOpcoes } from "./tela-opcoes";
 import { TelaViagem } from "./tela-viagem";
 
-type Etapa = "busca" | "opcoes" | "chegando" | "viagem" | "fim";
+type Etapa = "inicio" | "ponto" | "linha" | "busca" | "opcoes" | "chegando" | "viagem" | "fim";
+/** A place in the explore screens (#58), kept on a stack for the back button. */
+type Vista = { etapa: "inicio" } | { etapa: "ponto"; stopId: string } | { etapa: "linha"; shapeId: string };
 type PernaOnibus = Extract<RotaApi["pernas"][number], { tipo: "onibus" }>;
 
 /**
- * Passenger flow (issues #20 and #21): search → options → bus arriving →
- * on board → arrived. Everything on screen comes from the passenger APIs and
- * the shared simulated clock.
+ * Passenger app. Opens on the map with the nearby stops (#58): stop → next
+ * buses, line → its buses and ETA per stop. "Para onde vamos?" starts the trip
+ * flow (#20, #21): search → options → bus arriving → on board → arrived.
+ * Everything on screen comes from the passenger APIs and the shared simulated clock.
  */
 export function AppPassageiro() {
   const relogio = useRelogio();
-  const [etapa, setEtapa] = useState<Etapa>("busca");
+  const [etapa, setEtapa] = useState<Etapa>("inicio");
+  const [pilha, setPilha] = useState<Vista[]>([{ etapa: "inicio" }]);
+  const vista = pilha[pilha.length - 1];
+  const abrir = (v: Vista) => {
+    setPilha((p) => [...p, v]);
+    setEtapa(v.etapa);
+  };
+  const voltar = () => {
+    const resto = pilha.length > 1 ? pilha.slice(0, -1) : pilha;
+    setPilha(resto);
+    setEtapa(resto[resto.length - 1].etapa);
+  };
   const [origem, setOrigem] = useState<Lugar>(ORIGENS_EXEMPLO[0]);
   const [origemDoGps, setOrigemDoGps] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -93,7 +111,8 @@ export function AppPassageiro() {
   }
 
   function recomecar() {
-    setEtapa("busca");
+    setPilha([{ etapa: "inicio" }]);
+    setEtapa("inicio");
     setDestino(null);
     setRota(null);
     setPerna(0);
@@ -104,6 +123,35 @@ export function AppPassageiro() {
   return (
     <main className="relative mx-auto flex h-dvh w-full max-w-[480px] flex-col overflow-hidden bg-ink">
       <BarraRelogio relogio={relogio} />
+      {etapa === "inicio" && (
+        <TelaInicio
+          origem={origem}
+          origemDoGps={origemDoGps}
+          onTrocarOrigem={(l) => {
+            setOrigem(l);
+            setOrigemDoGps(false);
+          }}
+          onPonto={(stopId) => abrir({ etapa: "ponto", stopId })}
+          onLinha={(shapeId) => abrir({ etapa: "linha", shapeId })}
+          onBuscar={() => setEtapa("busca")}
+        />
+      )}
+      {etapa === "ponto" && vista.etapa === "ponto" && (
+        <TelaPonto key={vista.stopId} stopId={vista.stopId} onVoltar={voltar} onLinha={(shapeId) => abrir({ etapa: "linha", shapeId })} />
+      )}
+      {etapa === "linha" && vista.etapa === "linha" && (
+        <TelaLinha key={vista.shapeId} shapeId={vista.shapeId} onVoltar={voltar} onPonto={(stopId) => abrir({ etapa: "ponto", stopId })} />
+      )}
+      {etapa === "busca" && (
+        <button
+          type="button"
+          aria-label="Voltar ao mapa"
+          onClick={() => setEtapa(vista.etapa)}
+          className="absolute left-3 top-[max(6px,env(safe-area-inset-top))] z-40 grid size-[34px] place-items-center rounded-full border border-surface-2 bg-surface"
+        >
+          <IcVoltar className="size-[17px]" />
+        </button>
+      )}
       {etapa === "busca" && (
         <TelaBusca
           origem={origem}
@@ -117,6 +165,13 @@ export function AppPassageiro() {
             setDestino(l);
             pedirRotas(origem, l);
             setEtapa("opcoes");
+          }}
+          onRotaDoAgente={({ rota: r, destino: d, alertas, instante }) => {
+            setDestino(d);
+            setRotas({ instante, maisRapida: r, menosBaldeacoes: null, alertas });
+            setRota(r);
+            setPerna(0);
+            setEtapa("chegando");
           }}
         />
       )}

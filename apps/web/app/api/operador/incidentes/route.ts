@@ -1,12 +1,16 @@
 import { createDb } from "@repo/db";
+import { filaNoInstante } from "@repo/incidentes";
 import { filaDeIncidentes } from "@repo/incidentes/db";
 import { connection } from "next/server";
+import { instanteDaConsulta } from "@/lib/passageiro";
 import { exigirOperador } from "@/lib/sessao";
 
 /**
- * GET /api/operador/incidentes
- * Operator queue: incidents to handle (`aberto`, `triado`) first, by priority
- * (highest first), each with its events and latest triage (plus decision).
+ * GET /api/operador/incidentes?t=<ISO>
+ * Operator queue at `t` (default: simulated clock): only incidents and events
+ * detected up to then (availability rule, #56). Incidents to handle
+ * (`aberto`, `triado`) first, by priority, each with its events and latest
+ * triage (plus decision).
  */
 export async function GET(req: Request) {
   // Always dynamic: the queue changes with every coordinator run.
@@ -14,6 +18,10 @@ export async function GET(req: Request) {
   const negado = await exigirOperador(req);
   if (negado) return negado;
 
-  const incidentes = await filaDeIncidentes(createDb());
-  return Response.json({ incidentes });
+  const db = createDb();
+  const t = new URL(req.url).searchParams.get("t") ?? undefined;
+  if (t && !Number.isFinite(Date.parse(t))) return Response.json({ erro: "t deve ser ISO 8601" }, { status: 400 });
+  const T = await instanteDaConsulta(db, t);
+  const incidentes = filaNoInstante(await filaDeIncidentes(db, 500), T);
+  return Response.json({ instante: new Date(T).toISOString(), incidentes });
 }

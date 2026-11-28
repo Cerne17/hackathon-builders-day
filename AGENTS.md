@@ -90,6 +90,7 @@ pnpm db:migrate              # apply migrations to Neon
 pnpm gtfs:load               # load the event GTFS into Neon (needs data:fetch)
 pnpm gtfs:check              # row counts, sample queries, latency, GPS→GTFS link
 pnpm rotas:check             # real route Central → Maracanã and its latency (< 1 s)
+pnpm recorrencia:carregar     # detector over the 5 Saturdays → recurrence report (needs data:fetch)
 pnpm trechos:build           # typical segment times from history arrivals (after gtfs:load)
 pnpm trechos:check           # coverage and sample segments
 pnpm eta:avaliar             # ETA score on the 5 solved examples (official script, no leakage)

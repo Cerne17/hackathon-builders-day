@@ -50,8 +50,19 @@ describe("preverChegada", () => {
   });
 
   it("nunca prevê chegada no passado", () => {
-    const p = preverChegada(rede, [reg(200_000, 1990)], "P4", T);
+    // Computed arrival ~29 s before T (GPS lag): still "arriving now".
+    const p = preverChegada(rede, [reg(30_000, 1990)], "P4", T);
     expect(p!.chegada).toBeGreaterThan(T);
+  });
+
+  it("devolve null quando a chegada calculada ficou muito no passado: o ônibus passou do ponto", () => {
+    expect(preverChegada(rede, [reg(200_000, 1990)], "P4", T)).toBeNull();
+  });
+
+  it("devolve null quando a leitura mais recente saiu do traçado (#62)", () => {
+    const fora = LAT + 300 / 111_320;
+    const trilha = [reg(240_000, 1000), reg(120_000, 1300), reg(15_000, 1400, { lat: fora })];
+    expect(preverChegada(rede, trilha, "P4", T)).toBeNull();
   });
 });
 
