@@ -19,7 +19,7 @@ pnpm --filter pitch dev      # http://localhost:3001
 | Tecla | Ação |
 | --- | --- |
 | ← → Espaço | navegar |
-| T | iniciar ou pausar o cronômetro (orçamento total 5:33) |
+| T | iniciar ou pausar o cronômetro (orçamento total 5:42) |
 | R R | zerar o cronômetro |
 | N | notas do apresentador: fala, ação, gancho, respostas prováveis |
 | D | tema claro ou escuro |
