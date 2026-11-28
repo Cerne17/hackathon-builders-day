@@ -11,6 +11,9 @@ prediction, event detection, AI triage with a human operator).
 
 - Event rules, judging rubric and challenge docs: `docs/evento/` (read
   `regras-e-criterios.md` and `mobilidade/README.md` first).
+- Product scope: two end users, passenger (mobile-first web) and SMTR operator
+  (desktop). Flows in `docs/fluxos/`; what the POC builds vs. future work in
+  ADR 0006. Never build a feature on data we do not have.
 - Architecture decisions: `docs/adr/`. Read them before structural changes; a
   new decision gets a new ADR.
 - **The product must include an AI agent** that uses tools, decides its steps,
@@ -38,6 +41,7 @@ data/         # Event dataset, gitignored; `pnpm data:fetch` (ADR 0004)
 docs/
   evento/     # Rules, rubric, challenge docs, delivery CSV templates
   adr/        # Architecture decision records
+  fluxos/     # Mermaid flows: passenger, operator, combined, agentic system
 ```
 
 Rules:

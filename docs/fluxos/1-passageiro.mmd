@@ -1,0 +1,39 @@
+%% Usuário A — passageiro. Contorno tracejado = evolução prevista (ver ADR 0006).
+flowchart TD
+    U(["Passageiro<br/>(mobile-first / web)"]) --> E{"Abre o app"}
+    E --> M["Mapa centralizado na localização<br/>pontos de ônibus próximos"]
+    E -.-> APP["App nativo<br/>(push, uso offline)"]
+
+    M --> S{"Seleciona"}
+    S --> P["Ponto"]
+    S --> L["Linha"]
+    S --> D["Destino"]
+
+    P --> LP["Linhas que passam no ponto"]
+    P --> PE["Próximos ônibus no ponto<br/>ETA com faixa (ex.: 6 min, 4–8)"]
+    L --> LE["Ônibus da linha no mapa<br/>+ ETA em cada ponto"]
+    LE --> P
+    LP --> L
+
+    D --> RD["Linhas diretas origem → destino<br/>ordenadas por ETA"]
+    D -.-> RB["Trajeto com baldeação<br/>(ônibus + BRT + metrô + VLT)"]
+    RD --> P
+
+    P --> FAV["Salvar ponto / linha<br/>como favorito"]
+    L --> FAV
+    FAV --> AF["Alertas nos favoritos<br/>e ao redor do destino"]
+    FAV -.-> HAB["Trajetos habituais aprendidos<br/>(conta de usuário)"]
+
+    PE --> AL["Alertas aprovados pelo operador<br/>que afetam este ponto / linha"]
+    LE --> AL
+    AF --> AL
+    PE --> Q{"Dado confiável?"}
+    Q -->|"GPS recente"| OK["Mostra ETA normal"]
+    Q -->|"GPS mudo / incerto"| WARN["Mostra 'última posição há X min'<br/>e faixa mais larga"]
+
+    classDef eta fill:#1d3557,stroke:#4ea8de,color:#ffffff
+    classDef alerta fill:#1b4332,stroke:#52b788,color:#ffffff
+    classDef futuro fill:#2b2b2b,stroke:#9e9e9e,color:#d0d0d0,stroke-dasharray:5 5
+    class PE,LE,OK,WARN,RD eta
+    class AL,AF alerta
+    class APP,RB,HAB futuro
