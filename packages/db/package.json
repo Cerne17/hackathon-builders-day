@@ -13,7 +13,9 @@
     "db:studio": "drizzle-kit studio",
     "lint": "tsc --noEmit",
     "gtfs:load": "tsx scripts/load-gtfs.ts",
-    "gtfs:check": "tsx scripts/check-gtfs.ts"
+    "gtfs:check": "tsx scripts/check-gtfs.ts",
+    "trechos:build": "tsx scripts/build-trechos.ts",
+    "trechos:check": "tsx scripts/check-trechos.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "1.2.2",
