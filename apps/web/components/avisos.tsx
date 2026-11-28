@@ -2,6 +2,7 @@
 
 import type { AlertaApi } from "@repo/shared";
 import { useEffect, useState } from "react";
+import { parametroT } from "@/app/passageiro/_lib/relogio-pessoal";
 
 /** Refresh period: an approved alert reaches the passenger in under a minute (#26). */
 const ATUALIZAR_MS = 30_000;
@@ -21,7 +22,8 @@ export function Avisos({ pontos = [], linhas = [] }: { pontos?: string[]; linhas
     if (linhas.length) params.set("linha", linhas.join(","));
     let ativo = true;
     const carregar = () =>
-      fetch(`/api/alertas?${params}`)
+      // Passenger's own clock (#83): no alert from its future; empty in shared-clock mode.
+      fetch(`/api/alertas?${params}${parametroT("&")}`)
         .then((r) => (r.ok ? (r.json() as Promise<{ alertas: AlertaApi[] }>) : null))
         .then((d) => ativo && d && setAlertas(d.alertas))
         .catch(() => {});
