@@ -18,6 +18,7 @@ import {
   triagens,
 } from "@repo/db";
 import { type Rede, type RegistroGps, carregarRede, preverChegada } from "@repo/eta";
+import { publicaAviso } from "@repo/incidentes";
 import { JANELA_SABADO_A, instanteSimulado, minutoDoInstante } from "@repo/gps";
 import { type AlertaApi, type ChegadaApi, GPS_MUDO_S } from "@repo/shared";
 import { lerRelogio } from "./relogio";
@@ -141,17 +142,21 @@ export async function chegadasNoPonto(db: Db, stopId: string, shapeIds: string[]
 }
 
 /**
- * Alerts the operator approved (decision "aceitou" or "ajustou"), newest first:
- * the final text when adjusted, else the triage's suggested text. Filter by
- * stop and/or lines (line numbers, i.e. the event's `servico`).
+ * Published alerts (#26), newest first: the operator accepted an "avisar"
+ * recommendation or adjusted the text (`publicaAviso`). Only each triage's
+ * latest decision counts, so a later rejection withdraws the alert. Filter by
+ * stops and/or lines (line numbers, i.e. the event's `servico`); a row
+ * matches when it hits either.
  */
 export async function alertasPublicados(
   db: Db,
   filtro: { stopIds?: string[]; servicos?: string[]; limite?: number } = {},
 ): Promise<AlertaApi[]> {
   const rows = await db
-    .select({
+    .selectDistinctOn([decisoes.triagemId], {
       id: decisoes.id,
+      recomendacao: triagens.recomendacao,
+      decisao: decisoes.decisaoHumana,
       tipo: eventos.tipo,
       servico: eventos.servico,
       stopId: eventos.stopId,
@@ -163,14 +168,14 @@ export async function alertasPublicados(
     .from(decisoes)
     .innerJoin(triagens, eq(decisoes.triagemId, triagens.id))
     .innerJoin(eventos, eq(triagens.idEvento, eventos.idEvento))
-    .where(inArray(decisoes.decisaoHumana, ["aceitou", "ajustou"]))
-    .orderBy(desc(decisoes.decididoEm))
-    .limit(200);
+    .orderBy(decisoes.triagemId, desc(decisoes.decididoEm));
 
   const stops = filtro.stopIds && new Set(filtro.stopIds);
   const servicos = filtro.servicos && new Set(filtro.servicos);
   const semFiltro = !stops && !servicos;
   return rows
+    .filter(publicaAviso)
+    .sort((a, b) => b.decididoEm.getTime() - a.decididoEm.getTime())
     .filter((r) => semFiltro || (stops && r.stopId && stops.has(r.stopId)) || (servicos && servicos.has(r.servico)))
     .slice(0, filtro.limite ?? 50)
     .map((r) => ({
