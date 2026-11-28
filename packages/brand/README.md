@@ -50,7 +50,10 @@ fontes via `next/font/google` em cada app. Nunca use hex nas apps: use os tokens
   em `--apoio` + `--esmeralda` (ver a home e o deck).
 - **Plano.** Sem sombra, gradiente ou glow; cantos suaves (`--radius-md` 12px nos cards).
 - **`--alerta` é raro** e sempre com palavra ou ícone.
-- **`--mapa-trajeto`** (`#B3261E` nos dois temas) é só para o mapa do passageiro: o trecho da linha que a pessoa percorre de ônibus. O mapa base é sempre claro, então essa cor não muda com o tema.
+- **Cores do mapa do passageiro** (iguais nos dois temas, porque o mapa base é sempre claro):
+  `--mapa-trajeto` (`#B3261E`) é o trecho que a pessoa ainda vai percorrer de ônibus (cheio) e as próximas linhas da baldeação (tracejado);
+  `--mapa-passado` (`#2E7D32`) é o trecho que o ônibus já percorreu com a pessoa;
+  `--mapa-resto` (`#4A4A4A`) é o resto da linha, fora da viagem.
 - **Piso de contraste:** texto corrido ≥ 7:1; acento de texto ≥ 4,5:1; forma com
   significado ≥ 3:1.
 - **Sem logo.** O produto se apresenta pelo nome ("Monitor da mobilidade") e, no
