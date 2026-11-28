@@ -1,0 +1,66 @@
+%% Visão combinada dos dois usuários. Contorno tracejado = evolução prevista (ver ADR 0006).
+flowchart TB
+    subgraph USER_A ["Usuário A — Passageiro (mobile-first / web)"]
+        UA(["Abre o app"]) --> MA["Mapa: pontos próximos"]
+        MA --> SA{"Seleciona"}
+        SA --> PA["Ponto"] --> PEA["Próximos ônibus<br/>ETA com faixa"]
+        SA --> LA["Linha"] --> LEA["Ônibus da linha<br/>+ ETA por ponto"]
+        SA --> DA["Destino"] --> RDA["Linhas diretas<br/>origem → destino"]
+        DA -.-> RBA["Trajeto com baldeação"]
+        PA --> FA["Favoritos"]
+        FA -.-> HA["Trajetos habituais aprendidos"]
+        PEA --> AA["Alertas aprovados<br/>neste ponto / linha / favoritos"]
+        LEA --> AA
+        FA --> AA
+    end
+
+    subgraph USER_B ["Usuário B — Operador SMTR (desktop)"]
+        UB(["Entra no painel<br/>(relógio simulado)"]) -->|Views| DB["Fila de incidentes"]
+        UB -->|Views| MB["Mapa: ônibus · lentidão dos ônibus ·<br/>falta de serviço · linhas"]
+        UB -->|Views| AGB["Agentes de linha<br/>ativos agora"]
+        MB -.-> MBF["Trânsito geral ·<br/>heat map de demanda"]
+        DET["Detector por linha<br/>(código, contínuo)"] -->|"acorda"| AL["Agente Monitor da Linha<br/>investiga com ferramentas<br/>+ memória da linha"]
+        AL --> CO["Coordenador de incidentes (código)<br/>+ Agente de Triagem (outro modelo)"]
+        CO --> DB
+        AL -.-> AGB
+        DB --> CB["Cartão do incidente<br/>evidência · confiança · texto"]
+        CB --> HB{"Decide"}
+
+        subgraph SG_A ["(A) Ação imediata"]
+            A1["Publica aviso"]
+            A2["Notifica operadora /<br/>fiscalização (simulado)"]
+        end
+        RB["Rejeita + motivo"]
+
+        HB --> A1
+        HB --> A2
+        HB --> RB
+
+        A1 --> LOGB[("Registro de decisões")]
+        A2 --> LOGB
+        RB --> LOGB
+
+        subgraph SG_B ["(B) Pedidos p/ superiores"]
+            B1["Relatório de recorrência<br/>→ reforço de frota / intervalo"]
+        end
+        LOGB --> B1
+        LOGB -. "atualiza memória" .-> AL
+    end
+
+    ETA["Motor de ETA"] == "previsão" ==> PEA
+    ETA == "previsão" ==> LEA
+    ETA == "previsão" ==> RDA
+    A1 == "aviso em tempo real" ==> AA
+
+    classDef imediata fill:#1b4332,stroke:#52b788,color:#ffffff
+    classDef superior fill:#3c2a4d,stroke:#b388eb,color:#ffffff
+    classDef rejeita fill:#4a1f1f,stroke:#e07a5f,color:#ffffff
+    classDef motor fill:#1d3557,stroke:#4ea8de,color:#ffffff
+    classDef agente fill:#5a3e00,stroke:#f4a261,color:#ffffff
+    classDef futuro fill:#2b2b2b,stroke:#9e9e9e,color:#d0d0d0,stroke-dasharray:5 5
+    class A1,A2 imediata
+    class B1 superior
+    class RB rejeita
+    class ETA,DET motor
+    class AL,CO agente
+    class RBA,HA,MBF futuro
