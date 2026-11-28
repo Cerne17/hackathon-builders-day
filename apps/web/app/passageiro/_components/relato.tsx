@@ -27,6 +27,7 @@ const CATEGORIAS: { tipo: TipoRelato; rotulo: string; risco?: boolean; seguranca
   { tipo: "quebrou", rotulo: "Ônibus quebrou" },
   { tipo: "desvio", rotulo: "Mudou o trajeto" },
   { tipo: "assedio", rotulo: "Assédio", seguranca: "Avise o motorista ou ligue 190." },
+  { tipo: "outro", rotulo: "Outro" },
 ];
 
 const EMERGENCIA = [
@@ -45,13 +46,16 @@ export function GavetaRelato({ contexto, onFechar }: { contexto: ContextoRelato;
   const [resultado, setResultado] = useState<RespostaRelato | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  /** "Outro" asks for a short description before sending. */
+  const [escrevendo, setEscrevendo] = useState(false);
+  const [texto, setTexto] = useState("");
 
-  async function relatar(c: (typeof CATEGORIAS)[number]) {
+  async function relatar(c: (typeof CATEGORIAS)[number], descricao?: string) {
     setEscolhida(c);
     setEnviando(true);
     setErro(null);
     try {
-      setResultado(await enviarRelato({ ...contexto, tipo: c.tipo }));
+      setResultado(await enviarRelato({ ...contexto, tipo: c.tipo, texto: descricao }));
     } catch (e) {
       setErro((e as Error).message);
     } finally {
@@ -86,13 +90,42 @@ export function GavetaRelato({ contexto, onFechar }: { contexto: ContextoRelato;
           </div>
         </div>
 
-        {!escolhida ? (
+        {escrevendo && !escolhida ? (
+          <form
+            className="flex flex-col gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (texto.trim()) relatar(CATEGORIAS[CATEGORIAS.length - 1], texto.trim());
+            }}
+          >
+            <label htmlFor="relato-outro" className="text-sm font-bold">
+              Conte o que aconteceu
+            </label>
+            <textarea
+              id="relato-outro"
+              autoFocus
+              maxLength={280}
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              placeholder="Ex.: o ônibus está sem ar-condicionado e com a porta quebrada"
+              className="min-h-24 w-full resize-none rounded-md border border-surface-2 bg-surface p-3 text-sm text-text"
+            />
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setEscrevendo(false)} className="rounded-md border border-surface-2 px-4 py-2.5 text-sm font-bold">
+                Voltar
+              </button>
+              <button type="submit" disabled={!texto.trim()} className="btn-cta flex-1 disabled:opacity-50">
+                Enviar
+              </button>
+            </div>
+          </form>
+        ) : !escolhida ? (
           <div className="grid grid-cols-2 gap-2">
             {CATEGORIAS.map((c) => (
               <button
                 key={c.tipo}
                 type="button"
-                onClick={() => relatar(c)}
+                onClick={() => (c.tipo === "outro" ? setEscrevendo(true) : relatar(c))}
                 className="flex min-h-[76px] flex-col items-start gap-2 rounded-md border border-surface-2 bg-surface p-3 text-left text-[13.5px] font-bold leading-tight"
               >
                 <IcRelato tipo={c.tipo} className={`size-6 ${c.risco ? "text-alerta" : "text-text"}`} />
