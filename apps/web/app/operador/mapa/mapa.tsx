@@ -206,27 +206,42 @@ export function MapaOperador() {
   // One request at a time; while one is in flight, only the latest target waits.
   // At high speeds a minute passes faster than a request, so none is aborted.
   const carregando = useRef(false);
-  const proximo = useRef<number | undefined>(undefined);
+  const proximo = useRef<string | undefined>(undefined);
+  // Following the clock, the server resolves T (ADR 0007); `alvo` only triggers the load.
+  const consulta = t === undefined ? "" : `?t=${new Date(t).toISOString()}`;
+  const alvoAtual = useRef(alvo);
+  useEffect(() => {
+    alvoAtual.current = alvo;
+  }, [alvo]);
   useEffect(() => {
     if (alvo === undefined) return;
-    proximo.current = alvo;
+    proximo.current = consulta;
     if (carregando.current) return;
     carregando.current = true;
     void (async () => {
+      let atrasos = 0;
       while (proximo.current !== undefined) {
         const q = proximo.current;
         proximo.current = undefined;
-        const r = await fetch(`/api/operador/mapa?t=${new Date(q).toISOString()}`, { cache: "no-store" }).catch(() => null);
+        const r = await fetch(`/api/operador/mapa${q}`, { cache: "no-store" }).catch(() => null);
         if (!r?.ok) {
           setErro("Não foi possível carregar as camadas do instante.");
           continue;
         }
         setErro(undefined);
-        setDados((await r.json()) as CamadasDoMapa);
+        const d = (await r.json()) as CamadasDoMapa;
+        setDados(d);
+        // The local tick can turn the minute slightly before the server's clock:
+        // ask again shortly instead of waiting a whole minute behind.
+        const alvo = alvoAtual.current;
+        if (q === "" && proximo.current === undefined && alvo !== undefined && Date.parse(d.instante) < alvo && atrasos++ < 3) {
+          await new Promise((ok) => setTimeout(ok, 1000));
+          proximo.current ??= "";
+        }
       }
       carregando.current = false;
     })();
-  }, [alvo, recarga]);
+  }, [alvo, consulta, recarga]);
 
   // Buses glide from where they are drawn to the new snapshot over the real
   // time one simulated minute takes, so they move continuously with the clock.
