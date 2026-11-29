@@ -6,6 +6,12 @@ This file is the single source of truth. Tool-specific files (e.g. `CLAUDE.md`) 
 ## Project
 
 1565 X TAICOR — Builder's Day Hackathon. Team of 4 developers.
+
+> **Status: archived.** Built in one day at Builders Day Rio (28/11/2026); the team
+> finished among the 5 finalists, without a prize. There is no active development.
+> The rules below describe how the project was built; keep following them for any
+> future change (branch + PR, never push to `main`).
+
 Track: **Prefeitura do Rio — Monitor Inteligente da Mobilidade** (bus arrival
 prediction, event detection, AI triage with a human operator).
 
