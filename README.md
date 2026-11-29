@@ -4,9 +4,9 @@
 
 > **Arquivo do hackathon.** Projeto construído em um dia no Builders Day Rio 2026, na
 > Trilha Prefeitura do Rio. Ficamos entre os **5 finalistas** e apresentamos para o
-> júri; não fomos premiados. O código está como na entrega, mais correções feitas no
-> mesmo dia. Não há desenvolvimento ativo. Os deploys podem sair do ar com o tempo; o
-> [vídeo demo](#vídeo-demo-60-s) mostra o fluxo completo.
+> júri. O código está como na entrega, mais correções feitas no mesmo dia.
+> Os deploys podem sair do ar com o tempo; o [vídeo demo](#vídeo-demo-60-s) mostra o
+>  fluxo completo.
 
 | | |
 | --- | --- |
