@@ -2,6 +2,12 @@
 
 **1565 X TAICOR · Builder's Day Rio · 28/11/2026**
 
+> **Arquivo do hackathon.** Projeto construído em um dia no Builders Day Rio 2026, na
+> Trilha Prefeitura do Rio. Ficamos entre os **5 finalistas** e apresentamos para o
+> júri; não fomos premiados. O código está como na entrega, mais correções feitas no
+> mesmo dia. Não há desenvolvimento ativo. Os deploys podem sair do ar com o tempo; o
+> [vídeo demo](#vídeo-demo-60-s) mostra o fluxo completo.
+
 | | |
 | --- | --- |
 | **Time** | Rato de Ônibus |
@@ -9,6 +15,8 @@
 | **Trilha** | Prefeitura do Rio — Monitor Inteligente da Mobilidade (Desafio 10 do Desafio Rio, SMTR) |
 | **Produto** | https://1565.cerne.pro |
 | **Pitch** | https://1565.pitch.cerne.pro |
+| **Landing page** | https://rato-de-onibus-mascot-hub.lovable.app/ (feita no Lovable, fora deste repositório) |
+| **Resultado** | Finalista (top 5), sem premiação |
 
 ## Vídeo demo (60 s)
 
@@ -29,7 +37,7 @@ código, porque gravá-los em produção registraria decisões reais.
 > decidir e avisamos o passageiro no ponto, na linha e na rota. A meta da Prefeitura
 > para esse alerta é de até 2 minutos.
 
-## Avalie em 5 minutos
+## Explore em 5 minutos
 
 Tudo roda sobre dados reais da SMTR (replay do sábado A, 10h–11h10), com um
 **horário simulado** visível no topo. O resultado é reproduzível e nada vem do futuro.
@@ -43,9 +51,9 @@ Tudo roda sobre dados reais da SMTR (replay do sábado A, 10h–11h10), com um
 | 5 | Cartão decidido → **Ver o aviso como passageiro** | — | O aviso aprovado aparece para o passageiro no ponto afetado: o laço operador → passageiro fechado |
 | 6 | [`entregas/`](entregas/) | Abra os CSVs | Previsões dos casos principal e adicional, `eventos.csv` e `decisoes.csv` no formato oficial |
 
-A [conta de operador](https://1565.cerne.pro/entrar) também funciona; o acesso vai ao
-júri por canal privado. Passo a passo detalhado em
-[Deploy e exemplo para o jurado](#deploy-e-exemplo-para-o-jurado).
+A [conta de operador](https://1565.cerne.pro/entrar) também funciona, mas é só da
+equipe; para explorar, use o modo de demonstração. Passo a passo detalhado em
+[Deploy e passo a passo](#deploy-e-passo-a-passo).
 
 ## Destaques
 
@@ -238,8 +246,8 @@ Meta da Prefeitura: 90%.
 
 A linha de base é o `baseline_previsao.py` do evento (distância em linha reta e
 velocidade média). O [README do motor de ETA](packages/eta/README.md) descreve a
-avaliação e os dias de histórico usados. Os jurados avaliam as previsões dos casos
-principal e adicional com as chegadas observadas que ficam com eles.
+avaliação e os dias de histórico usados. No evento, os jurados mediram as previsões
+dos casos principal e adicional com as chegadas observadas que ficaram com eles.
 
 Para reproduzir (precisa do dataset, `pnpm data:fetch`):
 
@@ -250,7 +258,7 @@ python3 scripts/avaliar_previsao.py --previsoes <previsoes.csv> \
   --chegadas exemplos/linha-629/chegadas-observadas.csv
 ```
 
-## Deploy e exemplo para o jurado
+## Deploy e passo a passo
 
 **Produto:** https://1565.cerne.pro
 
@@ -267,7 +275,7 @@ com um relógio simulado. Assim o resultado é reproduzível e nada vem do futur
 
 1. Abra o [modo de demonstração do operador](https://1565.cerne.pro/modo-dev) e use a senha **`1234`**.
    Ele abre o painel sem precisar de conta. A [conta de operador](https://1565.cerne.pro/entrar)
-   também funciona, com o acesso enviado ao júri por canal privado.
+   também funciona; ela é da equipe e não tem acesso público.
 2. Abra a fila de incidentes. Ela vem ordenada por prioridade.
 3. Abra o primeiro incidente e clique em **Investigar com agentes**. O Agente Monitor da
    Linha consulta trajeto, vizinhos, histórico do trecho e qualidade do GPS. Em
